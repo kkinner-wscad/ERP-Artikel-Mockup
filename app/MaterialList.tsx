@@ -42,7 +42,10 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const statusHeadingId = useId();
   const statusDialog = useRef<HTMLDialogElement>(null);
   const [project, setProject] = useState<ReportProject | null>(null);
-  const [activeElectrixProjectId, setActiveElectrixProjectId] = useState<string | null>(null);
+  const [activeElectrixProject, setActiveElectrixProject] = useState<ReportProject | null>(null);
+  const [activeProjectError, setActiveProjectError] = useState("");
+  const [activeProjectLoading, setActiveProjectLoading] = useState(mode === "live");
+  const activeRequest = useRef(0);
   const [electrixProjects, setElectrixProjects] = useState<ReportProject[] | null>(null);
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
@@ -71,6 +74,33 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const [message, setMessage] = useState("");
   const [limit, setLimit] = useState(25);
   const server = mode === "live" ? address.trim().replace(/\/+$/, "") : "";
+  const hasWorkspace = Boolean(workspace);
+  const activeElectrixProjectId = activeElectrixProject?.id;
+
+  useEffect(() => {
+    if (!hasWorkspace || mode !== "live") return;
+    let active = true;
+    function refreshActiveProject() {
+      const request = ++activeRequest.current;
+      setActiveProjectLoading(true);
+      setActiveProjectError("");
+      readActiveProject(callApi, language).then(data => {
+        if (active && request === activeRequest.current) setActiveElectrixProject(data);
+      }).catch(reason => {
+        if (!active || request !== activeRequest.current) return;
+        setActiveElectrixProject(null);
+        setActiveProjectError(errorText(reason));
+      }).finally(() => {
+        if (active && request === activeRequest.current) setActiveProjectLoading(false);
+      });
+    }
+    refreshActiveProject();
+    window.addEventListener("focus", refreshActiveProject);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshActiveProject);
+    };
+  }, [callApi, hasWorkspace, language, mode]);
 
   useEffect(() => {
     let active = true;
@@ -153,6 +183,13 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     setSelected("");
   }
 
+  function showActiveProject(active: ReportProject | null) {
+    activeRequest.current++;
+    setActiveProjectLoading(false);
+    setActiveProjectError("");
+    setActiveElectrixProject(active);
+  }
+
   async function loadElectrixProjects() {
     setImporting(true);
     setProjectPickerOpen(true);
@@ -163,7 +200,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     try {
       const [available, active] = await Promise.all([listElectrixProjects(callApi), readActiveProject(callApi, language)]);
       setElectrixProjects(available);
-      setActiveElectrixProjectId(active?.id ?? null);
+      showActiveProject(active);
       if (project?.id !== active?.id) {
         resetReportSource();
         setProject(active);
@@ -179,7 +216,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     try {
       const opened = await openElectrixProject(callApi, language, projectId);
       setProject(opened);
-      setActiveElectrixProjectId(opened.id);
+      showActiveProject(opened);
       setProjectPickerOpen(false);
       setMessage("Projekt in ELECTRIX geöffnet. Die Reports können jetzt geladen werden.");
     } catch (reason) { setError(errorText(reason)); }
@@ -193,7 +230,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     try {
       const source = mode === "mock" ? { project: demoProject, reports: [demoRef] } : await listMaterialReports(callApi, language);
       setProject(source.project);
-      setActiveElectrixProjectId(source.project.id);
+      showActiveProject(source.project);
       setReports(source.reports);
       setReportsLoaded(true);
       setProjectPickerOpen(false);
@@ -309,6 +346,17 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       </form>
     </dialog>
     {workspace && <article className="panel import-section">
+      {mode === "live" && <div className="material-active-project">
+        <div role="status">
+          <strong>{t("Aktuell geöffnetes ELECTRIX-Projekt")}</strong>
+          {activeElectrixProject ? <p>{activeElectrixProject.name}
+            {activeElectrixProject.number && activeElectrixProject.number !== activeElectrixProject.name && ` · ${activeElectrixProject.number}`}
+          </p> : activeProjectLoading
+            ? <p>{t("Projektdaten werden geladen …")}</p>
+            : <p>{t(activeProjectError || "In ELECTRIX ist kein Projekt geöffnet.")}</p>}
+        </div>
+        {activeElectrixProject && <ProjectDetailsDialog key={activeElectrixProject.id} project={activeElectrixProject} callApi={callApi} />}
+      </div>}
       <div className="import-controls">
         <button type="button" className="primary" disabled={busy} onClick={loadReports}>
           {t(mode === "live" ? "Aus ELECTRIX importieren" : "Demo-Stückliste importieren")}

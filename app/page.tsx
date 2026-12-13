@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { initialParts, Part, projects as demoProjects } from "./mock-data";
 import ArticleImport, { ImportedArticleMaster } from "./ArticleImport";
 import MaterialList from "./MaterialList";
@@ -106,7 +106,20 @@ export default function Home() {
   const activeEndpoint = apiEndpoints[apiEndpoint] ?? plannedEndpoints[0];
 
   function go(next: View) { setView(next); setNotice(null); }
-  async function callWscad(path: string, method = "GET", body?: unknown) { const response = await fetch("/api/wscad", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ baseUrl, token, path, method, body }) }); const payload = await response.json(); if (response.status === 401) { setConnectionStatus("error"); throw new Error(token.trim() ? "Der ELECTRIX API-Zugriffstoken ist ungültig oder abgelaufen." : "Diese ELECTRIX API verlangt einen Zugriffstoken. Bitte einen Token eintragen oder den INI-Schalter prüfen."); } return { httpStatus: response.status, payload }; }
+  const callWscad = useCallback<ApiCall>(async (path, method = "GET", body) => {
+    const response = await fetch("/api/wscad", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ baseUrl, token, path, method, body }),
+    });
+    const payload = await response.json();
+    if (response.status === 401) {
+      setConnectionStatus("error");
+      throw new Error(token.trim()
+        ? "Der ELECTRIX API-Zugriffstoken ist ungültig oder abgelaufen."
+        : "Diese ELECTRIX API verlangt einen Zugriffstoken. Bitte einen Token eintragen oder den INI-Schalter prüfen.");
+    }
+    return { httpStatus: response.status, payload };
+  }, [baseUrl, token]);
   function openCreate() { setDirectMode("create"); setDirectForm(blankDirectForm); setDirectResponse("Artikelnummer und Stammdaten eingeben. Der POST wird unmittelbar ausgeführt."); go("actions"); }
   function openUpdate(part: Part) { setDirectMode("update"); setDirectForm({ partId: String(part.id), partNumber: part.partNumber, name: part.name, manufacturer: part.manufacturer, price: String(part.price), currency: part.currency, description: part.category }); setDirectResponse("Der PATCH-Aufruf ändert den gewählten Artikel unmittelbar."); go("actions"); }
 
