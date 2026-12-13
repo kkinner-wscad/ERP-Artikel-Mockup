@@ -16,6 +16,22 @@ Eigenständige, lokal laufende Oberfläche für die direkte Integration eines f�
 
 `ERP-Artikel-Mockup-starten.cmd` doppelklicken. Anschließend öffnet sich `http://localhost:3010`. Es ist keine ChatGPT-Anmeldung erforderlich.
 
+## Erstimport und Oberflächenprofile
+
+Über **Oberfläche** zwischen **PTC Windchill**, **Autodesk Vault Professional** und der generischen **ERP-Listenansicht** wechseln. **Sprache** schaltet unabhängig zwischen Deutsch und Englisch um. **Hilfe** enthält das zweisprachige Glossar mit den Quellen zum jeweiligen Systemprofil.
+
+1. **Erstimport aus ELECTRIX** bzw. **Erstimport** öffnen.
+2. **Quelle laden**, Felder zuordnen und die Vorschau erstellen.
+3. **Neue Artikel übernehmen**. Der Bestand ist danach unter **Ordnerinhalt**, **Stammdaten** oder **Artikelstamm** durchsuchbar.
+
+Das Mockup verwendet sechsstellige ERP-Nummern. Die Demo-Artikelaktionen nutzen den Bereich ab `100001`, der Import vergibt Nummern ab `200001`. Die ursprüngliche ELECTRIX-Artikelnummer bleibt als eigenes Feld erhalten und dient beim wiederholten Import zum Abgleich. Der Nummernkreis ist eine Festlegung des Mockups.
+
+Für den Konflikttest zuerst Projekt A importieren und dann Projekt B laden. Die Nummer `002397` ist in beiden Quellen vorhanden und hat unterschiedliche Preise. Bestehende Artikel bleiben erhalten. Die Feldzuordnung wird pro Quelle gespeichert. Die lokalen Testbestände für Demo und Live liegen getrennt im Browser.
+
+Live verwendet die Artikeldatenbank-API unter `/api/v1/part-database` und benötigt einen ELECTRIX-Build mit diesen Endpoints. Die Importfunktion liest aus ELECTRIX und speichert nur im lokalen ERP-Testbestand.
+
+Neue Profile werden in `app/erp-profiles.tsx` registriert. Sie können einen eigenen Rahmen, eine eigene Navigation und eigene Feldbezeichnungen definieren. Die Texte der Oberfläche stehen in `app/i18n.ts`.
+
 ## Sicherheit
 
 Die lokale Proxy-Route akzeptiert ausschließlich `localhost`, `127.0.0.1` oder `::1` und nur Pfade unter `/api/v1/`. Mit aktiviertem ELECTRIX INI-Schalter ist der Zugriff ohne Token möglich. Falls ein Bearer-Token eingetragen wird, wird er nicht in Dateien gespeichert.

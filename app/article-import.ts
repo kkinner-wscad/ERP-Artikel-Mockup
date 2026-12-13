@@ -1,0 +1,318 @@
+import { formatErpNumber, importNumberStart } from "./erp-number";
+
+export const databasePath = "/api/v1/part-database";
+const batchSize = 500;
+
+type JsonObject = Record<string, unknown>;
+export type ImportValue = string | number | boolean | null;
+export type ImportMode = "mock" | "live";
+export type ApiCall = (path: string, method?: string, body?: unknown) => Promise<{
+  httpStatus: number;
+  payload: unknown;
+}>;
+export type SourceField = { key: string; label: string };
+export type SourceDatabase = { name: string; databaseType: string; isAvailable: true };
+type Source = { database: SourceDatabase; fields: SourceField[] };
+export type Mapping = Record<string, string>;
+type SourceArticle = { sourceNumber: string; values: Record<string, ImportValue>; source: SourceDatabase };
+export type ErpArticle = SourceArticle & { erpNumber: string };
+// Keep the existing primary key so an upgrade preserves earlier imports and their source numbers.
+type StoredArticle = Omit<ErpArticle, "sourceNumber"> & { number: string };
+export type ImportRow = {
+  status: "new" | "existing" | "conflict" | "invalid";
+  article: SourceArticle;
+  erpNumber?: string;
+  differences: { field: string; current: ImportValue | undefined; incoming: ImportValue }[];
+  issue?: string;
+};
+
+export const targetFields = [
+  { key: "typeName", label: "Typbezeichnung" },
+  { key: "description", label: "Bezeichnung" },
+  { key: "manufacturer", label: "Hersteller" },
+  { key: "orderNumber", label: "Bestellnummer" },
+  { key: "listPrice", label: "Listenpreis" },
+  { key: "currency", label: "Währung" },
+  { key: "note", label: "ERP-Notiz" },
+];
+
+export function isCompatibleField(target: string, field: SourceField) {
+  return target !== "listPrice" || field.key === "pricing.price" || field.key.startsWith("user:") ||
+    field.key.startsWith("attribute:") || field.key.startsWith("custom:");
+}
+
+export const defaultMapping: Mapping = {
+  typeName: "typeName", description: "description1", manufacturer: "manufacturerName",
+  orderNumber: "orderNumber", listPrice: "pricing.price", currency: "pricing.currency",
+};
+
+const staticFields: SourceField[] = [
+  { key: "typeName", label: "Typbezeichnung" },
+  { key: "description1", label: "Bezeichnung 1" },
+  { key: "description2", label: "Bezeichnung 2" },
+  { key: "orderNumber", label: "Bestellnummer" },
+  { key: "manufacturerName", label: "Herstellername (über manufacturerId)" },
+  { key: "manufacturerId", label: "Hersteller-ID in der Quelldatenbank" },
+  { key: "series", label: "Serie" },
+  { key: "deliveryStatus", label: "Lieferstatus" },
+  { key: "pricing.price", label: "Preis" },
+  { key: "pricing.currency", label: "Währung" },
+  { key: "mechanical.weight", label: "Gewicht" },
+];
+
+function object(value: unknown): JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value as JsonObject : {};
+}
+
+async function request(call: ApiCall, route = "", method = "GET", body?: unknown) {
+  const { httpStatus, payload } = await call(databasePath + route, method, body);
+  const wrapped = object(payload);
+  const data = object(wrapped.data);
+  if (httpStatus < 200 || httpStatus >= 300) {
+    const detail = data.detail ?? data.title ?? wrapped.error;
+    if (httpStatus === 404 && !data.code) {
+      throw new Error("Die neue Artikeldatenbank-API ist in diesem ELECTRIX-Build unter " +
+        databasePath + route.split("?")[0] + " nicht erreichbar (HTTP 404).");
+    }
+    throw new Error("ELECTRIX HTTP " + httpStatus +
+      (typeof data.code === "string" ? " · " + data.code : "") +
+      (typeof detail === "string" ? " · " + detail : ""));
+  }
+  return data;
+}
+
+export async function readDatabase(call: ApiCall): Promise<SourceDatabase> {
+  const data = await request(call);
+  if (data.isAvailable === false) throw new Error("Die gemeldete ELECTRIX-Artikeldatenbank ist nicht verfügbar.");
+  if (data.isAvailable !== true || typeof data.name !== "string" || !data.name ||
+      typeof data.databaseType !== "string" || !data.databaseType) {
+    throw new Error("ELECTRIX hat keine eindeutig benannte Artikeldatenbank gemeldet.");
+  }
+  return { name: data.name, databaseType: data.databaseType, isAvailable: true };
+}
+
+export async function assertSource(call: ApiCall, source: SourceDatabase) {
+  const current = await readDatabase(call);
+  if (current.name !== source.name || current.databaseType !== source.databaseType) {
+    throw new Error("Die aktive Artikeldatenbank hat gewechselt. Bitte die Quelle erneut laden und die Vorschau neu erstellen.");
+  }
+}
+
+export async function loadSource(call: ApiCall): Promise<Source> {
+  const database = await readDatabase(call);
+  const structure = await request(call, "/parts/structure");
+  if (!Array.isArray(structure.userFields) || !Array.isArray(structure.attributes) ||
+      !Array.isArray(structure.unavailableProperties)) {
+    throw new Error("Die API hat keine verwertbare Artikelstruktur geliefert.");
+  }
+  await assertSource(call, database);
+  const unavailable = new Set(structure.unavailableProperties);
+  const fields = staticFields.filter(({ key }) =>
+    !unavailable.has(key) && (key !== "manufacturerName" || !unavailable.has("manufacturerId")));
+  for (const entry of structure.userFields) {
+    const { name } = object(entry);
+    if (typeof name === "string" && name) fields.push({ key: "user:" + name, label: "Benutzerfeld · " + name });
+  }
+  for (const entry of structure.attributes) {
+    const { id, name } = object(entry);
+    if (typeof name !== "string" || !name || typeof id !== "number") continue;
+    fields.push({ key: id === -1 ? "custom:" + name : "attribute:" + id, label: "Attribut · " + name });
+  }
+  return { database, fields: Array.from(new Map(fields.map(field => [field.key, field])).values()) };
+}
+
+async function readPages(call: ApiCall, route: string) {
+  const items: unknown[] = [];
+  let totalCount = 0;
+  let totalPages = 1;
+  for (let page = 1; page <= totalPages; page++) {
+    const data = await request(call, route + "?pageNumber=" + page + "&pageSize=" + batchSize);
+    const count = data.totalCount;
+    const pages = data.totalPages;
+    if (!Array.isArray(data.items) || typeof count !== "number" || !Number.isSafeInteger(count) ||
+        count < 0 || typeof pages !== "number" || pages !== Math.ceil(count / batchSize) ||
+        data.items.length !== Math.max(0, Math.min(batchSize, count - (page - 1) * batchSize))) {
+      throw new Error("ELECTRIX hat eine unvollständige oder ungültige Bestandsliste geliefert.");
+    }
+    if (page === 1) {
+      totalCount = count;
+      totalPages = pages;
+    } else if (count !== totalCount || pages !== totalPages) {
+      throw new Error("Der Bestand hat sich während des Lesens geändert. Bitte die Vorschau neu erstellen.");
+    }
+    for (const item of data.items) items.push(item);
+  }
+  return items;
+}
+
+function readValue(part: JsonObject, key: string, manufacturers: Map<number, string>): ImportValue {
+  let value: unknown;
+  if (key === "manufacturerName") {
+    const id = part.manufacturerId;
+    if (typeof id === "number" && manufacturers.has(id)) return manufacturers.get(id)!;
+    if (id == null) return null;
+    throw new Error("Hersteller-ID " + String(id) + " konnte in der Quelldatenbank nicht aufgelöst werden.");
+  }
+  if (key.startsWith("user:")) {
+    value = Object.getOwnPropertyDescriptor(object(part.userFields), key.slice(5))?.value;
+  } else if (key.startsWith("attribute:") || key.startsWith("custom:")) {
+    const attributes = Array.isArray(part.attributes) ? part.attributes.map(object) : [];
+    value = (key.startsWith("attribute:")
+      ? attributes.find(attribute => attribute.id === Number(key.slice(10)))
+      : attributes.find(attribute => attribute.id === -1 && attribute.name === key.slice(7)))?.value;
+  } else {
+    value = key.split(".").reduce<unknown>((current, segment) => object(current)[segment], part);
+  }
+  if (value == null) return null;
+  if (typeof value === "string" || typeof value === "boolean" ||
+      (typeof value === "number" && Number.isFinite(value))) return value;
+  throw new Error("Der Wert des Feldes " + key + " hat einen unerwarteten Datentyp.");
+}
+
+export async function readInventory(call: ApiCall, source: SourceDatabase, mapping: Mapping,
+  progress: (message: string, params?: Record<string, number>) => void) {
+  await assertSource(call, source);
+  progress("Artikelnummern werden geladen …");
+  const items = await readPages(call, "/parts");
+  if (!items.every((item): item is string => typeof item === "string" && Boolean(item.trim())) ||
+      new Set(items).size !== items.length) {
+    throw new Error("Die Artikelliste enthält leere oder doppelte Artikelnummern.");
+  }
+
+  const manufacturers = new Map<number, string>();
+  if (items.length && Object.values(mapping).includes("manufacturerName")) {
+    progress("Hersteller werden geladen …");
+    for (const entry of await readPages(call, "/manufacturers")) {
+      const row = object(entry);
+      if (typeof row.id === "number" && typeof row.name === "string") manufacturers.set(row.id, row.name);
+    }
+  }
+
+  const rows: { article: SourceArticle; issue?: string }[] = [];
+  for (let offset = 0; offset < items.length; offset += batchSize) {
+    const numbers = items.slice(offset, offset + batchSize);
+    progress("Artikeldetails werden geladen ({done} / {total}) …", { done: offset, total: items.length });
+    await assertSource(call, source);
+    const result = await request(call, "/parts/details", "POST", { numbers });
+    if (!Array.isArray(result.parts) || !Array.isArray(result.notFound)) {
+      throw new Error("ELECTRIX hat ein unerwartetes Format für Artikeldetails geliefert.");
+    }
+    const found = new Map(result.parts.map(part => [object(part).number, object(part)] as const));
+    const missing = new Set(result.notFound);
+    const requested = new Set<unknown>(numbers);
+    if (found.size !== result.parts.length ||
+        [...found.keys(), ...missing].some(number => !requested.has(number)) ||
+        numbers.some(number => found.has(number) === missing.has(number))) {
+      throw new Error("Die Artikeldetails lassen sich nicht eindeutig der Anfrage zuordnen.");
+    }
+    for (const number of numbers) {
+      const article: SourceArticle = { sourceNumber: number, values: {}, source };
+      const part = found.get(number);
+      try {
+        if (!part) throw new Error("ELECTRIX hat zu dieser Nummer keine Artikeldetails geliefert.");
+        for (const target of targetFields) {
+          if (!mapping[target.key]) continue;
+          const value = readValue(part, mapping[target.key], manufacturers);
+          if (target.key === "listPrice" && value !== null && typeof value !== "number") {
+            throw new Error("Der zugeordnete Wert für Listenpreis ist keine Zahl.");
+          }
+          article.values[target.key] = value;
+        }
+        rows.push({ article });
+      } catch (error) {
+        rows.push({ article, issue: error instanceof Error ? error.message : "Artikel konnte nicht zugeordnet werden." });
+      }
+    }
+  }
+  await assertSource(call, source);
+  return rows;
+}
+
+export function previewImport(inventory: Awaited<ReturnType<typeof readInventory>>, existing: ErpArticle[]): ImportRow[] {
+  const stored = new Map(existing.map(article => [article.sourceNumber, article]));
+  return inventory.map(({ article, issue }) => {
+    if (issue) return { article, issue, differences: [], status: "invalid" };
+    const previous = stored.get(article.sourceNumber);
+    if (!previous) return { article, differences: [], status: "new" };
+    const differences = Object.entries(article.values).filter(([field, value]) => previous.values[field] !== value)
+      .map(([field, incoming]) => ({ field, current: previous.values[field], incoming }));
+    return { article, erpNumber: previous.erpNumber, differences, status: differences.length ? "conflict" : "existing" };
+  });
+}
+
+function fromStorage({ number, ...article }: StoredArticle): ErpArticle {
+  return { ...article, sourceNumber: number };
+}
+
+function openStore() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("erp-electrix-article-master", 2);
+    request.onupgradeneeded = ({ oldVersion }) => {
+      for (const mode of ["mock", "live"]) {
+        const store = oldVersion === 0
+          ? request.result.createObjectStore(mode, { keyPath: "number" })
+          : request.transaction!.objectStore(mode);
+        store.createIndex("erpNumber", "erpNumber", { unique: true });
+        if (oldVersion === 0) continue;
+
+        let next = importNumberStart;
+        const scan = store.openCursor();
+        scan.onsuccess = () => {
+          const cursor = scan.result;
+          if (!cursor) return;
+          cursor.update({ ...cursor.value, erpNumber: formatErpNumber(next++) });
+          cursor.continue();
+        };
+      }
+    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
+    request.onerror = () => reject(new Error("Der lokale ERP-Testbestand konnte nicht geöffnet werden."));
+    request.onblocked = () => reject(new Error("Bitte weitere offene Instanzen des ERP-Mockups schließen."));
+  });
+}
+
+export async function readErpArticles(mode: ImportMode): Promise<ErpArticle[]> {
+  const db = await openStore();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction(mode).objectStore(mode).getAll();
+      request.onsuccess = () => resolve((request.result as StoredArticle[]).map(fromStorage)
+        .sort((a, b) => a.erpNumber.localeCompare(b.erpNumber)));
+      request.onerror = () => reject(new Error("Der lokale ERP-Testbestand konnte nicht gelesen werden."));
+    });
+  } finally { db.close(); }
+}
+
+export async function saveNewArticles(mode: ImportMode, articles: SourceArticle[]) {
+  const db = await openStore();
+  try {
+    return await new Promise<ErpArticle[]>((resolve, reject) => {
+      const transaction = db.transaction(mode, "readwrite");
+      const saved: ErpArticle[] = [];
+      let allocationError: unknown;
+      transaction.oncomplete = () => resolve(saved);
+      transaction.onabort = () => reject(allocationError ?? new Error(transaction.error?.name === "ConstraintError"
+        ? "Der ERP-Bestand wurde zwischenzeitlich geändert. Bitte die Vorschau neu erstellen."
+        : "Der Import konnte nicht im lokalen ERP-Testbestand gespeichert werden."));
+      const store = transaction.objectStore(mode);
+      const latest = store.index("erpNumber").openKeyCursor(null, "prev");
+      latest.onsuccess = () => {
+        let next = latest.result ? Number(latest.result.key) + 1 : importNumberStart;
+        try {
+          for (const { sourceNumber, ...article } of articles) {
+            const erpNumber = formatErpNumber(next++);
+            store.add({ ...article, erpNumber, number: sourceNumber } satisfies StoredArticle);
+            saved.push({ ...article, erpNumber, sourceNumber });
+          }
+        } catch (error) {
+          allocationError = error;
+          transaction.abort();
+        }
+      };
+    });
+  } finally { db.close(); }
+}
+

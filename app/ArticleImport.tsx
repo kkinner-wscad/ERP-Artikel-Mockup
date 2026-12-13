@@ -1,0 +1,403 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useLanguage } from "./i18n";
+import type { ErpProfile } from "./erp-profiles";
+import type { Part } from "./mock-data";
+import "./article-import.css";
+import {
+  assertSource, databasePath, defaultMapping, isCompatibleField, loadSource, previewImport, readErpArticles,
+  readInventory, saveNewArticles, targetFields,
+} from "./article-import";
+import type { ApiCall, ErpArticle, ImportMode, ImportRow, ImportValue, Mapping } from "./article-import";
+
+const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
+type DemoSource = keyof typeof demoSources;
+type Translate = ReturnType<typeof useLanguage>["t"];
+const sourceNumberLabel = "ELECTRIX-Artikelnummer";
+
+function demoApi(source: DemoSource): ApiCall {
+  const parts = [{
+    number: "002397", manufacturerId: 7, typeName: "DILE-13", orderNumber: "DILE-13-230",
+    description1: "Leistungsschütz", pricing: { price: source === "a" ? 12.5 : 14.2, currency: "EUR" },
+    userFields: { ErpStatus: "Freigegeben" }, attributes: [{ id: 15, value: "10 A" }],
+  }, {
+    number: source === "a" ? "A/002" : "B/003", manufacturerId: 7, typeName: "X1",
+    orderNumber: "X1-03", description1: "Reihenklemme", pricing: { price: 3.2, currency: "EUR" },
+    userFields: { ErpStatus: "Entwurf" }, attributes: [{ id: 15, value: "6 A" }],
+  }];
+  return async (path, _method, body) => {
+    const route = path.slice(databasePath.length).split("?")[0];
+    let data: unknown;
+    switch (route) {
+      case "": data = { name: demoSources[source], databaseType: "Sqlite", isAvailable: true }; break;
+      case "/parts/structure": data = {
+        userFields: [{ name: "ErpStatus" }], attributes: [{ id: 15, name: "Strom" }], unavailableProperties: [],
+      }; break;
+      case "/parts": data = { items: parts.map(part => part.number), totalCount: parts.length, totalPages: 1 }; break;
+      case "/manufacturers": data = {
+        items: [{ id: 7, name: "Demo Elektrotechnik" }], totalCount: 1, totalPages: 1,
+      }; break;
+      case "/parts/details": {
+        const { numbers } = body as { numbers: string[] };
+        data = {
+          parts: parts.filter(part => numbers.includes(part.number)),
+          notFound: numbers.filter(number => !parts.some(part => part.number === number)),
+        };
+        break;
+      }
+      default: return { httpStatus: 404, payload: {} };
+    }
+    return { httpStatus: 200, payload: { data } };
+  };
+}
+
+const statuses = { new: "Neu", existing: "Identisch", conflict: "Konflikt", invalid: "Nicht importierbar" };
+type RowFilter = "all" | keyof typeof statuses;
+type Message = { text: string; error?: boolean; params?: Record<string, number> };
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "Der Vorgang konnte nicht abgeschlossen werden.";
+}
+
+function formatValue(value: ImportValue | undefined, t: (text: string) => string) {
+  if (value === undefined) return t("Nicht zugeordnet");
+  if (value === null || value === "") return t("Leer");
+  if (typeof value === "boolean") return value ? t("Ja") : t("Nein");
+  return String(value);
+}
+
+function mappingStorageKey(mode: ImportMode, address: string, database: { name: string; databaseType: string }) {
+  return "erp-electrix-import-mapping:" + JSON.stringify([
+    mode, mode === "live" ? address : "", database.databaseType, database.name,
+  ]);
+}
+
+function displaySource(name: string, t: Translate) {
+  return name.startsWith("Demo · ") ? "Demo · " + t(name.slice(7)) : name;
+}
+
+function fieldLabel(profile: ErpProfile, key: string, t: Translate) {
+  return t(profile.fieldLabels[key] ?? targetFields.find(field => field.key === key)?.label ?? key);
+}
+
+export function ImportedArticleMaster({ mode, profile, onImport, demoParts = [], onEditDemo }: {
+  mode: ImportMode;
+  profile: ErpProfile;
+  onImport: () => void;
+  demoParts?: Part[];
+  onEditDemo?: (part: Part) => void;
+}) {
+  const { t } = useLanguage();
+  const [articles, setArticles] = useState<ErpArticle[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    readErpArticles(mode)
+      .then(items => { if (active) setArticles(items); })
+      .catch(reason => { if (active) setError(errorMessage(reason)); });
+    return () => { active = false; };
+  }, [mode]);
+
+  return <section className="page-stack article-import">
+    <article className="panel import-section">
+      <div className="section-intro">
+        <h2>{t("Lokaler ERP-Testbestand")} ({articles.length + demoParts.length})</h2>
+        <button type="button" className="primary" onClick={onImport}>{t("Artikelbestand aus ELECTRIX übernehmen")}</button>
+      </div>
+      {error && <p role="alert">{t(error)}</p>}
+      <InventoryTable articles={articles} profile={profile} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} />
+    </article>
+  </section>;
+}
+
+export default function ArticleImport({ mode, address, callApi, profile, onSettings }: {
+  mode: ImportMode;
+  address: string;
+  callApi: ApiCall;
+  profile: ErpProfile;
+  onSettings: () => void;
+}) {
+  const { language, t } = useLanguage();
+  const itemNumber = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
+  const label = (key: string) => fieldLabel(profile, key, t);
+  const [demoSource, setDemoSource] = useState<DemoSource>("a");
+  const [source, setSource] = useState<Awaited<ReturnType<typeof loadSource>> | null>(null);
+  const [mapping, setMapping] = useState<Mapping>({});
+  const [rows, setRows] = useState<ImportRow[] | null>(null);
+  const [filter, setFilter] = useState<RowFilter>("all");
+  const [limit, setLimit] = useState(20);
+  const [articles, setArticles] = useState<ErpArticle[]>([]);
+  const [busy, setBusy] = useState<Message | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
+  const call = mode === "mock" ? demoApi(demoSource) : callApi;
+
+  useEffect(() => {
+    let active = true;
+    readErpArticles(mode)
+      .then(items => { if (active) setArticles(items); })
+      .catch(error => { if (active) setMessage({ text: errorMessage(error), error: true }); });
+    return () => { active = false; };
+  }, [mode]);
+
+  const counts = useMemo(() => {
+    const result = { new: 0, existing: 0, conflict: 0, invalid: 0 };
+    for (const row of rows ?? []) result[row.status]++;
+    return result;
+  }, [rows]);
+  const displayedRows = useMemo(() => filter === "all" ? rows ?? [] :
+    (rows ?? []).filter(row => row.status === filter), [rows, filter]);
+
+  function clearPreview() {
+    setRows(null);
+    setFilter("all");
+    setLimit(20);
+  }
+
+  async function getSource() {
+    clearPreview();
+    setSource(null);
+    setMessage(null);
+    setBusy({ text: "Quelldatenbank und Artikelstruktur werden geladen …" });
+    try {
+      const loaded = await loadSource(call);
+      let saved: Mapping | null = null;
+      try {
+        const raw = localStorage.getItem(mappingStorageKey(mode, address, loaded.database));
+        if (raw) saved = JSON.parse(raw) as Mapping;
+      } catch { /* The default mapping is usable without local storage. */ }
+      setMapping(Object.fromEntries(targetFields.map(field => {
+        const key = saved?.[field.key] ?? defaultMapping[field.key];
+        return [field.key, loaded.fields.some(sourceField => sourceField.key === key &&
+          isCompatibleField(field.key, sourceField)) ? key : ""];
+      })));
+      setSource(loaded);
+    } catch (error) {
+      setMessage({ text: errorMessage(error), error: true });
+    } finally { setBusy(null); }
+  }
+
+  async function showPreview() {
+    if (!source) return;
+    clearPreview();
+    setMessage(null);
+    setBusy({ text: "Quelldatenbank wird geprüft …" });
+    try {
+      const inventory = await readInventory(call, source.database, mapping, (text, params) => setBusy({ text, params }));
+      const existing = await readErpArticles(mode);
+      setArticles(existing);
+      setRows(previewImport(inventory, existing));
+      try {
+        localStorage.setItem(mappingStorageKey(mode, address, source.database), JSON.stringify(mapping));
+      } catch { /* A mapping can still be used during this session. */ }
+    } catch (error) {
+      setMessage({ text: errorMessage(error), error: true });
+    } finally { setBusy(null); }
+  }
+
+  async function importNew() {
+    if (!source || !rows) return;
+    const incoming = rows.filter(row => row.status === "new").map(row => row.article);
+    if (!incoming.length) return;
+    setMessage(null);
+    setBusy({ text: "Quelle wird vor der Übernahme erneut geprüft …" });
+    let saved: ErpArticle[];
+    try {
+      await assertSource(call, source.database);
+      saved = await saveNewArticles(mode, incoming);
+    } catch (error) {
+      clearPreview();
+      setMessage({ text: errorMessage(error), error: true });
+      setBusy(null);
+      return;
+    }
+    clearPreview();
+    setArticles(current => Array.from(new Map([...current, ...saved].map(article => [article.erpNumber, article])).values())
+      .sort((a, b) => a.erpNumber.localeCompare(b.erpNumber)));
+    setMessage({ text: "{count} Artikel in den lokalen ERP-Testbestand übernommen.", params: { count: incoming.length } });
+    setBusy(null);
+  }
+
+  return (
+    <section className="page-stack article-import">
+      <div className="section-intro">
+        <div><h2>{t("Artikelbestand aus ELECTRIX übernehmen")}</h2>
+          <p>{t("Einmalige Erstbefüllung des ERP-Testbestands aus einer Artikeldatenbank.")}</p></div>
+        <span className="direction-badge neutral">{mode === "mock" ? "Demo" : "ELECTRIX Live"}</span>
+      </div>
+      <article className="panel import-section">
+        <h3>{t("Quelldatenbank")}</h3>
+        <div className="import-controls">
+          {mode === "mock" ? (
+            <label>{t("Demo-Quelle")}
+              <select value={demoSource} disabled={Boolean(busy)} onChange={event => {
+                setDemoSource(event.target.value as DemoSource);
+                setSource(null);
+                setMessage(null);
+                clearPreview();
+              }}>
+                <option value="a">{t("Projekt A")}</option>
+                <option value="b">{t("Projekt B")}</option>
+              </select>
+            </label>
+          ) : <p>{t("ELECTRIX unter")} <strong>{address}</strong></p>}
+          <button type="button" className="primary" disabled={Boolean(busy)} onClick={getSource}>
+            {t(source ? "Quelle erneut laden" : "Quelle laden")}
+          </button>
+          {mode === "live" && <button type="button" className="secondary" disabled={Boolean(busy)} onClick={onSettings}>{t("Verbindung einstellen")}</button>}
+        </div>
+        {source && <p className="import-source"><strong>{mode === "mock" ? displaySource(source.database.name, t) : source.database.name}</strong> · {source.database.databaseType} · {t("verfügbar")}</p>}
+        {busy && <p role="status">{t(busy.text, busy.params)}</p>}
+        {message && <div className={"notice " + (message.error ? "error" : "success")} role={message.error ? "alert" : "status"}><p>{t(message.text, message.params)}</p></div>}
+      </article>
+
+      {source && <article className="panel import-section">
+        <h3>{t("Felder zuordnen")}</h3>
+        <p>{t("Das ERP vergibt bei der Übernahme eine sechsstellige Nummer. Die ELECTRIX-Artikelnummer bleibt separat erhalten.")}</p>
+        <table className="import-mapping">
+          <thead><tr><th scope="col">{t("ERP-Zielfeld")}</th><th scope="col">{t("ELECTRIX-Quellfeld")}</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">{itemNumber}</th><td>{t("Automatisch vergeben")}</td></tr>
+            <tr><th scope="row">{t(sourceNumberLabel)}</th><td><code>number</code></td></tr>
+            {targetFields.map(target => (
+              <tr key={target.key}><th scope="row"><label htmlFor={"import-map-" + target.key}>{label(target.key)}</label></th>
+                <td><select id={"import-map-" + target.key} value={mapping[target.key] ?? ""}
+                  disabled={Boolean(busy)} onChange={event => {
+                    setMapping(current => ({ ...current, [target.key]: event.target.value }));
+                    setMessage(null);
+                    clearPreview();
+                  }}>
+                  <option value="">{t("Nicht übernehmen")}</option>
+                  {source.fields.filter(field => isCompatibleField(target.key, field)).map(field =>
+                    <option key={field.key} value={field.key}>{t(field.label.split(" · ")[0]) + (field.label.includes(" · ") ? " · " + field.label.split(" · ").slice(1).join(" · ") : "")} ({field.key})</option>)}
+                </select></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <button type="button" className="primary" disabled={Boolean(busy)} onClick={showPreview}>{t("Importvorschau erstellen")}</button>
+      </article>}
+
+      {rows && <article className="panel import-section">
+        <h3>{t("Importvorschau")}</h3>
+        <div className="import-controls">
+          <label>{t("Zeilen anzeigen")}
+            <select value={filter} onChange={event => { setFilter(event.target.value as RowFilter); setLimit(20); }}>
+              <option value="all">{t("Alle")} ({rows.length})</option>
+              {(Object.keys(statuses) as (keyof typeof statuses)[]).map(key =>
+                <option key={key} value={key}>{t(statuses[key])} ({counts[key]})</option>)}
+            </select>
+          </label>
+          <button type="button" className="primary" disabled={Boolean(busy) || !counts.new} onClick={importNew}>
+            {t("{count} neue Artikel übernehmen", { count: counts.new })}
+          </button>
+        </div>
+        <p>{t("{new} neu · {existing} identisch · {conflict} Konflikte · {invalid} fehlerhaft.", counts)}
+          {counts.conflict > 0 && " " + t("Bei Konflikten bleibt der vorhandene ERP-Artikel bestehen.")}</p>
+        <div className="import-table-scroll">
+          <table>
+            <thead><tr><th scope="col">{t(sourceNumberLabel)}</th><th scope="col">{itemNumber}</th><th scope="col">Status</th><th scope="col">{t("Übernahme oder Abweichung")}</th></tr></thead>
+            <tbody>{displayedRows.slice(0, limit).map(row => <tr key={row.article.sourceNumber}>
+              <th scope="row">{row.article.sourceNumber}</th>
+              <td>{row.erpNumber ?? (row.status === "new" ? t("Bei Übernahme") : "–")}</td>
+              <td>{t(statuses[row.status])}</td><td>
+                {(row.issue && t(row.issue)) || (row.differences.length ? (
+                  <ul className="import-differences">{row.differences.map(change => (
+                    <li key={change.field}>{label(change.field)}: ERP {formatValue(change.current, t)} · ELECTRIX {formatValue(change.incoming, t)}</li>
+                  ))}</ul>
+                ) : <MappedValues article={row.article} label={label} t={t} />)}
+              </td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        {!displayedRows.length && <p>{t("Keine Artikel in dieser Auswahl.")}</p>}
+        {displayedRows.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 20)}>{t("Weitere Artikel anzeigen")}</button>}
+      </article>}
+
+      <article className="panel import-section">
+        <h3>{t("Lokaler ERP-Testbestand")} ({articles.length})</h3>
+        <p>{t("Der Bestand ist in diesem Browser gespeichert. Demo und Live haben jeweils einen eigenen Testbestand.")}</p>
+        <InventoryTable articles={articles} profile={profile} mode={mode} />
+      </article>
+    </section>
+  );
+}
+
+function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo }: {
+  articles: ErpArticle[];
+  profile: ErpProfile;
+  mode: ImportMode;
+  demoParts?: Part[];
+  onEditDemo?: (part: Part) => void;
+}) {
+  const { language, t } = useLanguage();
+  const itemNumber = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
+  const [limit, setLimit] = useState(20);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const demoRecords = demoParts.map(part => ({
+    erpNumber: part.erpNumber, sourceNumber: part.partNumber, source: null,
+    values: { description: part.name, manufacturer: part.manufacturer, listPrice: part.price, currency: part.currency },
+  }));
+  const records = [...demoRecords, ...articles];
+  const filtered = records.filter(article => !term || [article.erpNumber, article.sourceNumber, ...Object.values(article.values)]
+    .some(value => String(value ?? "").toLowerCase().includes(term)));
+  const record = filtered.find(article => article.erpNumber === selected);
+  const label = (key: string) => fieldLabel(profile, key, t);
+  const catalog = profile.catalog;
+  const demoPart = demoParts.find(part => part.erpNumber === selected);
+  if (!records.length) return <p>{t("Noch keine Artikel übernommen.")}</p>;
+  const recordDetail = record && <section className="import-record-detail" aria-label={t(catalog.panelTitle)}>
+    <div className="catalog-detail-header">
+      <div>
+        <p>{t(catalog.panelTitle)}</p>
+        <h3>{record.erpNumber}{record.values.description ? " · " + record.values.description : ""}</h3>
+      </div>
+      {catalog.presentation === "information" && <button type="button" className="secondary"
+        onClick={() => setSelected(null)}>{t("Zurück zum Ordnerinhalt")}</button>}
+    </div>
+    <div className="catalog-detail-section">
+      <h4>{t(catalog.details)}</h4>
+      <dl className="import-values">
+        <div><dt>{itemNumber}</dt><dd>{record.erpNumber}</dd></div>
+        <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
+        {record.source && <div><dt>{t("Quelldatenbank")}</dt><dd>{mode === "mock" ? displaySource(record.source.name, t) : record.source.name}</dd></div>}
+      </dl>
+      <MappedValues article={record} label={label} t={t} />
+      {demoPart && onEditDemo && <button type="button" className="secondary"
+        onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
+    </div>
+  </section>;
+  if (record && catalog.presentation === "information") return recordDetail;
+  return <div className={"item-catalog catalog-" + catalog.presentation}>
+    <label className="import-search">{t("Artikelbestand durchsuchen")}
+      <input type="search" value={query} onChange={event => { setQuery(event.target.value); setLimit(20); }} />
+    </label>
+    <div className="import-table-scroll"><table>
+      <thead><tr><th scope="col">{itemNumber}</th><th scope="col">{t(sourceNumberLabel)}</th><th scope="col">{label("description")}</th>
+        <th scope="col">{label("manufacturer")}</th><th scope="col">{t("Quelldatenbank")}</th></tr></thead>
+      <tbody>{filtered.slice(0, limit).map(article => <tr key={article.erpNumber} className={article.erpNumber === selected ? "catalog-selected" : undefined}>
+        <th scope="row"><button type="button" className="import-record" aria-pressed={article.erpNumber === selected}
+          aria-label={t(catalog.recordAction) + " " + article.erpNumber}
+          onClick={() => setSelected(article.erpNumber)}>{article.erpNumber}</button></th>
+        <td>{article.sourceNumber}</td>
+        <td>{formatValue(article.values.description, t)}</td><td>{formatValue(article.values.manufacturer, t)}</td>
+        <td>{article.source ? (mode === "mock" ? displaySource(article.source.name, t) : article.source.name) : t("Beispieldaten")}</td>
+      </tr>)}</tbody>
+    </table></div>
+    {!filtered.length && <p>{t("Keine Artikel gefunden")}</p>}
+    {filtered.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 20)}>{t("Weitere gespeicherte Artikel anzeigen")}</button>}
+    {recordDetail}
+    {!record && catalog.presentation === "preview" && <p className="catalog-preview-hint">{t("Wähle einen Artikel für die Vorschau aus.")}</p>}
+  </div>;
+}
+
+function MappedValues({ article, label, t }: { article: Pick<ErpArticle, "values">; label: (key: string) => string; t: (text: string) => string }) {
+  const mapped = targetFields.filter(field => Object.hasOwn(article.values, field.key));
+  if (!mapped.length) return t("Keine weiteren Felder zugeordnet");
+  return <dl className="import-values">{mapped.map(field => <div key={field.key}>
+    <dt>{label(field.key)}</dt><dd>{formatValue(article.values[field.key], t)}</dd>
+  </div>)}</dl>;
+}

@@ -1,9 +1,11 @@
+import { demoNumberStart, formatErpNumber } from "./erp-number";
+
 export type PartStatus = "Aktiv" | "Freigabe ausstehend" | "Abgekündigt" | "Konflikt";
 
 export type Part = {
   id: number;
   partNumber: string;
-  externalId: string;
+  erpNumber: string;
   name: string;
   manufacturer: string;
   category: string;
@@ -15,12 +17,12 @@ export type Part = {
 };
 
 export const initialParts: Part[] = [
-  { id: 84512, partNumber: "2904602", externalId: "MAT-2904602", name: "QUINT Stromversorgung 24 V / 10 A", manufacturer: "Phoenix Contact", category: "Stromversorgung", price: 134.9, currency: "EUR", revision: "B", status: "Aktiv", changedAt: "Heute, 10:41" },
-  { id: 84513, partNumber: "10001", externalId: "SAP-10001", name: "Leistungsschütz 3-polig", manufacturer: "Siemens", category: "Schaltgerät", price: 48.2, currency: "EUR", revision: "A", status: "Freigabe ausstehend", changedAt: "Heute, 10:36" },
-  { id: 84514, partNumber: "A9F04216", externalId: "MAT-A9F04216", name: "Leitungsschutzschalter C16", manufacturer: "Schneider Electric", category: "Schutzgerät", price: 12.7, currency: "EUR", revision: "03", status: "Aktiv", changedAt: "Heute, 09:58" },
-  { id: 84515, partNumber: "750-8212", externalId: "ERP-7508212", name: "Controller PFC200", manufacturer: "WAGO", category: "Steuerung", price: 486, currency: "EUR", revision: "C", status: "Konflikt", changedAt: "Gestern, 16:22" },
-  { id: 84516, partNumber: "3RV2011-1GA10", externalId: "SAP-3RV2011", name: "Motorschutzschalter 4,5–6,3 A", manufacturer: "Siemens", category: "Motorschutz", price: 71.4, currency: "EUR", revision: "02", status: "Abgekündigt", changedAt: "Gestern, 14:08" },
-  { id: 84517, partNumber: "PLC-RSC-24DC/21", externalId: "MAT-PLC-RSC", name: "Relaismodul 24 V DC", manufacturer: "Phoenix Contact", category: "Relais", price: 18.35, currency: "EUR", revision: "A", status: "Aktiv", changedAt: "26.08., 17:31" },
+  { id: 84512, partNumber: "2904602", erpNumber: formatErpNumber(demoNumberStart + 0), name: "QUINT Stromversorgung 24 V / 10 A", manufacturer: "Phoenix Contact", category: "Stromversorgung", price: 134.9, currency: "EUR", revision: "B", status: "Aktiv", changedAt: "Heute, 10:41" },
+  { id: 84513, partNumber: "10001", erpNumber: formatErpNumber(demoNumberStart + 1), name: "Leistungsschütz 3-polig", manufacturer: "Siemens", category: "Schaltgerät", price: 48.2, currency: "EUR", revision: "A", status: "Freigabe ausstehend", changedAt: "Heute, 10:36" },
+  { id: 84514, partNumber: "A9F04216", erpNumber: formatErpNumber(demoNumberStart + 2), name: "Leitungsschutzschalter C16", manufacturer: "Schneider Electric", category: "Schutzgerät", price: 12.7, currency: "EUR", revision: "03", status: "Aktiv", changedAt: "Heute, 09:58" },
+  { id: 84515, partNumber: "750-8212", erpNumber: formatErpNumber(demoNumberStart + 3), name: "Controller PFC200", manufacturer: "WAGO", category: "Steuerung", price: 486, currency: "EUR", revision: "C", status: "Konflikt", changedAt: "Gestern, 16:22" },
+  { id: 84516, partNumber: "3RV2011-1GA10", erpNumber: formatErpNumber(demoNumberStart + 4), name: "Motorschutzschalter 4,5–6,3 A", manufacturer: "Siemens", category: "Motorschutz", price: 71.4, currency: "EUR", revision: "02", status: "Abgekündigt", changedAt: "Gestern, 14:08" },
+  { id: 84517, partNumber: "PLC-RSC-24DC/21", erpNumber: formatErpNumber(demoNumberStart + 5), name: "Relaismodul 24 V DC", manufacturer: "Phoenix Contact", category: "Relais", price: 18.35, currency: "EUR", revision: "A", status: "Aktiv", changedAt: "26.08., 17:31" },
 ];
 
 export const projects = [
