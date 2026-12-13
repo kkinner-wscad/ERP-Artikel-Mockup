@@ -10,7 +10,7 @@ import {
   activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, defaultReportMapping, erpBomNumber, erpProjectNumber,
   listElectrixProjects, listMaterialReports, mapMaterialRows, openElectrixProject, readBomHistory,
   readMaterialReport, readSavedLists, reportDataPath,
-  reportFields, reportKey, saveMaterialList, type MaterialReport, type ReportMapping, type ReportProject,
+  reportFields, reportKey, saveMaterialList, setBomStatus, type MaterialReport, type ReportMapping, type ReportProject,
   type ReportRef, type SavedMaterialList,
 } from "./material-list";
 import "./article-import.css";
@@ -41,6 +41,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const reportSelectionName = useId();
   const [project, setProject] = useState<ReportProject | null>(null);
   const [electrixProjects, setElectrixProjects] = useState<ReportProject[] | null>(null);
+  const [projectPickerOpen, setProjectPickerOpen] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
   const [reports, setReports] = useState<ReportRef[]>([]);
   const [reportsLoaded, setReportsLoaded] = useState(false);
@@ -52,8 +53,10 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const [savedLists, setSavedLists] = useState<SavedMaterialList[]>([]);
   const [savedPreview, setSavedPreview] = useState<SavedMaterialList | null>(null);
   const [history, setHistory] = useState<SavedMaterialList[]>([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [historyError, setHistoryError] = useState("");
-  const [historicPreview, setHistoricPreview] = useState<SavedMaterialList | null>(null);
+  const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   const [projectFilter, setProjectFilter] = useState("");
   const [importing, setImporting] = useState(false);
   const [listsLoaded, setListsLoaded] = useState(false);
@@ -79,14 +82,21 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   useEffect(() => {
     if (!savedPreview) return;
     let active = true;
-    readBomHistory(savedPreview.id).then(result => { if (active) setHistory(result); })
+    readBomHistory(savedPreview.id).then(result => {
+      if (active) {
+        setHistory(result);
+        setHistoryLoaded(true);
+      }
+    })
       .catch(reason => { if (active) setHistoryError(errorText(reason)); });
     return () => { active = false; };
   }, [savedPreview]);
 
   const versionLabel = profileId === "vault" ? "Revision" : "Version";
   const increment = profileId === "vault" ? "revision" : "iteration";
-  const savedVersion = historicPreview ?? savedPreview;
+  const versions = savedPreview ? [savedPreview, ...history] : [];
+  const currentVersion = savedPreview?.archived ? undefined : versions.find(item => !item.rejected);
+  const savedVersion = versions.find(item => bomVersion(item).sequence === selectedVersion) ?? currentVersion ?? savedPreview;
   const positions = useMemo(() => report
     ? mapMaterialRows(report, mapping, [...demoArticles, ...articles]) : [], [report, mapping, demoArticles, articles]);
   const selectedRef = reports.find(ref => reportKey(ref) === selected);
@@ -99,7 +109,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   for (const list of savedLists) {
     if (!projects.has(list.projectId)) projects.set(list.projectId, list.project);
   }
-  const displayedLists = projectFilter ? savedLists.filter(list => String(list.projectId) === projectFilter) : savedLists;
+  const displayedLists = savedLists.filter(list =>
+    (showArchived || !list.archived) && (!projectFilter || String(list.projectId) === projectFilter));
   const projectTerm = projectSearch.trim().toLocaleLowerCase(language);
   const matchingProjects = electrixProjects?.filter(item => item.name.toLocaleLowerCase(language).includes(projectTerm));
   const matchedProject = project && savedLists.find(list => list.project.id === project.id);
@@ -112,8 +123,9 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   function resetResult() {
     setReport(null);
     setSavedPreview(null);
-    setHistoricPreview(null);
+    setSelectedVersion(null);
     setHistory([]);
+    setHistoryLoaded(false);
     setHistoryError("");
     setError("");
     setMessage("");
@@ -131,6 +143,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
 
   async function loadElectrixProjects() {
     setImporting(true);
+    setProjectPickerOpen(true);
+    setProjectSearch("");
     setError("");
     setMessage("");
     setBusy(true);
@@ -144,6 +158,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     setBusy(true);
     try {
       setProject(await openElectrixProject(callApi, language, projectId));
+      setProjectPickerOpen(false);
       setMessage("Projekt in ELECTRIX geöffnet. Die Reports können jetzt geladen werden.");
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
@@ -158,6 +173,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       setProject(source.project);
       setReports(source.reports);
       setReportsLoaded(true);
+      setProjectPickerOpen(false);
       if (source.reports.length === 1) setSelected(reportKey(source.reports[0]));
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
@@ -184,7 +200,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   }
 
   async function save() {
-    if (!project || !report || !mapping.articleNumber || !mapping.quantity || !positions.some(row => row.articleNumber.trim())) return;
+    if (!project || !report || matchedReport?.archived || !mapping.articleNumber || !mapping.quantity || !positions.some(row => row.articleNumber.trim())) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -201,14 +217,51 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
         setImporting(false);
       }
       setHistory([]);
+      setHistoryLoaded(false);
       setHistoryError("");
-      setHistoricPreview(null);
+      setSelectedVersion(null);
+      setReport(null);
       setSavedPreview(list);
       setComment("");
       setMessage("Stückliste im lokalen ERP-Bestand gespeichert.");
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
   }
+
+  async function changeStatus(target: "list" | "version") {
+    if (!savedPreview || !savedVersion) return;
+    const archived = !savedPreview.archived;
+    const rejected = !savedVersion.rejected;
+    const prompt = target === "list"
+      ? archived ? "Stückliste archivieren? Alle Stände bleiben erhalten." : "Stückliste wieder aktivieren?"
+      : rejected ? "Diesen Stand verwerfen? Er bleibt im Verlauf sichtbar." : "Diesen Stand wiederherstellen?";
+    if (!window.confirm(t(prompt))) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const sequence = bomVersion(savedVersion).sequence;
+      await setBomStatus(savedPreview.id, target === "list" ? { archived } : { sequence, rejected });
+      const lists = await readSavedLists(mode, server);
+      setSavedLists(lists);
+      setHistory([]);
+      setHistoryLoaded(false);
+      setHistoryError("");
+      setSavedPreview(target === "list" && archived && !showArchived ? null : lists.find(list => list.id === savedPreview.id) ?? null);
+      setSelectedVersion(target === "version" && !rejected ? sequence : null);
+      setMessage(target === "list" ? archived ? "Stückliste archiviert." : "Stückliste wieder aktiviert."
+        : rejected ? "Stand verworfen." : "Stand wiederhergestellt.");
+    } catch (reason) { setError(errorText(reason)); }
+    finally { setBusy(false); }
+  }
+
+  const archiveFilter = <label className="material-archive-filter">
+    <input type="checkbox" checked={showArchived} disabled={busy} onChange={event => {
+      setShowArchived(event.target.checked);
+      if (!event.target.checked && savedPreview?.archived) resetResult();
+    }} />
+    {t("Archivierte Stücklisten anzeigen")}
+  </label>;
 
   return <section className="page-stack article-import">
     {workspace && <article className="panel import-section">
@@ -229,6 +282,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
           <option value="">{t("Alle Projekte")}</option>
           {[...projects].map(([id, item]) => <option key={id} value={id}>{projectLabel(id, item)}</option>)}
         </select></label>}
+        {!!savedLists.length && archiveFilter}
       </div>
       {listsError && <p role="alert">{t(listsError)}</p>}
       {listsLoaded && !listsError && !savedLists.length && <p>{t("Für diese Umgebung sind noch keine Projektstücklisten gespeichert.")}</p>}
@@ -240,7 +294,9 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     </article>}
     {(!workspace || importing) && <article className="panel import-section">
       <h2>{t("Materialliste aus dem geöffneten Projekt")}</h2>
-      {workspace && electrixProjects && <details open={!project}>
+      {workspace && electrixProjects && <details open={projectPickerOpen} onToggle={event => {
+        setProjectPickerOpen(event.currentTarget.open);
+      }}>
         <summary>{t("Verfügbare ELECTRIX-Projekte")}</summary>
         <div className="page-stack">
           <label className="import-search">{t("ELECTRIX-Projekte suchen")}
@@ -324,21 +380,29 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
           callApi={mode === "live" ? callApi : undefined} />
         <div className="import-controls">
           <label>{t(profileId === "vault" ? "Revisionsverlauf" : "Versionsverlauf")}
-            <select value={bomVersion(savedVersion).sequence} onChange={event => {
-              const sequence = Number(event.target.value);
-              setHistoricPreview(history.find(item => bomVersion(item).sequence === sequence) ?? null);
+            <select value={bomVersion(savedVersion).sequence} disabled={busy || !historyLoaded} onChange={event => {
+              setSelectedVersion(Number(event.target.value));
               setLimit(25);
             }}>
-              <option value={bomVersion(savedPreview).sequence}>
-                {bomVersionLabel(savedPreview, profileId)} · {t("Aktueller Stand")}{savedPreview.comment && " · " + savedPreview.comment}
-              </option>
-              {history.map(item => <option key={bomVersion(item).sequence} value={bomVersion(item).sequence}>
-                {bomVersionLabel(item, profileId)} · {new Date(item.savedAt).toLocaleString(language)}{item.comment && " · " + item.comment}
+              {versions.map(item => <option key={bomVersion(item).sequence} value={bomVersion(item).sequence}>
+                {bomVersionLabel(item, profileId)} · {item.rejected ? t("Verworfen") : item === currentVersion ? t("Aktueller Stand") : new Date(item.savedAt).toLocaleString(language)}
+                {item.comment && " · " + item.comment}
               </option>)}
             </select>
           </label>
           <p>{new Date(savedVersion.savedAt).toLocaleString(language)}</p>
         </div>
+        <div className="import-controls">
+          <button type="button" className="secondary" disabled={busy} onClick={() => changeStatus("version")}>
+            {t(savedVersion.rejected ? "Stand wiederherstellen" : "Stand verwerfen")}
+          </button>
+          <button type="button" className="secondary" disabled={busy} onClick={() => changeStatus("list")}>
+            {t(savedPreview.archived ? "Stückliste wieder aktivieren" : "Stückliste archivieren")}
+          </button>
+        </div>
+        {savedPreview.archived && <p className="import-warning">{t("Archiviert")}</p>}
+        {savedVersion.rejected && <p className="import-warning">{t("Verworfen")}</p>}
+        {historyLoaded && !savedPreview.archived && !currentVersion && <p>{t("Für diese Stückliste gibt es keinen aktiven Stand.")}</p>}
         {savedVersion.comment && <p><strong>{t("Importkommentar")}</strong> {savedVersion.comment}</p>}
         {historyError && <p role="alert">{t(historyError)}</p>}
       </>}
@@ -376,22 +440,25 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       </details>
       {displayedPositions.length > limit && <button type="button" className="secondary" onClick={() => setLimit(value => value + 25)}>{t("Weitere Zeilen anzeigen")}</button>}
       {!savedPreview && <>
+        {matchedReport?.archived && <p className="import-warning">{t("Die Stückliste ist archiviert. Reaktiviere sie vor einem erneuten Import.")}</p>}
         <p>{t(matchedReport
           ? increment === "revision" ? "Die Übernahme legt eine neue Revision an. Frühere Stände bleiben im Revisionsverlauf verfügbar."
             : "Die Übernahme legt eine neue Iteration an. Frühere Stände bleiben im Versionsverlauf verfügbar."
           : "Die Übernahme speichert Originalzeilen und Zuordnungen im lokalen ERP-Bestand.")}</p>
-        <button type="button" className="primary" disabled={busy || Boolean(message) || !mapping.articleNumber || !mapping.quantity || !positions.some(row => row.articleNumber.trim())} onClick={save}>
+        <button type="button" className="primary" disabled={busy || Boolean(message) || matchedReport?.archived || !mapping.articleNumber || !mapping.quantity || !positions.some(row => row.articleNumber.trim())} onClick={save}>
           {t(matchedReport ? increment === "revision" ? "Als neue Revision übernehmen" : "Als neue Iteration übernehmen" : "Als ERP-Stückliste übernehmen")}
         </button>
       </>}
     </article>}
     {!workspace && !!savedLists.length && <article className="panel import-section">
       <h3>{t("Gespeicherte ERP-Stücklisten")}</h3>
-      <div className="import-controls">{savedLists.map(list =>
+      {archiveFilter}
+      <div className="import-controls">{displayedLists.map(list =>
         <button type="button" className="secondary" key={list.id} disabled={busy}
           onClick={() => { resetResult(); setSavedPreview(list); }}>
           {erpBomNumber(list.id)} · {bomVersionLabel(list, profileId)} · {projectLabel(list.projectId, list.project)} · {list.report.name}
           {list.report.structureIdentifier && " · " + list.report.structureIdentifier}
+          {list.archived ? " · " + t("Archiviert") : list.rejected ? " · " + t("Letzter Import verworfen") : ""}
         </button>
       )}</div>
     </article>}
@@ -442,7 +509,7 @@ function SavedLists({ lists, busy, selected, onSelect, profileId, versionLabel }
       <th scope="row"><button type="button" className="import-record" disabled={busy} aria-pressed={selected?.id === list.id} onClick={() => onSelect(list)}>
         {erpBomNumber(list.id)}
       </button></th>
-      <td>{bomVersionLabel(list, profileId)}</td>
+      <td>{bomVersionLabel(list, profileId)}{list.archived ? " · " + t("Archiviert") : list.rejected ? " · " + t("Letzter Import verworfen") : ""}</td>
       <td>{list.report.name}</td>
       <td>{list.report.structureIdentifier || t("Hauptprojekt")}</td>
       <td>{list.positions.length}</td>

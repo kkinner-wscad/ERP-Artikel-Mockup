@@ -186,7 +186,9 @@ type MaterialListImport = {
 };
 
 type BomVersion = { sequence: number; revision: number; iteration: number };
-export type SavedMaterialList = MaterialListImport & { id: number; projectId: number; version?: BomVersion };
+export type SavedMaterialList = MaterialListImport & {
+  id: number; projectId: number; version?: BomVersion; archived?: boolean; rejected?: boolean;
+};
 type ErpProject = { id: number; mode: ImportMode; server: string; source: ReportProject };
 const initialVersion: BomVersion = { sequence: 1, revision: 1, iteration: 1 };
 
@@ -284,6 +286,42 @@ export async function readBomHistory(id: number): Promise<SavedMaterialList[]> {
   } finally { db.close(); }
 }
 
+export async function setBomStatus(id: number, change: { archived: boolean } | { sequence: number; rejected: boolean }) {
+  const db = await openLists();
+  try {
+    return await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(["erpLists", "bomHistory"], "readwrite");
+      const lists = transaction.objectStore("erpLists");
+      const history = transaction.objectStore("bomHistory");
+      let error = "Der Stücklistenstatus konnte nicht gespeichert werden.";
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(new Error(error));
+
+      const latest = lists.get(id);
+      latest.onsuccess = () => {
+        const list = latest.result as SavedMaterialList | undefined;
+        if (!list) {
+          error = "Die Stückliste wurde nicht gefunden.";
+          transaction.abort();
+          return;
+        }
+        if ("archived" in change) lists.put({ ...list, archived: change.archived });
+        else if (bomVersion(list).sequence === change.sequence) lists.put({ ...list, rejected: change.rejected });
+        else {
+          const previous = history.get([id, change.sequence]);
+          previous.onsuccess = () => {
+            if (previous.result) history.put({ ...previous.result, rejected: change.rejected });
+            else {
+              error = "Der Stücklistenstand wurde nicht gefunden.";
+              transaction.abort();
+            }
+          };
+        }
+      };
+    });
+  } finally { db.close(); }
+}
+
 export async function saveMaterialList(list: MaterialListImport, increment: "revision" | "iteration"): Promise<SavedMaterialList> {
   const db = await openLists();
   try {
@@ -294,8 +332,9 @@ export async function saveMaterialList(list: MaterialListImport, increment: "rev
       const history = transaction.objectStore("bomHistory");
       const project = { mode: list.mode, server: list.server, source: list.project };
       let saved: SavedMaterialList;
+      let error = "Die Stückliste konnte nicht gespeichert werden.";
       transaction.oncomplete = () => resolve(saved);
-      transaction.onabort = () => reject(new Error("Die Stückliste konnte nicht gespeichert werden."));
+      transaction.onabort = () => reject(new Error(error));
 
       const existingProject = projects.index("source").getKey([project.mode, project.server, project.source.id]);
       existingProject.onsuccess = () => {
@@ -306,6 +345,11 @@ export async function saveMaterialList(list: MaterialListImport, increment: "rev
           const existingList = lists.index("source").get([projectId, list.report.structureIdentifier, list.report.name]);
           existingList.onsuccess = () => {
             const previous = existingList.result as SavedMaterialList | undefined;
+            if (previous?.archived) {
+              error = "Die Stückliste ist archiviert. Reaktiviere sie vor einem erneuten Import.";
+              transaction.abort();
+              return;
+            }
             let version = initialVersion;
             if (previous) {
               const prior = bomVersion(previous);

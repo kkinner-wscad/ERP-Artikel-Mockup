@@ -15,6 +15,7 @@
 .material-report-selected { background: #eef4f7; }
 .material-import-comment { flex: 1 1 18rem; max-width: 34rem; }
 .material-import-comment input { min-width: 0; padding: .55rem .65rem; border: 1px solid var(--line); border-radius: 6px; color: inherit; background: #fff; font: inherit; }
+.material-archive-filter, .import-controls .material-archive-filter { display: flex; align-items: center; gap: .4rem; width: fit-content; }
 .project-summary-details { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .project-details-dialog { width: min(46rem, calc(100vw - 2rem)); max-height: min(44rem, calc(100dvh - 2rem)); padding: 0; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: #fff; box-shadow: 0 16px 55px #10213140; }
 .project-details-dialog::backdrop { background: #14253280; }

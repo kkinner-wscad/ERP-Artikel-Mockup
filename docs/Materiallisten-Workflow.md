@@ -11,6 +11,8 @@
 
 Das Mockup prüft die aktive Projekt-ID vor und nach dem Reportaufruf sowie beim Speichern. Die Auswertung nutzt die Reportkonfiguration in ELECTRIX. Der lokale ELECTRIX-Report bleibt beim Abruf erhalten, weil `updatelocalreport=false` gesetzt ist.
 
+Mit **ELECTRIX-Projekte laden** kann die Projektauswahl jederzeit wieder aufgeklappt werden. Erst **Projekt öffnen** wechselt das aktive Projekt. Für das neue Projekt werden die Reports und anschließend die Materialliste weiterhin separat geladen.
+
 **Projektdetails** öffnet die vollständigen Projektdaten einschließlich verschachtelter Felder. Bei neu übernommenen Stücklisten speichert das Mockup diese Daten mit dem Projekt. Für frühere Importe lädt der Dialog die Details bei Bedarf anhand der ELECTRIX-Projekt-ID über `GET /api/v1/projects/{id}`.
 
 In der Übersicht **ELECTRIX-Projekte** hat jedes Projekt einen eigenen Button **Projektdetails**. Der Abruf verwendet die ID der Zeile. Das aktive Projekt in ELECTRIX bleibt dabei geöffnet.
@@ -33,6 +35,14 @@ Im Windchill-Profil beginnt eine Stückliste bei **Version A.1**. Eine erneute �
 Der **Versionsverlauf** bzw. **Revisionsverlauf** zeigt frühere Stände mit ihren damaligen Originalzeilen, Zuordnungen und ERP-Positionen. Jeder bestätigte Wiederholungsimport erzeugt einen Stand, auch bei identischen Reportdaten. Der zuletzt vor dieser Erweiterung gespeicherte Stand startet bei **A.1** bzw. **A**.
 
 Der **Importkommentar** neben **Materialliste als JSON laden** ist optional. Er wird erst mit der Übernahme in die ERP-Stückliste gespeichert und erscheint beim jeweiligen Stand im Versions- oder Revisionsverlauf.
+
+## Stücklisten und Stände aus der aktiven Verwendung nehmen
+
+Über **Stand verwerfen** wird die ausgewählte Revision oder Iteration im Verlauf als **Verworfen** markiert. Der neueste verbleibende Stand gilt als aktuell. Über **Stand wiederherstellen** lässt sich die Markierung entfernen. Die Nummerierung läuft beim nächsten Import weiter.
+
+**Stückliste archivieren** blendet die gesamte Stückliste aus der Standardansicht aus. Über **Archivierte Stücklisten anzeigen** kann sie geöffnet und wieder aktiviert werden. Ihre Nummer und alle Stände bleiben erhalten. Für einen erneuten Import wird sie zuerst wieder aktiviert.
+
+Das Mockup verwendet diese reversiblen Aktionen. Windchill dokumentiert eine dauerhafte Löschfunktion mit Einschränkungen für einzelne Iterationen. Vault dokumentiert den Status **Obsolete** sowie die Bereinigung von Versionen nach Lebenszyklusregeln. [PTC · About Delete](https://support.ptc.com/help/windchill/r2027.0.0.0/en/Windchill_Help_Center/commonactions/CommonDeleteAbout.html), [Autodesk · BOM status](https://help.autodesk.com/cloudhelp/2026/ENU/Vault-General/files/GUID-16FB9835-A515-4123-AE9A-FCF69631BD34.htm), [Autodesk · Purge item versions](https://help.autodesk.com/cloudhelp/2025/ENU/Vault-General/files/GUID-986334F8-B790-4BA2-A445-E4AE3D02B17C.htm)
 
 ## Spalten und Verbauungen
 
