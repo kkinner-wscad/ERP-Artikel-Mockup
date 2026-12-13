@@ -246,8 +246,10 @@ function fromStorage({ number, ...article }: StoredArticle): ErpArticle {
 
 function openStore() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("erp-electrix-article-master", 2);
+    const request = indexedDB.open("erp-electrix-article-master", 3);
     request.onupgradeneeded = ({ oldVersion }) => {
+      request.result.createObjectStore("preferences");
+      if (oldVersion >= 2) return;
       for (const mode of ["mock", "live"]) {
         const store = oldVersion === 0
           ? request.result.createObjectStore(mode, { keyPath: "number" })
@@ -272,6 +274,30 @@ function openStore() {
     request.onerror = () => reject(new Error("Der lokale ERP-Testbestand konnte nicht geöffnet werden."));
     request.onblocked = () => reject(new Error("Bitte weitere offene Instanzen des ERP-Mockups schließen."));
   });
+}
+
+export async function wereDemoArticlesCleared(): Promise<boolean> {
+  const db = await openStore();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction("preferences").objectStore("preferences").get("demoArticlesCleared");
+      request.onsuccess = () => resolve(request.result === true);
+      request.onerror = () => reject(new Error("Der Status der Demo-Artikeldaten konnte nicht gelesen werden."));
+    });
+  } finally { db.close(); }
+}
+
+export async function clearDemoArticleData(): Promise<void> {
+  const db = await openStore();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(["mock", "preferences"], "readwrite");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(new Error("Die Demo-Artikeldaten konnten nicht gelöscht werden."));
+      transaction.objectStore("mock").clear();
+      transaction.objectStore("preferences").put(true, "demoArticlesCleared");
+    });
+  } finally { db.close(); }
 }
 
 export async function readErpArticles(mode: ImportMode): Promise<ErpArticle[]> {

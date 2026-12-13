@@ -4,6 +4,15 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "Demo-Artikeldaten": "Demo article data",
+  "Demo-Artikeldaten löschen": "Delete demo article data",
+  "Demo-Artikeldaten werden gelöscht …": "Deleting demo article data …",
+  "Abbrechen": "Cancel",
+  "Löschen bestätigen": "Confirm deletion",
+  "Die Beispielartikel, selbst angelegte Demo-Artikel und Importe aus Demo-Quellen werden in diesem Browser gelöscht. Echte ELECTRIX-Importe bleiben im Live-Bestand erhalten.": "This removes sample articles, articles created in demo mode and articles imported from demo sources in this browser. Live imports from ELECTRIX stay in the live inventory.",
+  "Die Demo-Artikeldaten wurden aus diesem Browser gelöscht.": "Demo article data was removed from this browser.",
+  "Der Status der Demo-Artikeldaten konnte nicht gelesen werden.": "Could not read the status of the demo article data.",
+  "Die Demo-Artikeldaten konnten nicht gelöscht werden.": "Could not delete the demo article data.",
   "Ordner": "Folders",
   "Alle Teile": "All parts",
   "Struktur": "Structure",

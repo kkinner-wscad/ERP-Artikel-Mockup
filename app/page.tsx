@@ -5,7 +5,7 @@ import { bomItems, initialParts, Part, projects as demoProjects } from "./mock-d
 import ArticleImport, { ImportedArticleMaster } from "./ArticleImport";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
-import { databasePath } from "./article-import";
+import { clearDemoArticleData, databasePath, wereDemoArticlesCleared } from "./article-import";
 import { LanguageContext, translate, useLanguage, type Language } from "./i18n";
 import { erpProfiles, isProfileId, type ProfileId, type View } from "./erp-profiles";
 
@@ -18,6 +18,7 @@ type Project = { id: string; number: string; name: string; customer: string; sta
 type DirectForm = { partId: string; partNumber: string; name: string; manufacturer: string; price: string; currency: string; description: string };
 
 const blankDirectForm: DirectForm = { partId: "", partNumber: "", name: "", manufacturer: "", price: "0.00", currency: "EUR", description: "" };
+const initialDirectForm = { ...blankDirectForm, partNumber: "2904602" };
 const plannedEndpoints: ApiEndpoint[] = [
   ["GET", databasePath, "Aktive Artikeldatenbank lesen"],
   ["GET", databasePath + "/parts/structure", "Artikelstruktur lesen"],
@@ -61,8 +62,10 @@ export default function Home() {
     setLanguage(value);
     try { localStorage.setItem("erp-interface-language", value); } catch { /* Optional preference storage. */ }
   }
-  const [view, setView] = useState<View>("dashboard"); const [environment, setEnvironment] = useState<Environment>("mock"); const [parts, setParts] = useState(initialParts); const [query, setQuery] = useState(""); const [statusFilter, setStatusFilter] = useState("Alle Status"); const [notice, setNotice] = useState<Notice>(null);
-  const [directMode, setDirectMode] = useState<DirectMode>("check"); const [directForm, setDirectForm] = useState<DirectForm>({ ...blankDirectForm, partNumber: "2904602" }); const [directBusy, setDirectBusy] = useState(false); const [directResponse, setDirectResponse] = useState("Noch kein direkter Aufruf ausgeführt.");
+  const [view, setView] = useState<View>("dashboard"); const [environment, setEnvironment] = useState<Environment>("mock"); const [query, setQuery] = useState(""); const [statusFilter, setStatusFilter] = useState("Alle Status"); const [notice, setNotice] = useState<Notice>(null);
+  const [parts, setParts] = useState<Part[]>([]);
+  const [demoReady, setDemoReady] = useState(false);
+  const [directMode, setDirectMode] = useState<DirectMode>("check"); const [directForm, setDirectForm] = useState<DirectForm>(initialDirectForm); const [directBusy, setDirectBusy] = useState(false); const [directResponse, setDirectResponse] = useState("Noch kein direkter Aufruf ausgeführt.");
   const [projects, setProjects] = useState<Project[]>(demoProjects); const [projectBusy, setProjectBusy] = useState(false); const [projectId, setProjectId] = useState(demoProjects[0].id); const [projectResponse, setProjectResponse] = useState("Im Demo-Modus stehen Beispielprojekte bereit.");
   const [bomState, setBomState] = useState<"idle" | "running" | "generated" | "imported" | "error">("idle"); const [bomResponse, setBomResponse] = useState("Noch kein Materiallisten-Report angefordert.");
   const [apiEndpoints, setApiEndpoints] = useState<ApiEndpoint[]>(plannedEndpoints); const [apiEndpoint, setApiEndpoint] = useState(0); const [apiPath, setApiPath] = useState(plannedEndpoints[0].path); const [apiBody, setApiBody] = useState("{}"); const [apiResponse, setApiResponse] = useState("Noch kein Request ausgeführt."); const [apiBusy, setApiBusy] = useState(false); const [apiSearch, setApiSearch] = useState("");
@@ -70,6 +73,20 @@ export default function Home() {
 
   useEffect(() => { fetch("/wscad-openapi.json").then((response) => response.json()).then((spec) => { const existing: ApiEndpoint[] = []; for (const [path, item] of Object.entries((spec as { paths?: Record<string, unknown> }).paths ?? {})) { if (!item || typeof item !== "object") continue; for (const [method, operation] of Object.entries(item as Record<string, unknown>)) { if (!["get", "post", "put", "patch", "delete"].includes(method)) continue; const op = operation && typeof operation === "object" ? operation as Record<string, unknown> : {}; existing.push({ method: method.toUpperCase(), path, summary: String(op.summary || "Vorhandener ELECTRIX API-Aufruf"), tag: Array.isArray(op.tags) ? String(op.tags[0] || "Allgemein") : "Allgemein", contract: "Vorhanden" }); } } existing.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method)); setApiEndpoints([...existing, ...plannedEndpoints]); setApiEndpoint(0); setApiPath(existing[0]?.path ?? plannedEndpoints[0].path); }).catch(() => setNotice({ tone: "warning", text: "Der lokale OpenAPI-Katalog konnte nicht geladen werden; die geplanten Artikel-Endpoints bleiben verfügbar." })); }, []);
   useEffect(() => { setBaseUrl(localStorage.getItem("erp-electrix-base-url") || "http://localhost:10384"); setTokenName(localStorage.getItem("erp-electrix-token-name") || ""); setToken(sessionStorage.getItem("erp-electrix-token") || ""); }, []);
+
+  useEffect(() => {
+    let active = true;
+    wereDemoArticlesCleared().then(cleared => {
+      if (!active) return;
+      if (cleared) setDirectForm(current => current === initialDirectForm ? blankDirectForm : current);
+      else setParts(initialParts);
+    }).catch(() => {
+      if (active) setDirectForm(current => current === initialDirectForm ? blankDirectForm : current);
+    }).finally(() => {
+      if (active) setDemoReady(true);
+    });
+    return () => { active = false; };
+  }, []);
 
   const filteredParts = useMemo(() => parts.filter((part) => { const term = query.trim().toLowerCase(); return (!term || [part.partNumber, part.erpNumber, part.name, part.manufacturer].some((value) => value.toLowerCase().includes(term))) && (statusFilter === "Alle Status" || part.status === statusFilter); }), [parts, query, statusFilter]);
   const filteredEndpoints = useMemo(() => apiEndpoints.map((endpoint, index) => ({ endpoint, index })).filter(({ endpoint }) => !apiSearch.trim() || `${endpoint.method} ${endpoint.path} ${endpoint.tag}`.toLowerCase().includes(apiSearch.toLowerCase())), [apiEndpoints, apiSearch]);
@@ -81,7 +98,9 @@ export default function Home() {
   function openUpdate(part: Part) { setDirectMode("update"); setDirectForm({ partId: String(part.id), partNumber: part.partNumber, name: part.name, manufacturer: part.manufacturer, price: String(part.price), currency: part.currency, description: part.category }); setDirectResponse("Der PATCH-Aufruf ändert den gewählten Artikel unmittelbar."); go("actions"); }
 
   async function runDirect(event: FormEvent) {
-    event.preventDefault(); setDirectBusy(true); const existing = parts.find((part) => part.partNumber.toLowerCase() === directForm.partNumber.trim().toLowerCase());
+    event.preventDefault();
+    if (environment === "mock" && !demoReady) return;
+    setDirectBusy(true); const existing = parts.find((part) => part.partNumber.toLowerCase() === directForm.partNumber.trim().toLowerCase());
     try {
       if (environment === "mock") { await new Promise((resolve) => window.setTimeout(resolve, 350)); if (directMode === "check") { const status = existing ? 200 : 404; setDirectResponse(JSON.stringify({ httpStatus: status, ok: Boolean(existing), data: existing ?? { code: "PART_NOT_FOUND", message: `Artikelnummer ${directForm.partNumber} wurde nicht gefunden.` } }, null, 2)); } else if (directMode === "create" && existing) { setDirectResponse(JSON.stringify({ httpStatus: 409, ok: false, error: { code: "PART_ALREADY_EXISTS", message: `Artikelnummer ${directForm.partNumber} ist bereits vorhanden.`, existingPartId: existing.id } }, null, 2)); setNotice({ tone: "error", text: "409 Conflict: Die Artikelnummer ist bereits vorhanden. Es wurde nichts gespeichert." }); } else if (directMode === "create") { const created: Part = { id: Date.now(), partNumber: directForm.partNumber, erpNumber: nextDemoErpNumber(parts), name: directForm.name, manufacturer: directForm.manufacturer, category: directForm.description || "Ohne Klassifikation", price: Number(directForm.price), currency: directForm.currency, revision: "A", status: "Freigabe ausstehend", changedAt: "Gerade eben" }; setParts((current) => [created, ...current]); setDirectResponse(JSON.stringify({ httpStatus: 201, ok: true, data: created }, null, 2)); setNotice({ tone: "success", text: t("201 Created: Artikel {number} wurde direkt angelegt.", { number: created.partNumber }) }); } else if (!existing) { setDirectResponse(JSON.stringify({ httpStatus: 404, ok: false, error: { code: "PART_NOT_FOUND", message: `Artikelnummer ${directForm.partNumber} wurde nicht gefunden.` } }, null, 2)); } else { const updated = { ...existing, name: directForm.name, manufacturer: directForm.manufacturer, price: Number(directForm.price), category: directForm.description || existing.category, changedAt: "Gerade eben" }; setParts((current) => current.map((part) => part.id === existing.id ? updated : part)); setDirectResponse(JSON.stringify({ httpStatus: 200, ok: true, data: updated }, null, 2)); setNotice({ tone: "success", text: t("200 OK: Artikel {number} wurde direkt geändert.", { number: updated.partNumber }) }); }
       } else { const payload = { partNumber: directForm.partNumber, descriptions: { de: directForm.name }, manufacturer: { name: directForm.manufacturer }, commercial: { listPrice: Number(directForm.price), currency: directForm.currency }, classification: { description: directForm.description } }; const path = directMode === "check" ? `/api/v1/parts?partnumber=${encodeURIComponent(directForm.partNumber)}&pagenumber=1&pagesize=20` : directMode === "create" ? "/api/v1/parts" : `/api/v1/parts/${encodeURIComponent(directForm.partId)}`; const method = directMode === "check" ? "GET" : directMode === "create" ? "POST" : "PATCH"; const result = await callWscad(path, method, method === "GET" ? undefined : payload); setDirectResponse(JSON.stringify({ requested: { method, path, body: method === "GET" ? undefined : payload }, response: result }, null, 2)); setNotice({ tone: result.httpStatus < 400 ? "success" : "error", text: t("ELECTRIX antwortet mit HTTP {status}.", { status: result.httpStatus }) }); }
@@ -97,6 +116,18 @@ export default function Home() {
   async function testConnection() { if (!baseUrl.trim()) { setConnectionStatus("error"); setNotice({ tone: "error", text: "Die Serveradresse ist erforderlich." }); return; } setConnectionStatus("testing"); setNotice({ tone: "info", text: "Die Verbindung wird geprüft …" }); try { const result = await callWscad("/api/v1/projects?pagenumber=1&pagesize=1"); if (result.httpStatus >= 400) { setConnectionStatus("error"); setNotice({ tone: "error", text: t("Verbindung fehlgeschlagen (HTTP {status}).", { status: result.httpStatus }) }); return; } const normalizedToken = token.trim().replace(/^Bearer\s+/i, "").trim(); localStorage.setItem("erp-electrix-base-url", baseUrl.trim()); localStorage.setItem("erp-electrix-token-name", tokenName.trim()); if (normalizedToken) sessionStorage.setItem("erp-electrix-token", normalizedToken); else sessionStorage.removeItem("erp-electrix-token"); setToken(normalizedToken); setEnvironment("live"); setConnectionStatus("connected"); setNotice({ tone: "success", text: normalizedToken ? "Die ELECTRIX API ist mit Token verbunden." : "Die ELECTRIX API ist ohne Token verbunden." }); } catch (error) { setConnectionStatus("error"); setNotice({ tone: "error", text: error instanceof Error ? error.message : "Die lokale ELECTRIX API ist nicht erreichbar." }); } }
   function logout() { sessionStorage.removeItem("erp-electrix-token"); setToken(""); setConnectionStatus("disconnected"); setEnvironment("mock"); setNotice({ tone: "info", text: "Die API-Sitzung wurde beendet. Der Token wurde aus dem Browser entfernt." }); }
 
+  async function clearDemoArticles() {
+    await clearDemoArticleData();
+    setParts([]);
+    if (environment === "mock") {
+      setDirectForm(blankDirectForm);
+      setDirectMode("check");
+      setDirectResponse("Noch kein direkter Aufruf ausgeführt.");
+    } else {
+      setDirectForm(current => current === initialDirectForm ? blankDirectForm : current);
+    }
+  }
+
   const profile = erpProfiles[profileId];
   const Shell = profile.Shell;
   return (
@@ -111,14 +142,16 @@ export default function Home() {
       {notice && <div className={`notice ${notice.tone}`} role="status"><span>{notice.tone === "success" ? "✓" : notice.tone === "warning" ? "!" : notice.tone === "error" ? "×" : "i"}</span><p>{t(notice.text)}</p><button aria-label={t("Meldung schließen")} onClick={() => setNotice(null)}>×</button></div>}
       {view === "dashboard" && <ProfileHome profile={profile} go={go} />}
       {view === "integration" && <Dashboard go={go} parts={parts} />}
-      {view === "import" && <ArticleImport key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl} callApi={callWscad} profile={profile} onSettings={() => go("settings")} />}
+      {view === "import" && <ArticleImport key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl}
+        callApi={callWscad} profile={profile} onSettings={() => go("settings")} onClearDemo={clearDemoArticles}
+        demoCleanupDisabled={!demoReady || directBusy} />}
       {view === "parts" && <>
         <ImportedArticleMaster key={environment} mode={environment} profile={profile} onImport={() => go("import")}
           demoParts={environment === "mock" && profile.id !== "erp" ? parts : undefined} onEditDemo={openUpdate} />
         {environment === "mock" && profile.id === "erp" && <PartsView numberLabel={profile.itemNumber} parts={filteredParts} query={query} setQuery={setQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} onEdit={openUpdate} onCreate={openCreate} />}
       </>}
       {view === "help" && <TerminologyHelp activeProfile={profileId} />}
-      {view === "actions" && <DirectActions mode={directMode} setMode={setDirectMode} form={directForm} setForm={setDirectForm} response={directResponse} busy={directBusy} run={runDirect} environment={environment} />}
+      {view === "actions" && <DirectActions mode={directMode} setMode={setDirectMode} form={directForm} setForm={setDirectForm} response={directResponse} busy={directBusy || (environment === "mock" && !demoReady)} run={runDirect} environment={environment} />}
       {view === "projects" && <ProjectsView projects={projects} selectedId={projectId} setSelectedId={setProjectId} response={projectResponse} busy={projectBusy} load={loadProjects} open={openProject} environment={environment} />}
       {view === "bom" && <BomView state={bomState} projects={projects} projectId={projectId} setProjectId={setProjectId} activeProject={activeProject} total={bomTotal} response={bomResponse} onGenerate={generateBom} onImport={importBom} />}
       {view === "api" && <ApiView endpoints={apiEndpoints} filtered={filteredEndpoints} selected={apiEndpoint} select={(index) => { setApiEndpoint(index); setApiPath(apiEndpoints[index].path); }} path={apiPath} setPath={setApiPath} search={apiSearch} setSearch={setApiSearch} body={apiBody} setBody={setApiBody} response={apiResponse} run={runApi} busy={apiBusy} />}

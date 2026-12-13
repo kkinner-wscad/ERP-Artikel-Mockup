@@ -112,12 +112,14 @@ export function ImportedArticleMaster({ mode, profile, onImport, demoParts = [],
   </section>;
 }
 
-export default function ArticleImport({ mode, address, callApi, profile, onSettings }: {
+export default function ArticleImport({ mode, address, callApi, profile, onSettings, onClearDemo, demoCleanupDisabled }: {
   mode: ImportMode;
   address: string;
   callApi: ApiCall;
   profile: ErpProfile;
   onSettings: () => void;
+  onClearDemo: () => Promise<void>;
+  demoCleanupDisabled: boolean;
 }) {
   const { language, t } = useLanguage();
   const itemNumber = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
@@ -131,6 +133,8 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
   const [articles, setArticles] = useState<ErpArticle[]>([]);
   const [busy, setBusy] = useState<Message | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
+  const [confirmDemoCleanup, setConfirmDemoCleanup] = useState(false);
+  const [cleanupMessage, setCleanupMessage] = useState<Message | null>(null);
   const call = mode === "mock" ? demoApi(demoSource) : callApi;
 
   useEffect(() => {
@@ -217,6 +221,25 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
       .sort((a, b) => a.erpNumber.localeCompare(b.erpNumber)));
     setMessage({ text: "{count} Artikel in den lokalen ERP-Testbestand übernommen.", params: { count: incoming.length } });
     setBusy(null);
+  }
+
+  async function deleteDemoArticles() {
+    if (busy || demoCleanupDisabled) return;
+    setCleanupMessage(null);
+    setBusy({ text: "Demo-Artikeldaten werden gelöscht …" });
+    try {
+      await onClearDemo();
+      if (mode === "mock") {
+        setArticles([]);
+        setSource(null);
+        setMessage(null);
+        clearPreview();
+      }
+      setConfirmDemoCleanup(false);
+      setCleanupMessage({ text: "Die Demo-Artikeldaten wurden aus diesem Browser gelöscht." });
+    } catch (error) {
+      setCleanupMessage({ text: errorMessage(error), error: true });
+    } finally { setBusy(null); }
   }
 
   return (
@@ -319,6 +342,26 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
         <h3>{t("Lokaler ERP-Testbestand")} ({articles.length})</h3>
         <p>{t("Der Bestand ist in diesem Browser gespeichert. Demo und Live haben jeweils einen eigenen Testbestand.")}</p>
         <InventoryTable articles={articles} profile={profile} mode={mode} />
+      </article>
+      <article className="panel import-section" aria-labelledby="demo-cleanup-heading">
+        <h3 id="demo-cleanup-heading">{t("Demo-Artikeldaten")}</h3>
+        {confirmDemoCleanup ? <>
+          <p>{t("Die Beispielartikel, selbst angelegte Demo-Artikel und Importe aus Demo-Quellen werden in diesem Browser gelöscht. Echte ELECTRIX-Importe bleiben im Live-Bestand erhalten.")}</p>
+          <div className="connection-actions">
+            <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => {
+              setConfirmDemoCleanup(false);
+              setCleanupMessage(null);
+            }}>{t("Abbrechen")}</button>
+            <button type="button" className="secondary" disabled={Boolean(busy) || demoCleanupDisabled} onClick={deleteDemoArticles}>
+              {t("Löschen bestätigen")}
+            </button>
+          </div>
+        </> : <button type="button" className="secondary" disabled={Boolean(busy) || demoCleanupDisabled} onClick={() => {
+          setCleanupMessage(null);
+          setConfirmDemoCleanup(true);
+        }}>{t("Demo-Artikeldaten löschen")}</button>}
+        {cleanupMessage && <div className={"notice " + (cleanupMessage.error ? "error" : "success")}
+          role={cleanupMessage.error ? "alert" : "status"}><p>{t(cleanupMessage.text)}</p></div>}
       </article>
     </section>
   );
