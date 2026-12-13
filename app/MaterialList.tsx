@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { readErpArticles, type ApiCall, type ErpArticle, type ImportMode } from "./article-import";
+import type { ErpProfile } from "./erp-profiles";
 import { useLanguage } from "./i18n";
 import { bomItems } from "./mock-data";
 import {
-  defaultReportMapping, listMaterialReports, mapMaterialRows, readMaterialReport, readSavedLists, reportDataPath,
+  activeProjectPath, assertActiveReportProject, defaultReportMapping, listMaterialReports, mapMaterialRows,
+  readMaterialReport, readSavedLists, reportDataPath,
   reportFields, reportKey, saveMaterialList, type MaterialReport, type ReportMapping, type ReportProject,
   type ReportRef, type SavedMaterialList,
 } from "./material-list";
@@ -27,9 +29,10 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Materialliste konnte nicht geladen werden.";
 }
 
-export default function MaterialList({ mode, address, callApi, onLive, demoArticles }: {
+export default function MaterialList({ mode, address, callApi, onLive, demoArticles, workspace }: {
   mode: ImportMode; address: string; callApi: ApiCall; onLive: () => void;
   demoArticles: Pick<ErpArticle, "sourceNumber" | "erpNumber">[];
+  workspace?: ErpProfile;
 }) {
   const { language, t } = useLanguage();
   const [project, setProject] = useState<ReportProject | null>(null);
@@ -40,6 +43,10 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const [articles, setArticles] = useState<ErpArticle[]>([]);
   const [savedLists, setSavedLists] = useState<SavedMaterialList[]>([]);
   const [savedPreview, setSavedPreview] = useState<SavedMaterialList | null>(null);
+  const [projectFilter, setProjectFilter] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [listsLoaded, setListsLoaded] = useState(false);
+  const [listsError, setListsError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -48,8 +55,13 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
 
   useEffect(() => {
     let active = true;
-    readSavedLists(mode, server).then(lists => { if (active) setSavedLists(lists); })
-      .catch(reason => { if (active) setError(errorText(reason)); });
+    readSavedLists(mode, server).then(lists => {
+      if (active) setSavedLists(lists);
+    }).catch(reason => {
+      if (active) setListsError(errorText(reason));
+    }).finally(() => {
+      if (active) setListsLoaded(true);
+    });
     return () => { active = false; };
   }, [mode, server]);
 
@@ -61,6 +73,14 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const displayedPositions = savedPreview?.positions ?? positions;
   const withoutNumber = displayedPositions.filter(row => !row.articleNumber.trim()).length;
   const unmatched = displayedPositions.filter(row => row.articleNumber.trim() && !row.erpNumber).length;
+  const projects = new Map<string, ReportProject>();
+  for (const list of savedLists) {
+    if (!projects.has(list.project.id)) projects.set(list.project.id, list.project);
+  }
+  const displayedLists = projectFilter ? savedLists.filter(list => list.project.id === projectFilter) : savedLists;
+  const erpNumberLabel = workspace
+    ? language === "en" && workspace.itemNumberEnglish ? workspace.itemNumberEnglish : t(workspace.itemNumber)
+    : t("ERP-Teilenummer");
 
   function resetResult() {
     setReport(null);
@@ -71,6 +91,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   }
 
   async function loadReports() {
+    setImporting(true);
     resetResult();
     setProject(null);
     setReports([]);
@@ -111,27 +132,61 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     setError("");
     setMessage("");
     try {
-      const list = { mode, server, project, report, mapping, positions, savedAt: new Date().toISOString() };
+      const currentProject = mode === "live" ? await assertActiveReportProject(callApi, language, project.id) : project;
+      const list = { mode, server, project: currentProject, report, mapping, positions, savedAt: new Date().toISOString() };
       await saveMaterialList(list);
       setSavedLists(current => [list, ...current.filter(item =>
         item.project.id !== project.id || reportKey(item.report) !== reportKey(report))]);
+      if (workspace) {
+        setProjectFilter(project.id);
+        setImporting(false);
+        setSavedPreview(list);
+      }
       setMessage("Stückliste im lokalen ERP-Bestand gespeichert.");
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
   }
 
   return <section className="page-stack article-import">
-    <article className="panel import-section">
-      <h2>{t("Materialliste aus dem geöffneten Projekt")}</h2>
+    {workspace && <article className="panel import-section">
       <div className="import-controls">
-        <button type="button" className="secondary" disabled={busy} onClick={loadReports}>
-          {t(mode === "mock" ? "Demo-Report auswählen" : "Reports des geöffneten Projekts laden")}
+        <button type="button" className="primary" disabled={busy} onClick={loadReports}>
+          {t(mode === "live" ? "Aus ELECTRIX importieren" : "Demo-Stückliste importieren")}
         </button>
         {mode === "mock" && <button type="button" className="secondary" disabled={busy} onClick={onLive}>
           {t("Zum geöffneten ELECTRIX-Projekt")}
         </button>}
+        {!!projects.size && <label>{t("Projektfilter")}<select value={projectFilter} disabled={busy} onChange={event => {
+          setProjectFilter(event.target.value);
+          if (savedPreview && event.target.value && savedPreview.project.id !== event.target.value) resetResult();
+        }}>
+          <option value="">{t("Alle Projekte")}</option>
+          {[...projects.values()].map(item => <option key={item.id} value={item.id}>{projectLabel(item)}</option>)}
+        </select></label>}
       </div>
-      {project && <p>{t("Projekt")} <strong>{project.name}</strong></p>}
+      {listsError && <p role="alert">{t(listsError)}</p>}
+      {listsLoaded && !listsError && !savedLists.length && <p>{t("Für diese Umgebung sind noch keine Projektstücklisten gespeichert.")}</p>}
+      {!!displayedLists.length && <SavedLists lists={displayedLists} busy={busy} selected={savedPreview} onSelect={list => {
+        resetResult();
+        setImporting(false);
+        setSavedPreview(list);
+      }} />}
+    </article>}
+    {(!workspace || importing) && <article className="panel import-section">
+      <h2>{t("Materialliste aus dem geöffneten Projekt")}</h2>
+      <div className="import-controls">
+        <button type="button" className="secondary" disabled={busy} onClick={loadReports}>
+          {t(workspace ? "Projekt und Reports neu laden" : mode === "mock" ? "Demo-Report auswählen" : "Reports des geöffneten Projekts laden")}
+        </button>
+        {!workspace && mode === "mock" && <button type="button" className="secondary" disabled={busy} onClick={onLive}>
+          {t("Zum geöffneten ELECTRIX-Projekt")}
+        </button>}
+        {workspace && <button type="button" className="secondary" disabled={busy} onClick={() => {
+          resetResult();
+          setImporting(false);
+        }}>{t("Abbrechen")}</button>}
+      </div>
+      {project && <ProjectDetails project={project} />}
       {project && !reports.length && <p>{t("Im geöffneten Projekt wurde keine Materialliste gefunden.")}</p>}
       {!!reports.length && <div className="import-controls">
         <label>{t("Materiallisten-Report")}<select disabled={busy} value={selected} onChange={event => {
@@ -145,14 +200,17 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
         </select></label>
         <button type="button" className="primary" disabled={busy || !selectedRef} onClick={loadReport}>{t("Materialliste als JSON laden")}</button>
       </div>}
-      {mode === "live" && <p><code>POST {reportDataPath}</code></p>}
-      {busy && <p role="status">{t("Vorgang läuft …")}</p>}
-      {error && <p role="alert" className="notice error">{t(error)}</p>}
-      {message && <p role="status" className="notice success">{t(message)}</p>}
-    </article>
+      {!workspace && mode === "live" && <p><code>GET {activeProjectPath}</code> · <code>POST {reportDataPath}</code></p>}
+    </article>}
+    {busy && <p role="status">{t("Vorgang läuft …")}</p>}
+    {(error || (!workspace && listsError)) && <p role="alert" className="notice error">{t(error || listsError)}</p>}
+    {message && <p role="status" className="notice success">{t(message)}</p>}
     {displayedReport && <article className="panel import-section">
       <h3>{t(savedPreview ? "Gespeicherte Stückliste" : "ERP-Stückliste · Vorschau")} · {displayedReport.name}</h3>
-      {savedPreview && <p>{savedPreview.project.name} · {new Date(savedPreview.savedAt).toLocaleString(language === "de" ? "de-DE" : "en-GB")}</p>}
+      {savedPreview && <>
+        <ProjectDetails project={savedPreview.project} />
+        <p>{new Date(savedPreview.savedAt).toLocaleString(language === "de" ? "de-DE" : "en-GB")}</p>
+      </>}
       <p>{t("{count} Reportzeilen", { count: displayedPositions.length })}</p>
       {withoutNumber > 0 && <p className="import-warning">{t("{count} Zeilen ohne ELECTRIX-Artikelnummer.", { count: withoutNumber })}</p>}
       {unmatched > 0 && <p className="import-warning">{t("{count} Zeilen ohne Zuordnung zum ERP-Artikelstamm.", { count: unmatched })}</p>}
@@ -170,7 +228,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       </details>}
       <div className="import-table-scroll"><table>
         <thead><tr>{reportFields.filter(field => displayedMapping[field.key]).map(field =>
-          <th key={field.key} scope="col">{t(field.label)}</th>)}<th scope="col">{t("ERP-Teilenummer")}</th></tr></thead>
+          <th key={field.key} scope="col">{t(field.label)}</th>)}<th scope="col">{erpNumberLabel}</th></tr></thead>
         <tbody>{displayedPositions.slice(0, limit).map((row, index) => <tr key={index}>
           {reportFields.filter(field => displayedMapping[field.key]).map(field => <td key={field.key}>{row[field.key] || "–"}</td>)}
           <td>{row.erpNumber || "–"}</td>
@@ -193,7 +251,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
         </button>
       </>}
     </article>}
-    {!!savedLists.length && <article className="panel import-section">
+    {!workspace && !!savedLists.length && <article className="panel import-section">
       <h3>{t("Gespeicherte ERP-Stücklisten")}</h3>
       <div className="import-controls">{savedLists.map(list =>
         <button type="button" className="secondary" key={JSON.stringify([list.project.id, reportKey(list.report)])} disabled={busy}
@@ -203,4 +261,44 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       )}</div>
     </article>}
   </section>;
+}
+
+function projectLabel(project: ReportProject) {
+  return project.number && project.number !== project.name ? `${project.number} · ${project.name}` : project.name;
+}
+
+function ProjectDetails({ project }: { project: ReportProject }) {
+  const { t } = useLanguage();
+  const fields: [string, string | undefined][] = [
+    ["Projektname", project.name],
+    ["Projektnummer", project.number],
+    ["Projektbezeichnung", project.designation],
+    ["Zeichnungsnummer", project.drawingNumber],
+    ["Kunde", project.customer],
+    ["ELECTRIX-Projekt-ID", project.id],
+  ];
+  return <dl className="import-values">{fields.filter(([, value]) => value).map(([label, value]) =>
+    <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>;
+}
+
+function SavedLists({ lists, busy, selected, onSelect }: {
+  lists: SavedMaterialList[]; busy: boolean; selected: SavedMaterialList | null; onSelect: (list: SavedMaterialList) => void;
+}) {
+  const { t } = useLanguage();
+  return <div className="import-table-scroll"><table>
+    <thead><tr>
+      <th scope="col">{t("Projekt")}</th>
+      <th scope="col">{t("Materiallisten-Report")}</th>
+      <th scope="col">{t("Strukturkennzeichen")}</th>
+      <th scope="col">{t("Positionen")}</th>
+    </tr></thead>
+    <tbody>{lists.map(list => <tr key={JSON.stringify([list.project.id, reportKey(list.report)])}>
+      <td>{projectLabel(list.project)}</td>
+      <th scope="row"><button type="button" className="import-record" disabled={busy} aria-pressed={selected === list} onClick={() => onSelect(list)}>
+        {list.report.name}
+      </button></th>
+      <td>{list.report.structureIdentifier || t("Hauptprojekt")}</td>
+      <td>{list.positions.length}</td>
+    </tr>)}</tbody>
+  </table></div>;
 }

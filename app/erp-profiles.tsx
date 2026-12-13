@@ -4,7 +4,7 @@ import type { ComponentType, ReactNode } from "react";
 import { useLanguage, type Language } from "./i18n";
 import "./erp-profiles.css";
 
-export type View = "dashboard" | "parts" | "actions" | "projects" | "bom" | "api" | "settings" | "import" | "help" | "integration";
+export type View = "dashboard" | "parts" | "actions" | "projects" | "bom" | "erp-bom" | "api" | "settings" | "import" | "help" | "integration";
 export type ProfileId = keyof typeof erpProfiles;
 type NavItem = { view: View; label: string };
 type NavProps = { items: NavItem[]; current: View; onNavigate: (view: View) => void };
@@ -78,7 +78,7 @@ export const erpProfiles = {
     catalog: { presentation: "information", details: "Details", panelTitle: "Teile-Informationsseite", recordAction: "Informationen anzeigen" },
     navigation: [
       { view: "dashboard", label: "Startseite" }, { view: "parts", label: "Ordnerinhalt" },
-      { view: "help", label: "Begriffshilfe" },
+      { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
     ],
   },
   vault: {
@@ -87,7 +87,7 @@ export const erpProfiles = {
     catalog: { presentation: "preview", details: "Allgemein", panelTitle: "Vorschaufenster", recordAction: "Artikel auswählen" },
     navigation: [
       { view: "parts", label: "Stammdaten" }, { view: "dashboard", label: "Übersicht" },
-      { view: "help", label: "Begriffshilfe" },
+      { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
     ],
   },
   erp: {
@@ -96,7 +96,7 @@ export const erpProfiles = {
     catalog: { presentation: "inline", details: "Details", panelTitle: "Artikeldetails", recordAction: "Artikeldetails anzeigen" },
     navigation: [
       { view: "dashboard", label: "Übersicht" }, { view: "parts", label: "Artikelstamm" },
-      { view: "help", label: "Begriffshilfe" },
+      { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
     ],
   },
 } satisfies Record<string, Profile>;

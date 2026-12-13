@@ -4,6 +4,21 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "Klicken zum Sortieren. Ziehen oder Alt + Pfeiltaste zum Verschieben.": "Click to sort. Drag or press Alt + an arrow key to move.",
+  "Projektstücklisten": "Project bills of materials",
+  "Aus ELECTRIX importieren": "Import from ELECTRIX",
+  "Demo-Stückliste importieren": "Import sample bill of materials",
+  "Projektfilter": "Filter by project",
+  "Alle Projekte": "All projects",
+  "Projekt und Reports neu laden": "Reload project and reports",
+  "Für diese Umgebung sind noch keine Projektstücklisten gespeichert.": "No project bills of materials have been saved for this environment.",
+  "Projektname": "Project name",
+  "Projektnummer": "Project number",
+  "Projektbezeichnung": "Project designation",
+  "Zeichnungsnummer": "Drawing number",
+  "Kunde": "Customer",
+  "ELECTRIX-Projekt-ID": "ELECTRIX project ID",
+  "Strukturkennzeichen": "Structure identifier",
   "Materialliste aus dem geöffneten Projekt": "Material list from the open project",
   "Demo-Report auswählen": "Select demo report",
   "Reports des geöffneten Projekts laden": "Load reports from the open project",

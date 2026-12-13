@@ -16,6 +16,12 @@ const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
 type DemoSource = keyof typeof demoSources;
 type Translate = ReturnType<typeof useLanguage>["t"];
 const sourceNumberLabel = "ELECTRIX-Artikelnummer";
+const catalogColumnKeys = ["erpNumber", "sourceNumber", "description", "revision", "manufacturer", "source"] as const;
+type CatalogColumn = typeof catalogColumnKeys[number];
+
+function isCatalogColumn(value: unknown): value is CatalogColumn {
+  return typeof value === "string" && catalogColumnKeys.some(key => key === value);
+}
 
 function demoApi(source: DemoSource): ApiCall {
   const parts = [{
@@ -412,12 +418,24 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
   const [query, setQuery] = useState("");
   const [folder, setFolder] = useState("");
   const [detailTab, setDetailTab] = useState<"details" | "structure" | "source">("details");
-  const [sort, setSort] = useState<{ by: "number" | "name"; ascending: boolean }>({ by: "number", ascending: true });
+  const [sort, setSort] = useState<{ by: CatalogColumn; ascending: boolean }>({ by: "erpNumber", ascending: true });
+  const [columnOrder, setColumnOrder] = useState<CatalogColumn[]>([]);
+  const [dragOverColumn, setDragOverColumn] = useState<CatalogColumn | null>(null);
+  const draggedColumn = useRef<CatalogColumn | null>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const catalog = profile.catalog;
   const windchill = workspace && catalog.presentation === "information";
   const vault = workspace && catalog.presentation === "preview";
+  const columnStorageKey = `erp-article-columns:${profile.id}:${workspace ? "catalog" : "import"}`;
+  useEffect(() => {
+    let order: CatalogColumn[] = [];
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(columnStorageKey) ?? "null");
+      if (Array.isArray(saved)) order = [...new Set(saved.filter(isCatalogColumn))];
+    } catch { /* Use the profile's default order. */ }
+    setColumnOrder(order);
+  }, [columnStorageKey]);
   const term = query.trim().toLowerCase();
   const demoRecords = demoParts.map(part => ({
     erpNumber: part.erpNumber, sourceNumber: part.partNumber, source: null,
@@ -430,21 +448,38 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
   const sourceName = (article: typeof records[number]) => article.source
     ? (mode === "mock" ? displaySource(article.source.name, t) : article.source.name)
     : t("Beispieldaten");
+  const label = (key: string) => fieldLabel(profile, key, t);
+  const columns = {
+    erpNumber: { label: itemNumber, value: (article: typeof records[number]) => article.erpNumber },
+    sourceNumber: { label: t(sourceNumberLabel), value: (article: typeof records[number]) => article.sourceNumber },
+    description: { label: label("description"), value: (article: typeof records[number]) => article.values.description },
+    revision: { label: t("Revision"), value: (article: typeof records[number]) => demoRevision.get(article.erpNumber) },
+    manufacturer: { label: label("manufacturer"), value: (article: typeof records[number]) => article.values.manufacturer },
+    source: { label: t("Quelldatenbank"), value: sourceName },
+  };
+  const visibleColumns = catalogColumnKeys.filter(key => {
+    if (key === "revision") return vault;
+    if (key === "source" || key === "sourceNumber") return !windchill && !vault;
+    return true;
+  });
+  const orderedColumns = [...new Set([...columnOrder, ...visibleColumns])].filter(key => visibleColumns.includes(key));
   const folders = Array.from(new Map(records.map(article => [sourceKey(article), sourceName(article)])));
   const filtered = records.filter(article =>
     (!windchill || !folder || sourceKey(article) === folder) &&
     (!term || [article.erpNumber, article.sourceNumber, ...Object.values(article.values)]
       .some(value => String(value ?? "").toLowerCase().includes(term))));
-  if (windchill || vault) {
-    filtered.sort((a, b) => {
-      const byName = sort.by === "name"
-        ? String(a.values.description ?? "").localeCompare(String(b.values.description ?? ""), language)
-        : 0;
-      return (byName || a.erpNumber.localeCompare(b.erpNumber)) * (sort.ascending ? 1 : -1);
-    });
-  }
+  const sortBy = visibleColumns.includes(sort.by) ? sort.by : "erpNumber";
+  const collator = new Intl.Collator(language, { numeric: true, sensitivity: "base" });
+  filtered.sort((a, b) => {
+    const first = String(columns[sortBy].value(a) ?? "");
+    const second = String(columns[sortBy].value(b) ?? "");
+    if (first === "" || second === "") {
+      if (first !== second) return first ? -1 : 1;
+    }
+    return collator.compare(first, second) * (sort.ascending ? 1 : -1) ||
+      collator.compare(a.erpNumber, b.erpNumber);
+  });
   const record = filtered.find(article => article.erpNumber === selected);
-  const label = (key: string) => fieldLabel(profile, key, t);
   const demoPart = demoParts.find(part => part.erpNumber === record?.erpNumber);
 
   useEffect(() => {
@@ -457,10 +492,19 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
     setDetailTab("details");
   }
 
-  function changeSort(by: "number" | "name") {
+  function changeSort(by: CatalogColumn) {
     setSort(previous => ({ by, ascending: previous.by !== by || !previous.ascending }));
-    setSelected(null);
     setLimit(20);
+  }
+
+  function moveColumn(column: CatalogColumn, targetIndex: number) {
+    const index = orderedColumns.indexOf(column);
+    if (index === targetIndex || targetIndex < 0 || targetIndex >= orderedColumns.length) return;
+    const next = orderedColumns.slice();
+    next.splice(index, 1);
+    next.splice(targetIndex, 0, column);
+    setColumnOrder(next);
+    try { localStorage.setItem(columnStorageKey, JSON.stringify(next)); } catch { /* Keep the order for this view. */ }
   }
 
   const recordDetail = record && <section className={"import-record-detail" + (windchill ? " windchill-information" : "")} aria-label={t(catalog.panelTitle)}>
@@ -518,26 +562,48 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
     </div>
     <div className="import-table-scroll catalog-table-scroll"><table>
       <thead><tr>
-        <th scope="col" aria-sort={windchill || vault ? (sort.by === "number" ? (sort.ascending ? "ascending" : "descending") : "none") : undefined}>
-          {windchill || vault ? <button type="button" className="catalog-sort" onClick={() => changeSort("number")}>{itemNumber}</button> : itemNumber}
-        </th>
-        {!(windchill || vault) && <th scope="col">{t(sourceNumberLabel)}</th>}
-        <th scope="col" aria-sort={windchill || vault ? (sort.by === "name" ? (sort.ascending ? "ascending" : "descending") : "none") : undefined}>
-          {windchill || vault ? <button type="button" className="catalog-sort" onClick={() => changeSort("name")}>{label("description")}</button> : label("description")}
-        </th>
-        {vault && <th scope="col">{t("Revision")}</th>}
-        <th scope="col">{label("manufacturer")}</th>
-        {!(windchill || vault) && <th scope="col">{t("Quelldatenbank")}</th>}
+        {orderedColumns.map((key, index) => <th key={key} scope="col" draggable
+          aria-sort={sortBy === key ? (sort.ascending ? "ascending" : "descending") : undefined}
+          className={dragOverColumn === key ? "catalog-column-drop" : undefined}
+          onDragStart={event => {
+            draggedColumn.current = key;
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", key);
+          }}
+          onDragOver={event => {
+            if (!draggedColumn.current || draggedColumn.current === key) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            setDragOverColumn(key);
+          }}
+          onDragLeave={event => {
+            if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragOverColumn(null);
+          }}
+          onDrop={event => {
+            event.preventDefault();
+            if (draggedColumn.current) moveColumn(draggedColumn.current, index);
+            draggedColumn.current = null;
+            setDragOverColumn(null);
+          }}
+          onDragEnd={() => {
+            draggedColumn.current = null;
+            setDragOverColumn(null);
+          }}>
+          <button type="button" className="catalog-sort" title={t("Klicken zum Sortieren. Ziehen oder Alt + Pfeiltaste zum Verschieben.")}
+            aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" onClick={() => changeSort(key)}
+            onKeyDown={event => {
+              if (!event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+              event.preventDefault();
+              moveColumn(key, index + (event.key === "ArrowLeft" ? -1 : 1));
+            }}>{columns[key].label}</button>
+        </th>)}
       </tr></thead>
       <tbody>{filtered.slice(0, limit).map(article => <tr key={article.erpNumber} className={article.erpNumber === selected ? "catalog-selected" : undefined}>
-        <th scope="row"><button type="button" className="import-record" aria-pressed={article.erpNumber === selected}
-          aria-label={t(catalog.recordAction) + " " + article.erpNumber}
-          onClick={() => chooseRecord(article.erpNumber)}>{article.erpNumber}</button></th>
-        {!(windchill || vault) && <td>{article.sourceNumber}</td>}
-        <td>{formatValue(article.values.description, t)}</td>
-        {vault && <td>{demoRevision.get(article.erpNumber) ?? "—"}</td>}
-        <td>{formatValue(article.values.manufacturer, t)}</td>
-        {!(windchill || vault) && <td>{sourceName(article)}</td>}
+        {orderedColumns.map(key => key === "erpNumber"
+          ? <th key={key} scope="row"><button type="button" className="import-record" aria-pressed={article.erpNumber === selected}
+            aria-label={t(catalog.recordAction) + " " + article.erpNumber}
+            onClick={() => chooseRecord(article.erpNumber)}>{article.erpNumber}</button></th>
+          : <td key={key}>{key === "revision" ? columns.revision.value(article) ?? "—" : formatValue(columns[key].value(article), t)}</td>)}
       </tr>)}</tbody>
     </table></div>
     {!filtered.length && <p>{t("Keine Artikel gefunden")}</p>}

@@ -2,7 +2,7 @@ import type { ApiCall, ErpArticle, ImportMode } from "./article-import";
 
 type JsonRecord = Record<string, unknown>;
 export type ReportRef = { name: string; structureIdentifier: string };
-export type ReportProject = { id: string; name: string };
+export type ReportProject = { id: string; name: string; number?: string; designation?: string; drawingNumber?: string; customer?: string };
 export type MaterialReport = ReportRef & { columns: string[]; rows: Record<string, string>[] };
 
 export const reportFields = [
@@ -18,7 +18,7 @@ export const reportFields = [
 export type ReportMapping = Record<typeof reportFields[number]["key"], string>;
 
 export const reportDataPath = "/api/v1/reports/data";
-const activeProjectPath = "/api/v1/projects/active";
+export const activeProjectPath = "/api/v1/projects/active";
 
 function record(value: unknown): JsonRecord {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : {};
@@ -41,17 +41,37 @@ async function request(call: ApiCall, path: string, method = "GET") {
   return wrapper.data;
 }
 
+function projectText(value: unknown, language: string): string {
+  if (typeof value === "string") return value.trim();
+  const values = property(value, "values");
+  const translations = Array.isArray(values) ? values : [];
+  const withText = translations.filter(item => {
+    const text = property(item, "value");
+    return typeof text === "string" && Boolean(text.trim());
+  });
+  const localized = withText.find(item => property(item, "language") === language.toUpperCase()) ?? withText[0];
+  const text = property(localized, "value");
+  return typeof text === "string" ? text.trim() : "";
+}
+
 async function activeProject(call: ApiCall, language: string): Promise<ReportProject> {
   const data = await request(call, activeProjectPath);
   const id = property(data, "id");
   if (typeof id !== "string" || !id.trim()) throw new Error("In ELECTRIX ist kein Projekt geöffnet.");
-  const name = property(data, "projectName");
-  const values = property(name, "values");
-  const translations = Array.isArray(values) ? values : [];
-  const localized = translations.find(item => property(item, "language") === language.toUpperCase()) ?? translations[0];
-  const title = typeof name === "string" ? name : property(localized, "value");
-  const projectNumber = property(data, "projectNumber");
-  return { id, name: typeof title === "string" && title.trim() ? title : typeof projectNumber === "string" && projectNumber.trim() ? projectNumber : id };
+  const number = projectText(property(data, "projectNumber"), language);
+  const designation = projectText(property(data, "designation"), language);
+  const name = projectText(property(data, "projectName"), language) || designation || number || id;
+  const drawingNumber = projectText(property(data, "drawingNumber"), language);
+  const customerData = property(data, "customer");
+  const customer = projectText(property(customerData, "name"), language) ||
+    projectText(property(customerData, "number"), language) || projectText(customerData, language);
+  return { id, name, number, designation, drawingNumber, customer };
+}
+
+export async function assertActiveReportProject(call: ApiCall, language: string, projectId: string): Promise<ReportProject> {
+  const project = await activeProject(call, language);
+  if (project.id !== projectId) throw new Error("Das aktive Projekt hat gewechselt. Bitte die Reportliste neu laden.");
+  return project;
 }
 
 function identity(value: unknown): ReportRef | null {
@@ -84,17 +104,12 @@ export async function listMaterialReports(call: ApiCall, language: string) {
 }
 
 export async function readMaterialReport(call: ApiCall, language: string, project: ReportProject, report: ReportRef): Promise<MaterialReport> {
-  async function checkProject() {
-    if ((await activeProject(call, language)).id !== project.id) {
-      throw new Error("Das aktive Projekt hat gewechselt. Bitte die Reportliste neu laden.");
-    }
-  }
-  await checkProject();
+  await assertActiveReportProject(call, language, project.id);
   const parameters = new URLSearchParams({
     reporttype: "MaterialList", structureidentifier: report.structureIdentifier, name: report.name, updatelocalreport: "false",
   });
   const data = await request(call, `${reportDataPath}?${parameters}`, "POST");
-  await checkProject();
+  await assertActiveReportProject(call, language, project.id);
   const ref = identity(data);
   const columns = property(data, "columns");
   const rows = property(data, "rows");

@@ -3,13 +3,13 @@
 ## Ablauf im Mockup
 
 1. In ELECTRIX ein Projekt mit einer vorhandenen Materialliste öffnen.
-2. Im Mockup **ELECTRIX-Materialliste** aufrufen und **Reports des geöffneten Projekts laden** wählen. Das Mockup ermittelt das Projekt mit `GET /api/v1/projects/active` und liest seine Reports mit `GET /api/v1/projects/{projectid}/reports`.
+2. Im ERP-Profil **Projektstücklisten → Aus ELECTRIX importieren** wählen. Im WSCAD-Bereich ist derselbe Abruf unter **ELECTRIX-Materialliste** verfügbar. Das Mockup liest Projektdaten mit `GET /api/v1/projects/active`, zeigt die Projektzuordnung an und lädt die Reports mit `GET /api/v1/projects/{projectid}/reports`.
 3. Die Materialliste anhand ihres Namens und Strukturkennzeichens auswählen. Das Strukturkennzeichen ist für das Hauptprojekt leer.
 4. **Materialliste als JSON laden** sendet einen POST ohne Request-Body an `/api/v1/reports/data?reporttype=MaterialList&name=Materialliste&structureidentifier=&updatelocalreport=false`. ELECTRIX antwortet mit Spalten und Zeilen des ausgewählten Reports.
 5. In der Vorschau die Spaltenzuordnung prüfen. Fehlende Artikelnummern und fehlende Zuordnungen zum ERP-Artikelstamm werden angezeigt.
-6. **Als ERP-Stückliste übernehmen** speichert die Originalzeilen und ihre Zuordnung lokal im Browser. Die gespeicherte Fassung kann nach einem Neustart geöffnet werden. Ein erneuter Import derselben Quelle ersetzt diese Fassung.
+6. **Als ERP-Stückliste übernehmen** speichert die Originalzeilen und ihre Zuordnung lokal im Browser. Die Projekt-ID identifiziert das Projekt auch bei gleicher oder fehlender Projektnummer. Unter **Projektstücklisten** lassen sich gespeicherte Listen nach Projekt filtern. Ein erneuter Import desselben Reports im selben Projekt ersetzt diese Fassung.
 
-Das Mockup prüft das aktive Projekt vor und nach dem Reportaufruf. Die Auswertung nutzt die Reportkonfiguration in ELECTRIX. Der lokale ELECTRIX-Report bleibt beim Abruf erhalten, weil `updatelocalreport=false` gesetzt ist.
+Das Mockup prüft die aktive Projekt-ID vor und nach dem Reportaufruf sowie beim Speichern. Die Auswertung nutzt die Reportkonfiguration in ELECTRIX. Der lokale ELECTRIX-Report bleibt beim Abruf erhalten, weil `updatelocalreport=false` gesetzt ist.
 
 ## Spalten und Verbauungen
 

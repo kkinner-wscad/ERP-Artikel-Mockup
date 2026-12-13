@@ -163,8 +163,9 @@ export default function Home() {
       {view === "help" && <TerminologyHelp activeProfile={profileId} />}
       {view === "actions" && <DirectActions mode={directMode} setMode={setDirectMode} form={directForm} setForm={setDirectForm} response={directResponse} busy={directBusy || (environment === "mock" && !demoReady)} run={runDirect} environment={environment} />}
       {view === "projects" && <ProjectsView projects={projects} selectedId={projectId} setSelectedId={setProjectId} response={projectResponse} busy={projectBusy} load={loadProjects} open={openProject} environment={environment} />}
-      {view === "bom" && <MaterialList key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl}
+      {(view === "bom" || view === "erp-bom") && <MaterialList key={`${view}:${environment}:${baseUrl}`} mode={environment} address={baseUrl}
         callApi={callWscad} onLive={() => setEnvironment("live")}
+        workspace={view === "erp-bom" ? profile : undefined}
         demoArticles={environment === "mock" ? parts.map(part => ({ sourceNumber: part.partNumber, erpNumber: part.erpNumber })) : []} />}
       {view === "api" && <ApiView endpoints={apiEndpoints} filtered={filteredEndpoints} selected={apiEndpoint} select={(index) => { setApiEndpoint(index); setApiPath(apiEndpoints[index].path); }} path={apiPath} setPath={setApiPath} search={apiSearch} setSearch={setApiSearch} body={apiBody} setBody={setApiBody} response={apiResponse} run={runApi} busy={apiBusy} />}
       {view === "settings" && <Settings environment={environment} setEnvironment={setEnvironment} baseUrl={baseUrl} setBaseUrl={(value) => { setBaseUrl(value); setConnectionStatus("disconnected"); }} tokenName={tokenName} setTokenName={setTokenName} token={token} setToken={(value) => { setToken(value); setConnectionStatus("disconnected"); }} status={connectionStatus} test={testConnection} logout={logout} />}
