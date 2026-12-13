@@ -7,7 +7,8 @@ import { useLanguage } from "./i18n";
 import { bomItems } from "./mock-data";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import {
-  activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, defaultReportMapping, erpBomNumber, erpProjectNumber, listMaterialReports, mapMaterialRows, readBomHistory,
+  activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, defaultReportMapping, erpBomNumber, erpProjectNumber,
+  listElectrixProjects, listMaterialReports, mapMaterialRows, openElectrixProject, readBomHistory,
   readMaterialReport, readSavedLists, reportDataPath,
   reportFields, reportKey, saveMaterialList, type MaterialReport, type ReportMapping, type ReportProject,
   type ReportRef, type SavedMaterialList,
@@ -39,9 +40,13 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const { language, t } = useLanguage();
   const reportSelectionName = useId();
   const [project, setProject] = useState<ReportProject | null>(null);
+  const [electrixProjects, setElectrixProjects] = useState<ReportProject[] | null>(null);
+  const [projectSearch, setProjectSearch] = useState("");
   const [reports, setReports] = useState<ReportRef[]>([]);
+  const [reportsLoaded, setReportsLoaded] = useState(false);
   const [selected, setSelected] = useState("");
   const [report, setReport] = useState<MaterialReport | null>(null);
+  const [comment, setComment] = useState("");
   const [mapping, setMapping] = useState<ReportMapping>(() => defaultReportMapping([]));
   const [articles, setArticles] = useState<ErpArticle[]>([]);
   const [savedLists, setSavedLists] = useState<SavedMaterialList[]>([]);
@@ -95,6 +100,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     if (!projects.has(list.projectId)) projects.set(list.projectId, list.project);
   }
   const displayedLists = projectFilter ? savedLists.filter(list => String(list.projectId) === projectFilter) : savedLists;
+  const projectTerm = projectSearch.trim().toLocaleLowerCase(language);
+  const matchingProjects = electrixProjects?.filter(item => item.name.toLocaleLowerCase(language).includes(projectTerm));
   const matchedProject = project && savedLists.find(list => list.project.id === project.id);
   const matchedReport = matchedProject && selectedRef && savedLists.find(list =>
     list.projectId === matchedProject.projectId && reportKey(list.report) === reportKey(selectedRef));
@@ -113,17 +120,44 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     setLimit(25);
   }
 
-  async function loadReports() {
-    setImporting(true);
+  function resetReportSource() {
     resetResult();
+    setComment("");
     setProject(null);
     setReports([]);
+    setReportsLoaded(false);
     setSelected("");
+  }
+
+  async function loadElectrixProjects() {
+    setImporting(true);
+    setError("");
+    setMessage("");
+    setBusy(true);
+    try { setElectrixProjects(await listElectrixProjects(callApi)); }
+    catch (reason) { setError(errorText(reason)); }
+    finally { setBusy(false); }
+  }
+
+  async function openProject(projectId: string) {
+    resetReportSource();
+    setBusy(true);
+    try {
+      setProject(await openElectrixProject(callApi, language, projectId));
+      setMessage("Projekt in ELECTRIX geöffnet. Die Reports können jetzt geladen werden.");
+    } catch (reason) { setError(errorText(reason)); }
+    finally { setBusy(false); }
+  }
+
+  async function loadReports() {
+    setImporting(true);
+    resetReportSource();
     setBusy(true);
     try {
       const source = mode === "mock" ? { project: demoProject, reports: [demoRef] } : await listMaterialReports(callApi, language);
       setProject(source.project);
       setReports(source.reports);
+      setReportsLoaded(true);
       if (source.reports.length === 1) setSelected(reportKey(source.reports[0]));
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
@@ -156,7 +190,10 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     setMessage("");
     try {
       const currentProject = mode === "live" ? await assertActiveReportProject(callApi, language, project.id) : project;
-      const list = await saveMaterialList({ mode, server, project: currentProject, report, mapping, positions, savedAt: new Date().toISOString() }, increment);
+      const list = await saveMaterialList({
+        mode, server, project: currentProject, report, mapping, positions,
+        savedAt: new Date().toISOString(), comment: comment.trim() || undefined,
+      }, increment);
       setSavedLists(current => [list, ...current.filter(item => item.id !== list.id).map(item =>
         item.projectId === list.projectId ? { ...item, project: list.project } : item)]);
       if (workspace) {
@@ -167,6 +204,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       setHistoryError("");
       setHistoricPreview(null);
       setSavedPreview(list);
+      setComment("");
       setMessage("Stückliste im lokalen ERP-Bestand gespeichert.");
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
@@ -178,6 +216,9 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
         <button type="button" className="primary" disabled={busy} onClick={loadReports}>
           {t(mode === "live" ? "Aus ELECTRIX importieren" : "Demo-Stückliste importieren")}
         </button>
+        {mode === "live" && <button type="button" className="secondary" disabled={busy} onClick={loadElectrixProjects}>
+          {t("ELECTRIX-Projekte laden")}
+        </button>}
         {mode === "mock" && <button type="button" className="secondary" disabled={busy} onClick={onLive}>
           {t("Zum geöffneten ELECTRIX-Projekt")}
         </button>}
@@ -199,21 +240,43 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     </article>}
     {(!workspace || importing) && <article className="panel import-section">
       <h2>{t("Materialliste aus dem geöffneten Projekt")}</h2>
+      {workspace && electrixProjects && <details open={!project}>
+        <summary>{t("Verfügbare ELECTRIX-Projekte")}</summary>
+        <div className="page-stack">
+          <label className="import-search">{t("ELECTRIX-Projekte suchen")}
+            <input type="search" value={projectSearch} onChange={event => setProjectSearch(event.target.value)} />
+          </label>
+          {!!matchingProjects?.length && <div className="import-table-scroll"><table>
+            <thead><tr><th scope="col">{t("Projektname")}</th><th scope="col">{t("Aktionen")}</th></tr></thead>
+            <tbody>{matchingProjects.map(item => <tr key={item.id}>
+              <th scope="row">{item.name}</th>
+              <td><div className="import-controls">
+                <ProjectDetailsDialog project={item} callApi={callApi} />
+                <button type="button" className="secondary" disabled={busy}
+                  aria-label={t("{project} in ELECTRIX öffnen", { project: item.name })} onClick={() => openProject(item.id)}>
+                  {t("Projekt öffnen")}
+                </button>
+              </div></td>
+            </tr>)}</tbody>
+          </table></div>}
+          {!matchingProjects?.length && <p>{t("Keine passenden ELECTRIX-Projekte gefunden.")}</p>}
+        </div>
+      </details>}
       <div className="import-controls">
         <button type="button" className="secondary" disabled={busy} onClick={loadReports}>
-          {t(workspace ? "Projekt und Reports neu laden" : mode === "mock" ? "Demo-Report auswählen" : "Reports des geöffneten Projekts laden")}
+          {t(workspace && reportsLoaded ? "Projekt und Reports neu laden" : mode === "mock" ? "Demo-Report auswählen" : "Reports des geöffneten Projekts laden")}
         </button>
         {!workspace && mode === "mock" && <button type="button" className="secondary" disabled={busy} onClick={onLive}>
           {t("Zum geöffneten ELECTRIX-Projekt")}
         </button>}
         {workspace && <button type="button" className="secondary" disabled={busy} onClick={() => {
-          resetResult();
+          resetReportSource();
           setImporting(false);
         }}>{t("Abbrechen")}</button>}
       </div>
       {project && <ProjectDetails project={project} projectId={matchedProject?.projectId} listId={matchedReport?.id}
         callApi={mode === "live" ? callApi : undefined} pending />}
-      {project && !reports.length && <p>{t("Im geöffneten Projekt wurde keine Materialliste gefunden.")}</p>}
+      {project && reportsLoaded && !reports.length && <p>{t("Im geöffneten Projekt wurde keine Materialliste gefunden.")}</p>}
       {!!reports.length && <>
         <div className="import-table-scroll"><table>
           <caption>{t("Verfügbare Materiallisten")}</caption>
@@ -230,6 +293,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
                   aria-label={`${item.name} · ${structure}`} onChange={() => {
                     setSelected(key);
                     resetResult();
+                    setComment("");
                   }} />
                 {item.name}
               </label></th>
@@ -237,7 +301,15 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
             </tr>;
           })}</tbody>
         </table></div>
-        <button type="button" className="primary" disabled={busy || !selectedRef} onClick={loadReport}>{t("Materialliste als JSON laden")}</button>
+        <div className="import-controls">
+          <button type="button" className="primary" disabled={busy || !selectedRef} onClick={loadReport}>
+            {t("Materialliste als JSON laden")}
+          </button>
+          <label className="material-import-comment">{t("Importkommentar (optional)")}
+            <input type="text" value={comment} disabled={busy || !selectedRef} maxLength={500}
+              onChange={event => setComment(event.target.value)} />
+          </label>
+        </div>
       </>}
       {!workspace && mode === "live" && <p><code>GET {activeProjectPath}</code> · <code>POST {reportDataPath}</code></p>}
     </article>}
@@ -257,14 +329,17 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
               setHistoricPreview(history.find(item => bomVersion(item).sequence === sequence) ?? null);
               setLimit(25);
             }}>
-              <option value={bomVersion(savedPreview).sequence}>{bomVersionLabel(savedPreview, profileId)} · {t("Aktueller Stand")}</option>
+              <option value={bomVersion(savedPreview).sequence}>
+                {bomVersionLabel(savedPreview, profileId)} · {t("Aktueller Stand")}{savedPreview.comment && " · " + savedPreview.comment}
+              </option>
               {history.map(item => <option key={bomVersion(item).sequence} value={bomVersion(item).sequence}>
-                {bomVersionLabel(item, profileId)} · {new Date(item.savedAt).toLocaleString(language)}
+                {bomVersionLabel(item, profileId)} · {new Date(item.savedAt).toLocaleString(language)}{item.comment && " · " + item.comment}
               </option>)}
             </select>
           </label>
           <p>{new Date(savedVersion.savedAt).toLocaleString(language)}</p>
         </div>
+        {savedVersion.comment && <p><strong>{t("Importkommentar")}</strong> {savedVersion.comment}</p>}
         {historyError && <p role="alert">{t(historyError)}</p>}
       </>}
       <p>{t("{count} Reportzeilen", { count: displayedPositions.length })}</p>

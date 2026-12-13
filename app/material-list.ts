@@ -22,6 +22,7 @@ export type ReportMapping = Record<typeof reportFields[number]["key"], string>;
 
 export const reportDataPath = "/api/v1/reports/data";
 export const activeProjectPath = "/api/v1/projects/active";
+const projectListPath = "/api/v1/projects/list";
 
 function record(value: unknown): JsonRecord {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : {};
@@ -75,6 +76,38 @@ export async function readProjectDetails(call: ApiCall, projectId: string): Prom
   const data = await request(call, `/api/v1/projects/${encodeURIComponent(projectId)}`);
   if (property(data, "id") !== projectId) throw new Error("Die Projektdaten passen nicht zum ausgewählten Projekt.");
   return record(data);
+}
+
+export async function listElectrixProjects(call: ApiCall): Promise<ReportProject[]> {
+  const data = await request(call, projectListPath);
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("ELECTRIX hat keine verwertbare Projektliste geliefert.");
+  }
+  const projects = new Map<string, ReportProject>();
+  for (const [name, id] of Object.entries(data)) {
+    if (typeof id !== "string" || !id.trim()) throw new Error("ELECTRIX hat keine verwertbare Projektliste geliefert.");
+    if (!projects.has(id)) projects.set(id, { id, name: name.trim() || id });
+  }
+  return [...projects.values()];
+}
+
+export async function openElectrixProject(call: ApiCall, language: string, projectId: string): Promise<ReportProject> {
+  let task = await request(call, `/api/v1/projects/${encodeURIComponent(projectId)}/open`, "POST");
+  const taskId = property(task, "id");
+  for (let attempt = 0; ; attempt++) {
+    const state = property(task, "state");
+    if (state === "Completed") return assertActiveReportProject(call, language, projectId);
+    if (state === "Failed") {
+      const detail = property(task, "errorMessage");
+      throw new Error(typeof detail === "string" && detail ? detail : "Das Projekt konnte nicht in ELECTRIX geöffnet werden.");
+    }
+    if (state !== "Running" || typeof taskId !== "string" || !taskId) {
+      throw new Error("ELECTRIX hat keinen gültigen Status zum Öffnen geliefert.");
+    }
+    if (attempt === 30) throw new Error("ELECTRIX hat das Öffnen des Projekts noch nicht bestätigt.");
+    await new Promise(resolve => setTimeout(resolve, 750));
+    task = await request(call, `/api/v1/tasks/${encodeURIComponent(taskId)}`);
+  }
 }
 
 export async function assertActiveReportProject(call: ApiCall, language: string, projectId: string): Promise<ReportProject> {
@@ -149,7 +182,7 @@ export function mapMaterialRows(report: MaterialReport, mapping: ReportMapping,
 
 type MaterialListImport = {
   mode: ImportMode; server: string; project: ReportProject; report: MaterialReport; mapping: ReportMapping;
-  positions: ReturnType<typeof mapMaterialRows>; savedAt: string;
+  positions: ReturnType<typeof mapMaterialRows>; savedAt: string; comment?: string;
 };
 
 type BomVersion = { sequence: number; revision: number; iteration: number };

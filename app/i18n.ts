@@ -4,6 +4,20 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "Importkommentar": "Import comment",
+  "Importkommentar (optional)": "Import comment (optional)",
+  "ELECTRIX-Projekte laden": "Load ELECTRIX projects",
+  "ELECTRIX-Projekte suchen": "Search ELECTRIX projects",
+  "Verfügbare ELECTRIX-Projekte": "Available ELECTRIX projects",
+  "ELECTRIX hat keine verwertbare Projektliste geliefert.": "ELECTRIX returned an invalid project list.",
+  "Keine passenden ELECTRIX-Projekte gefunden.": "No matching ELECTRIX projects found.",
+  "Aktionen": "Actions",
+  "Projekt öffnen": "Open project",
+  "{project} in ELECTRIX öffnen": "Open {project} in ELECTRIX",
+  "Projekt in ELECTRIX geöffnet. Die Reports können jetzt geladen werden.": "Project opened in ELECTRIX. You can now load its reports.",
+  "Das Projekt konnte nicht in ELECTRIX geöffnet werden.": "Could not open the project in ELECTRIX.",
+  "ELECTRIX hat keinen gültigen Status zum Öffnen geliefert.": "ELECTRIX returned an invalid project opening status.",
+  "ELECTRIX hat das Öffnen des Projekts noch nicht bestätigt.": "ELECTRIX has not confirmed that the project opened.",
   "Versionsverlauf": "Version history",
   "Revisionsverlauf": "Revision history",
   "Aktueller Stand": "Current",

@@ -2,8 +2,8 @@
 
 ## Ablauf im Mockup
 
-1. In ELECTRIX ein Projekt mit einer vorhandenen Materialliste öffnen.
-2. Im ERP-Profil **Projektstücklisten → Aus ELECTRIX importieren** wählen. Im WSCAD-Bereich ist derselbe Abruf unter **ELECTRIX-Materialliste** verfügbar. Das Mockup liest Projektdaten mit `GET /api/v1/projects/active`, zeigt die Projektzuordnung an und lädt die Reports mit `GET /api/v1/projects/{projectid}/reports`.
+1. In ELECTRIX ein Projekt mit einer vorhandenen Materialliste öffnen. Alternativ im ERP-Profil **Projektstücklisten → ELECTRIX-Projekte laden** wählen. Die Suche verwendet `GET /api/v1/projects/list`. **Projektdetails** liest das gewählte Projekt über `GET /api/v1/projects/{id}`. **Projekt öffnen** sendet `POST /api/v1/projects/{id}/open` und zeigt nach der Bestätigung das aktive Projekt an.
+2. **Reports des geöffneten Projekts laden** wählen. Wenn das Projekt bereits geöffnet ist, führt auch **Aus ELECTRIX importieren** direkt zu diesem Schritt. Im WSCAD-Bereich ist derselbe Abruf unter **ELECTRIX-Materialliste** verfügbar. Das Mockup liest Projektdaten mit `GET /api/v1/projects/active` und lädt die Reports mit `GET /api/v1/projects/{projectid}/reports`.
 3. Unter **Verfügbare Materiallisten** den Report anhand von Name und Strukturkennzeichen auswählen. Die Auswahl zeigt Materiallisten aus dem Hauptprojekt und allen vom Endpoint gemeldeten Teilprojekten. Das leere Strukturkennzeichen des Hauptprojekts erscheint als **Hauptprojekt**. In der Vorschau wird die ausgewählte Struktur erneut angezeigt.
 4. **Materialliste als JSON laden** sendet einen POST ohne Request-Body an `/api/v1/reports/data?reporttype=MaterialList&name=Materialliste&structureidentifier=&updatelocalreport=false`. ELECTRIX antwortet mit Spalten und Zeilen des ausgewählten Reports.
 5. In der Vorschau die Spaltenzuordnung prüfen. Fehlende Artikelnummern und fehlende Zuordnungen zum ERP-Artikelstamm werden angezeigt.
@@ -31,6 +31,8 @@ Das Mockup verwendet eigene Nummernformate. Vault Professional dokumentiert fort
 Im Windchill-Profil beginnt eine Stückliste bei **Version A.1**. Eine erneute Übernahme legt die nächste **Iteration** derselben Revision an, etwa **A.2**. Im Vault-Profil beginnt sie bei **Revision A**. Die erneute Übernahme erzeugt die nächste alphabetische Revision, etwa **B**. Diese Importregeln gelten im Mockup. Beide Profile greifen auf dieselbe Historie zu, auch nach einem Profilwechsel. [PTC · Versioning schemes](https://support.ptc.com/help/windchill/r13.1.2.0/en/Windchill_Help_Center/WCAdminContext/WCAdminContextAdminVersionPartDocCADDoc.html), [Autodesk · Revision scheme administration](https://help.autodesk.com/cloudhelp/2025/ENU/Vault-Admin/files/GUID-E38303DA-4DE5-4D70-99A7-EBDFB809B56D.htm)
 
 Der **Versionsverlauf** bzw. **Revisionsverlauf** zeigt frühere Stände mit ihren damaligen Originalzeilen, Zuordnungen und ERP-Positionen. Jeder bestätigte Wiederholungsimport erzeugt einen Stand, auch bei identischen Reportdaten. Der zuletzt vor dieser Erweiterung gespeicherte Stand startet bei **A.1** bzw. **A**.
+
+Der **Importkommentar** neben **Materialliste als JSON laden** ist optional. Er wird erst mit der Übernahme in die ERP-Stückliste gespeichert und erscheint beim jeweiligen Stand im Versions- oder Revisionsverlauf.
 
 ## Spalten und Verbauungen
 
