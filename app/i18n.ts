@@ -4,6 +4,10 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "ERP-Projektnummer": "ERP project number",
+  "ERP-Stücklistennummer": "ERP BOM number",
+  "ELECTRIX-Projektnummer": "ELECTRIX project number",
+  "Wird beim Import vergeben": "Assigned on import",
   "Klicken zum Sortieren. Ziehen oder Alt + Pfeiltaste zum Verschieben.": "Click to sort. Drag or press Alt + an arrow key to move.",
   "Projektstücklisten": "Project bills of materials",
   "Aus ELECTRIX importieren": "Import from ELECTRIX",

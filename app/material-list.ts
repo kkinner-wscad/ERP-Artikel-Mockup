@@ -138,19 +138,54 @@ export function mapMaterialRows(report: MaterialReport, mapping: ReportMapping,
   });
 }
 
-export type SavedMaterialList = {
+type MaterialListImport = {
   mode: ImportMode; server: string; project: ReportProject; report: MaterialReport; mapping: ReportMapping;
   positions: ReturnType<typeof mapMaterialRows>; savedAt: string;
 };
 
+export type SavedMaterialList = MaterialListImport & { id: number; projectId: number };
+type ErpProject = { id: number; mode: ImportMode; server: string; source: ReportProject };
+
+export function erpProjectNumber(id: number) {
+  return "PRJ-" + String(id).padStart(6, "0");
+}
+
+export function erpBomNumber(id: number) {
+  return "BOM-" + String(id).padStart(6, "0");
+}
+
 function openLists() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("erp-electrix-material-lists", 1);
-    request.onupgradeneeded = () => {
-      const store = request.result.createObjectStore("lists", {
-        keyPath: ["mode", "server", "project.id", "report.structureIdentifier", "report.name"],
-      });
-      store.createIndex("environment", ["mode", "server"]);
+    const request = indexedDB.open("erp-electrix-material-lists", 2);
+    request.onupgradeneeded = event => {
+      const db = request.result;
+      const projects = db.createObjectStore("projects", { keyPath: "id", autoIncrement: true });
+      projects.createIndex("source", ["mode", "server", "source.id"], { unique: true });
+      projects.createIndex("environment", ["mode", "server"]);
+      const lists = db.createObjectStore("erpLists", { keyPath: "id", autoIncrement: true });
+      lists.createIndex("source", ["projectId", "report.structureIdentifier", "report.name"], { unique: true });
+      lists.createIndex("environment", ["mode", "server"]);
+
+      if (event.oldVersion !== 1) return;
+      const legacy = request.transaction!.objectStore("lists").getAll();
+      legacy.onsuccess = () => {
+        const byProject = new Map<string, MaterialListImport[]>();
+        const records = (legacy.result as MaterialListImport[]).sort((a, b) => a.savedAt.localeCompare(b.savedAt));
+        for (const list of records) {
+          const key = JSON.stringify([list.mode, list.server, list.project.id]);
+          const group = byProject.get(key) ?? [];
+          group.push(list);
+          byProject.set(key, group);
+        }
+        for (const group of byProject.values()) {
+          const { mode, server, project } = group[group.length - 1];
+          const created = projects.add({ mode, server, source: project });
+          created.onsuccess = () => {
+            for (const list of group) lists.add({ ...list, projectId: created.result });
+          };
+        }
+        db.deleteObjectStore("lists");
+      };
     };
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close();
@@ -165,21 +200,46 @@ export async function readSavedLists(mode: ImportMode, server: string): Promise<
   const db = await openLists();
   try {
     return await new Promise((resolve, reject) => {
-      const request = db.transaction("lists").objectStore("lists").index("environment").getAll([mode, server]);
-      request.onsuccess = () => resolve((request.result as SavedMaterialList[]).sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
-      request.onerror = () => reject(new Error("Gespeicherte Stücklisten konnten nicht gelesen werden."));
+      const transaction = db.transaction(["erpLists", "projects"]);
+      const lists = transaction.objectStore("erpLists").index("environment").getAll([mode, server]);
+      const projects = transaction.objectStore("projects").index("environment").getAll([mode, server]);
+      transaction.oncomplete = () => {
+        const byId = new Map((projects.result as ErpProject[]).map(project => [project.id, project.source]));
+        resolve((lists.result as SavedMaterialList[]).map(list => ({ ...list, project: byId.get(list.projectId) ?? list.project }))
+          .sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
+      };
+      transaction.onabort = () => reject(new Error("Gespeicherte Stücklisten konnten nicht gelesen werden."));
     });
   } finally { db.close(); }
 }
 
-export async function saveMaterialList(list: SavedMaterialList) {
+export async function saveMaterialList(list: MaterialListImport): Promise<SavedMaterialList> {
   const db = await openLists();
   try {
-    await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction("lists", "readwrite");
-      transaction.oncomplete = () => resolve();
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(["projects", "erpLists"], "readwrite");
+      const projects = transaction.objectStore("projects");
+      const lists = transaction.objectStore("erpLists");
+      const project = { mode: list.mode, server: list.server, source: list.project };
+      let saved: SavedMaterialList;
+      transaction.oncomplete = () => resolve(saved);
       transaction.onabort = () => reject(new Error("Die Stückliste konnte nicht gespeichert werden."));
-      transaction.objectStore("lists").put(list);
+
+      const existingProject = projects.index("source").getKey([project.mode, project.server, project.source.id]);
+      existingProject.onsuccess = () => {
+        const id = existingProject.result as number | undefined;
+        const updatedProject = projects.put(id === undefined ? project : { ...project, id });
+        updatedProject.onsuccess = () => {
+          const projectId = updatedProject.result as number;
+          const existingList = lists.index("source").getKey([projectId, list.report.structureIdentifier, list.report.name]);
+          existingList.onsuccess = () => {
+            const listId = existingList.result as number | undefined;
+            const entry = { ...list, projectId };
+            const written = lists.put(listId === undefined ? entry : { ...entry, id: listId });
+            written.onsuccess = () => { saved = { ...entry, id: written.result as number }; };
+          };
+        };
+      };
     });
   } finally { db.close(); }
 }

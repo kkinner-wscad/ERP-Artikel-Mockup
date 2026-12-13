@@ -6,7 +6,7 @@ import type { ErpProfile } from "./erp-profiles";
 import { useLanguage } from "./i18n";
 import { bomItems } from "./mock-data";
 import {
-  activeProjectPath, assertActiveReportProject, defaultReportMapping, listMaterialReports, mapMaterialRows,
+  activeProjectPath, assertActiveReportProject, defaultReportMapping, erpBomNumber, erpProjectNumber, listMaterialReports, mapMaterialRows,
   readMaterialReport, readSavedLists, reportDataPath,
   reportFields, reportKey, saveMaterialList, type MaterialReport, type ReportMapping, type ReportProject,
   type ReportRef, type SavedMaterialList,
@@ -73,11 +73,14 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const displayedPositions = savedPreview?.positions ?? positions;
   const withoutNumber = displayedPositions.filter(row => !row.articleNumber.trim()).length;
   const unmatched = displayedPositions.filter(row => row.articleNumber.trim() && !row.erpNumber).length;
-  const projects = new Map<string, ReportProject>();
+  const projects = new Map<number, ReportProject>();
   for (const list of savedLists) {
-    if (!projects.has(list.project.id)) projects.set(list.project.id, list.project);
+    if (!projects.has(list.projectId)) projects.set(list.projectId, list.project);
   }
-  const displayedLists = projectFilter ? savedLists.filter(list => list.project.id === projectFilter) : savedLists;
+  const displayedLists = projectFilter ? savedLists.filter(list => String(list.projectId) === projectFilter) : savedLists;
+  const matchedProject = project && savedLists.find(list => list.project.id === project.id);
+  const matchedReport = matchedProject && selectedRef && savedLists.find(list =>
+    list.projectId === matchedProject.projectId && reportKey(list.report) === reportKey(selectedRef));
   const erpNumberLabel = workspace
     ? language === "en" && workspace.itemNumberEnglish ? workspace.itemNumberEnglish : t(workspace.itemNumber)
     : t("ERP-Teilenummer");
@@ -133,12 +136,11 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     setMessage("");
     try {
       const currentProject = mode === "live" ? await assertActiveReportProject(callApi, language, project.id) : project;
-      const list = { mode, server, project: currentProject, report, mapping, positions, savedAt: new Date().toISOString() };
-      await saveMaterialList(list);
-      setSavedLists(current => [list, ...current.filter(item =>
-        item.project.id !== project.id || reportKey(item.report) !== reportKey(report))]);
+      const list = await saveMaterialList({ mode, server, project: currentProject, report, mapping, positions, savedAt: new Date().toISOString() });
+      setSavedLists(current => [list, ...current.filter(item => item.id !== list.id).map(item =>
+        item.projectId === list.projectId ? { ...item, project: list.project } : item)]);
       if (workspace) {
-        setProjectFilter(project.id);
+        setProjectFilter(String(list.projectId));
         setImporting(false);
         setSavedPreview(list);
       }
@@ -158,10 +160,10 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
         </button>}
         {!!projects.size && <label>{t("Projektfilter")}<select value={projectFilter} disabled={busy} onChange={event => {
           setProjectFilter(event.target.value);
-          if (savedPreview && event.target.value && savedPreview.project.id !== event.target.value) resetResult();
+          if (savedPreview && event.target.value && String(savedPreview.projectId) !== event.target.value) resetResult();
         }}>
           <option value="">{t("Alle Projekte")}</option>
-          {[...projects.values()].map(item => <option key={item.id} value={item.id}>{projectLabel(item)}</option>)}
+          {[...projects].map(([id, item]) => <option key={id} value={id}>{projectLabel(id, item)}</option>)}
         </select></label>}
       </div>
       {listsError && <p role="alert">{t(listsError)}</p>}
@@ -186,7 +188,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
           setImporting(false);
         }}>{t("Abbrechen")}</button>}
       </div>
-      {project && <ProjectDetails project={project} />}
+      {project && <ProjectDetails project={project} projectId={matchedProject?.projectId} listId={matchedReport?.id} pending />}
       {project && !reports.length && <p>{t("Im geöffneten Projekt wurde keine Materialliste gefunden.")}</p>}
       {!!reports.length && <div className="import-controls">
         <label>{t("Materiallisten-Report")}<select disabled={busy} value={selected} onChange={event => {
@@ -208,7 +210,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     {displayedReport && <article className="panel import-section">
       <h3>{t(savedPreview ? "Gespeicherte Stückliste" : "ERP-Stückliste · Vorschau")} · {displayedReport.name}</h3>
       {savedPreview && <>
-        <ProjectDetails project={savedPreview.project} />
+        <ProjectDetails project={savedPreview.project} projectId={savedPreview.projectId} listId={savedPreview.id} />
         <p>{new Date(savedPreview.savedAt).toLocaleString(language === "de" ? "de-DE" : "en-GB")}</p>
       </>}
       <p>{t("{count} Reportzeilen", { count: displayedPositions.length })}</p>
@@ -254,24 +256,29 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     {!workspace && !!savedLists.length && <article className="panel import-section">
       <h3>{t("Gespeicherte ERP-Stücklisten")}</h3>
       <div className="import-controls">{savedLists.map(list =>
-        <button type="button" className="secondary" key={JSON.stringify([list.project.id, reportKey(list.report)])} disabled={busy}
+        <button type="button" className="secondary" key={list.id} disabled={busy}
           onClick={() => { resetResult(); setSavedPreview(list); }}>
-          {list.project.name} · {list.report.name}{list.report.structureIdentifier && " · " + list.report.structureIdentifier}
+          {erpBomNumber(list.id)} · {projectLabel(list.projectId, list.project)} · {list.report.name}
+          {list.report.structureIdentifier && " · " + list.report.structureIdentifier}
         </button>
       )}</div>
     </article>}
   </section>;
 }
 
-function projectLabel(project: ReportProject) {
-  return project.number && project.number !== project.name ? `${project.number} · ${project.name}` : project.name;
+function projectLabel(projectId: number, project: ReportProject) {
+  return `${erpProjectNumber(projectId)} · ${project.name}`;
 }
 
-function ProjectDetails({ project }: { project: ReportProject }) {
+function ProjectDetails({ project, projectId, listId, pending = false }: {
+  project: ReportProject; projectId?: number; listId?: number; pending?: boolean;
+}) {
   const { t } = useLanguage();
   const fields: [string, string | undefined][] = [
+    ["ERP-Projektnummer", projectId === undefined ? (pending ? t("Wird beim Import vergeben") : undefined) : erpProjectNumber(projectId)],
+    ["ERP-Stücklistennummer", listId === undefined ? (pending ? t("Wird beim Import vergeben") : undefined) : erpBomNumber(listId)],
     ["Projektname", project.name],
-    ["Projektnummer", project.number],
+    ["ELECTRIX-Projektnummer", project.number],
     ["Projektbezeichnung", project.designation],
     ["Zeichnungsnummer", project.drawingNumber],
     ["Kunde", project.customer],
@@ -288,15 +295,17 @@ function SavedLists({ lists, busy, selected, onSelect }: {
   return <div className="import-table-scroll"><table>
     <thead><tr>
       <th scope="col">{t("Projekt")}</th>
+      <th scope="col">{t("ERP-Stücklistennummer")}</th>
       <th scope="col">{t("Materiallisten-Report")}</th>
       <th scope="col">{t("Strukturkennzeichen")}</th>
       <th scope="col">{t("Positionen")}</th>
     </tr></thead>
-    <tbody>{lists.map(list => <tr key={JSON.stringify([list.project.id, reportKey(list.report)])}>
-      <td>{projectLabel(list.project)}</td>
-      <th scope="row"><button type="button" className="import-record" disabled={busy} aria-pressed={selected === list} onClick={() => onSelect(list)}>
-        {list.report.name}
+    <tbody>{lists.map(list => <tr key={list.id}>
+      <td>{projectLabel(list.projectId, list.project)}</td>
+      <th scope="row"><button type="button" className="import-record" disabled={busy} aria-pressed={selected?.id === list.id} onClick={() => onSelect(list)}>
+        {erpBomNumber(list.id)}
       </button></th>
+      <td>{list.report.name}</td>
       <td>{list.report.structureIdentifier || t("Hauptprojekt")}</td>
       <td>{list.positions.length}</td>
     </tr>)}</tbody>

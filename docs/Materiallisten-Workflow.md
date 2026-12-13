@@ -7,9 +7,20 @@
 3. Die Materialliste anhand ihres Namens und Strukturkennzeichens auswählen. Das Strukturkennzeichen ist für das Hauptprojekt leer.
 4. **Materialliste als JSON laden** sendet einen POST ohne Request-Body an `/api/v1/reports/data?reporttype=MaterialList&name=Materialliste&structureidentifier=&updatelocalreport=false`. ELECTRIX antwortet mit Spalten und Zeilen des ausgewählten Reports.
 5. In der Vorschau die Spaltenzuordnung prüfen. Fehlende Artikelnummern und fehlende Zuordnungen zum ERP-Artikelstamm werden angezeigt.
-6. **Als ERP-Stückliste übernehmen** speichert die Originalzeilen und ihre Zuordnung lokal im Browser. Die Projekt-ID identifiziert das Projekt auch bei gleicher oder fehlender Projektnummer. Unter **Projektstücklisten** lassen sich gespeicherte Listen nach Projekt filtern. Ein erneuter Import desselben Reports im selben Projekt ersetzt diese Fassung.
+6. **Als ERP-Stückliste übernehmen** speichert die Originalzeilen und ihre Zuordnung lokal im Browser. Unter **Projektstücklisten** lassen sich gespeicherte Listen nach ihrer ERP-Projektnummer filtern.
 
 Das Mockup prüft die aktive Projekt-ID vor und nach dem Reportaufruf sowie beim Speichern. Die Auswertung nutzt die Reportkonfiguration in ELECTRIX. Der lokale ELECTRIX-Report bleibt beim Abruf erhalten, weil `updatelocalreport=false` gesetzt ist.
+
+## ERP-Nummernkreise
+
+| Objekt | Erste Nummer | Vergabe |
+|---|---|---|
+| ERP-Projekt | `PRJ-000001` | Bei der ersten übernommenen Stückliste eines Quellprojekts |
+| ERP-Stückliste | `BOM-000001` | Bei der ersten Übernahme eines Reports mit seinem Strukturkennzeichen innerhalb des ERP-Projekts |
+
+Die beiden fortlaufenden Nummernkreise gelten im Browser für alle Oberflächenprofile. Eine erneute Übernahme desselben Reports aktualisiert die Positionen unter den bestehenden Nummern. Weitere Reports desselben Projekts erhalten jeweils eine eigene Stücklistennummer. Die ELECTRIX-Projekt-ID und Serveradresse dienen als Quellenzuordnung. Bereits gespeicherte Stücklisten erhalten beim Öffnen des aktualisierten Mockups automatisch ERP-Nummern.
+
+Das Mockup verwendet eigene Nummernformate. Vault Professional dokumentiert fortlaufende und konfigurierbare Artikelnummern und verwaltet Stücklisten am Artikel. Windchill zeigt die Produktstruktur an Teilen und Baugruppen. [Autodesk · Numbering schemes](https://help.autodesk.com/cloudhelp/2026/ENU/Vault-Admin/files/GUID-F5356B61-194B-45BF-8B92-31C299A37206.htm), [Autodesk · Bills of Materials](https://help.autodesk.com/cloudhelp/2026/ENU/Vault-General/files/GUID-86373139-0500-4B28-A5C3-DE80A53D1AF6.htm), [PTC · Managing the BOM](https://support.ptc.com/help/windchill/r2027.0.0.0/en/Windchill_Help_Center/ManagingCADandPartRelationships/MCPR_ManageBOMFromCADDocOrWCProdStruct.html)
 
 ## Spalten und Verbauungen
 
