@@ -4,6 +4,9 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "In ELECTRIX geöffnet": "Open in ELECTRIX",
+  "Für Import verwenden": "Use for import",
+  "{project} für den Import verwenden": "Use {project} for import",
   "Grund (optional)": "Reason (optional)",
   "Stücklistenstatus · Verlauf": "Bill of materials status history",
   "Status dieses Stands · Verlauf": "Status history for this version",

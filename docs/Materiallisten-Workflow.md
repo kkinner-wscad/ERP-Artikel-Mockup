@@ -13,6 +13,8 @@ Das Mockup prüft die aktive Projekt-ID vor und nach dem Reportaufruf sowie beim
 
 Mit **ELECTRIX-Projekte laden** kann die Projektauswahl jederzeit wieder aufgeklappt werden. Erst **Projekt öffnen** wechselt das aktive Projekt. Für das neue Projekt werden die Reports und anschließend die Materialliste weiterhin separat geladen.
 
+Die Projektauswahl markiert das über `GET /api/v1/projects/active` erkannte Projekt als **In ELECTRIX geöffnet**. Mit **Für Import verwenden** lässt sich dieses Projekt direkt übernehmen. Vor jedem Öffnen prüft das Mockup erneut die aktive Projekt-ID.
+
 **Projektdetails** öffnet die vollständigen Projektdaten einschließlich verschachtelter Felder. Bei neu übernommenen Stücklisten speichert das Mockup diese Daten mit dem Projekt. Für frühere Importe lädt der Dialog die Details bei Bedarf anhand der ELECTRIX-Projekt-ID über `GET /api/v1/projects/{id}`.
 
 In der Übersicht **ELECTRIX-Projekte** hat jedes Projekt einen eigenen Button **Projektdetails**. Der Abruf verwendet die ID der Zeile. Das aktive Projekt in ELECTRIX bleibt dabei geöffnet.

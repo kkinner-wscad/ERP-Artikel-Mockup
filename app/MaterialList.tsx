@@ -9,7 +9,7 @@ import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import {
   activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, defaultReportMapping, erpBomNumber, erpProjectNumber,
   listElectrixProjects, listMaterialReports, mapMaterialRows, openElectrixProject, readBomHistory,
-  readMaterialReport, readSavedLists, reportDataPath,
+  readActiveProject, readMaterialReport, readSavedLists, reportDataPath,
   reportFields, reportKey, saveMaterialList, setBomStatus, type BomStatusEntry, type MaterialReport, type ReportMapping, type ReportProject,
   type ReportRef, type SavedMaterialList,
 } from "./material-list";
@@ -42,6 +42,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const statusHeadingId = useId();
   const statusDialog = useRef<HTMLDialogElement>(null);
   const [project, setProject] = useState<ReportProject | null>(null);
+  const [activeElectrixProjectId, setActiveElectrixProjectId] = useState<string | null>(null);
   const [electrixProjects, setElectrixProjects] = useState<ReportProject[] | null>(null);
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
   const [projectSearch, setProjectSearch] = useState("");
@@ -159,7 +160,15 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     setError("");
     setMessage("");
     setBusy(true);
-    try { setElectrixProjects(await listElectrixProjects(callApi)); }
+    try {
+      const [available, active] = await Promise.all([listElectrixProjects(callApi), readActiveProject(callApi, language)]);
+      setElectrixProjects(available);
+      setActiveElectrixProjectId(active?.id ?? null);
+      if (project?.id !== active?.id) {
+        resetReportSource();
+        setProject(active);
+      }
+    }
     catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
   }
@@ -168,7 +177,9 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     resetReportSource();
     setBusy(true);
     try {
-      setProject(await openElectrixProject(callApi, language, projectId));
+      const opened = await openElectrixProject(callApi, language, projectId);
+      setProject(opened);
+      setActiveElectrixProjectId(opened.id);
       setProjectPickerOpen(false);
       setMessage("Projekt in ELECTRIX geöffnet. Die Reports können jetzt geladen werden.");
     } catch (reason) { setError(errorText(reason)); }
@@ -182,6 +193,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     try {
       const source = mode === "mock" ? { project: demoProject, reports: [demoRef] } : await listMaterialReports(callApi, language);
       setProject(source.project);
+      setActiveElectrixProjectId(source.project.id);
       setReports(source.reports);
       setReportsLoaded(true);
       setProjectPickerOpen(false);
@@ -337,12 +349,15 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
           {!!matchingProjects?.length && <div className="import-table-scroll"><table>
             <thead><tr><th scope="col">{t("Projektname")}</th><th scope="col">{t("Aktionen")}</th></tr></thead>
             <tbody>{matchingProjects.map(item => <tr key={item.id}>
-              <th scope="row">{item.name}</th>
+              <th scope="row">{item.name}{item.id === activeElectrixProjectId && <>
+                {" "}<span className="status-badge aktiv">{t("In ELECTRIX geöffnet")}</span>
+              </>}</th>
               <td><div className="import-controls">
                 <ProjectDetailsDialog project={item} callApi={callApi} />
                 <button type="button" className="secondary" disabled={busy}
-                  aria-label={t("{project} in ELECTRIX öffnen", { project: item.name })} onClick={() => openProject(item.id)}>
-                  {t("Projekt öffnen")}
+                  aria-label={t(item.id === activeElectrixProjectId ? "{project} für den Import verwenden" : "{project} in ELECTRIX öffnen", { project: item.name })}
+                  onClick={() => openProject(item.id)}>
+                  {t(item.id === activeElectrixProjectId ? "Für Import verwenden" : "Projekt öffnen")}
                 </button>
               </div></td>
             </tr>)}</tbody>

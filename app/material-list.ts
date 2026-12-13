@@ -34,7 +34,10 @@ function property(value: unknown, key: string) {
 }
 
 async function request(call: ApiCall, path: string, method = "GET") {
-  const result = await call(path, method);
+  return responseData(await call(path, method));
+}
+
+function responseData(result: Awaited<ReturnType<ApiCall>>) {
   const wrapper = record(result.payload);
   if (result.httpStatus < 200 || result.httpStatus >= 300 || wrapper.ok === false) {
     const data = record(wrapper.data);
@@ -58,10 +61,12 @@ export function projectText(value: unknown, language: string): string {
   return typeof text === "string" ? text.trim() : "";
 }
 
-async function activeProject(call: ApiCall, language: string): Promise<ReportProject> {
-  const data = await request(call, activeProjectPath);
+export async function readActiveProject(call: ApiCall, language: string): Promise<ReportProject | null> {
+  const result = await call(activeProjectPath, "GET");
+  if ([204, 404].includes(result.httpStatus)) return null;
+  const data = responseData(result);
   const id = property(data, "id");
-  if (typeof id !== "string" || !id.trim()) throw new Error("In ELECTRIX ist kein Projekt geöffnet.");
+  if (typeof id !== "string" || !id.trim()) return null;
   const number = projectText(property(data, "projectNumber"), language);
   const designation = projectText(property(data, "designation"), language);
   const name = projectText(property(data, "projectName"), language) || designation || number || id;
@@ -92,7 +97,15 @@ export async function listElectrixProjects(call: ApiCall): Promise<ReportProject
 }
 
 export async function openElectrixProject(call: ApiCall, language: string, projectId: string): Promise<ReportProject> {
-  let task = await request(call, `/api/v1/projects/${encodeURIComponent(projectId)}/open`, "POST");
+  const active = await readActiveProject(call, language);
+  if (active?.id === projectId) return active;
+
+  const opening = await call(`/api/v1/projects/${encodeURIComponent(projectId)}/open`, "POST");
+  if (opening.httpStatus === 400 || property(record(opening.payload).data, "state") === "Failed") {
+    const nowActive = await readActiveProject(call, language);
+    if (nowActive?.id === projectId) return nowActive;
+  }
+  let task = responseData(opening);
   const taskId = property(task, "id");
   for (let attempt = 0; ; attempt++) {
     const state = property(task, "state");
@@ -113,6 +126,12 @@ export async function openElectrixProject(call: ApiCall, language: string, proje
 export async function assertActiveReportProject(call: ApiCall, language: string, projectId: string): Promise<ReportProject> {
   const project = await activeProject(call, language);
   if (project.id !== projectId) throw new Error("Das aktive Projekt hat gewechselt. Bitte die Reportliste neu laden.");
+  return project;
+}
+
+async function activeProject(call: ApiCall, language: string): Promise<ReportProject> {
+  const project = await readActiveProject(call, language);
+  if (!project) throw new Error("In ELECTRIX ist kein Projekt geöffnet.");
   return project;
 }
 
