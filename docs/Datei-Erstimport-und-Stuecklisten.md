@@ -8,9 +8,11 @@ Die Feldzuordnung füllt die ERP-Ansicht. Weitere Stammdaten, Zusatzattribute, m
 
 Unter **Begriffshilfe** zeigt jedes PLM-Profil seine Standardzuordnung. Konfigurierbare Zielfelder sind dort als solche gekennzeichnet.
 
-## Geplanter Import einer ELECTRIX-Materialliste
+## Import einer ELECTRIX-Materialliste
 
-Die Übernahme beginnt mit dem JSON-Ergebnis eines konkreten vorhandenen Reports. Das ERP speichert Projektkennung, Reportname und Zuordnung zur Zielbaugruppe. Die Vorschau zeigt fehlende Artikelzuordnungen und Abweichungen zur gespeicherten Stückliste.
+Die Übernahme nutzt das JSON-Ergebnis eines konkreten vorhandenen Reports. Sie speichert Projektkennung, Reportname, Strukturkennzeichen, Originalspalten und zugeordnete ERP-Positionen. Die Vorschau zeigt fehlende Artikelzuordnungen. [Ablauf im Mockup](Materiallisten-Workflow.md)
+
+Für eine spätere Übernahme einzelner Verbauungen und die Zuordnung zu einer Zielbaugruppe ist folgende Struktur vorgesehen.
 
 | Ebene | Daten |
 |---|---|

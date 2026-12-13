@@ -1,0 +1,170 @@
+import type { ApiCall, ErpArticle, ImportMode } from "./article-import";
+
+type JsonRecord = Record<string, unknown>;
+export type ReportRef = { name: string; structureIdentifier: string };
+export type ReportProject = { id: string; name: string };
+export type MaterialReport = ReportRef & { columns: string[]; rows: Record<string, string>[] };
+
+export const reportFields = [
+  { key: "position", label: "Position", aliases: ["Laufende Nummer", "Position", "Pos.", "Line Number", "Item Number"] },
+  { key: "articleNumber", label: "ELECTRIX-Artikelnummer", aliases: ["Artikelnummer", "Artikel-Nr.", "Artikel", "Part Number", "Article Number", "Article"] },
+  { key: "quantity", label: "Menge", aliases: ["Anzahl", "Menge", "Quantity", "Qty"] },
+  { key: "unit", label: "Einheit", aliases: ["Einheit", "Unit"] },
+  { key: "referenceDesignation", label: "Referenzkennzeichen", aliases: ["BMK mit Strukturkennzeichen", "Referenzkennzeichen", "Reference Designation", "Reference Designator", "BMK"] },
+  { key: "aok", label: "AOK", aliases: ["AOK"] },
+  { key: "symbolName", label: "Symbolname", aliases: ["Symbolname", "Symbol Name"] },
+  { key: "symbolText", label: "Symboltext", aliases: ["Symboltext", "Symbol Text"] },
+] as const;
+export type ReportMapping = Record<typeof reportFields[number]["key"], string>;
+
+export const reportDataPath = "/api/v1/reports/data";
+const activeProjectPath = "/api/v1/projects/active";
+
+function record(value: unknown): JsonRecord {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as JsonRecord : {};
+}
+
+function property(value: unknown, key: string) {
+  const obj = record(value);
+  return obj[key] ?? obj[key.charAt(0).toUpperCase() + key.slice(1)];
+}
+
+async function request(call: ApiCall, path: string, method = "GET") {
+  const result = await call(path, method);
+  const wrapper = record(result.payload);
+  if (result.httpStatus < 200 || result.httpStatus >= 300 || wrapper.ok === false) {
+    const data = record(wrapper.data);
+    const detail = [data.detail, data.title, wrapper.error,
+      typeof wrapper.data === "string" ? wrapper.data : null].find(value => typeof value === "string" && value);
+    throw new Error(`ELECTRIX HTTP ${wrapper.status ?? result.httpStatus}${detail ? " · " + detail : ""}`);
+  }
+  return wrapper.data;
+}
+
+async function activeProject(call: ApiCall, language: string): Promise<ReportProject> {
+  const data = await request(call, activeProjectPath);
+  const id = property(data, "id");
+  if (typeof id !== "string" || !id.trim()) throw new Error("In ELECTRIX ist kein Projekt geöffnet.");
+  const name = property(data, "projectName");
+  const values = property(name, "values");
+  const translations = Array.isArray(values) ? values : [];
+  const localized = translations.find(item => property(item, "language") === language.toUpperCase()) ?? translations[0];
+  const title = typeof name === "string" ? name : property(localized, "value");
+  const projectNumber = property(data, "projectNumber");
+  return { id, name: typeof title === "string" && title.trim() ? title : typeof projectNumber === "string" && projectNumber.trim() ? projectNumber : id };
+}
+
+function identity(value: unknown): ReportRef | null {
+  const name = property(value, "name");
+  const structure = property(value, "structureIdentifier");
+  if (property(value, "reportType") !== "MaterialList" || typeof name !== "string" || !name.trim() ||
+      (structure != null && typeof structure !== "string")) return null;
+  return { name, structureIdentifier: structure ?? "" };
+}
+
+export function reportKey(report: ReportRef) {
+  return JSON.stringify([report.structureIdentifier, report.name]);
+}
+
+export async function listMaterialReports(call: ApiCall, language: string) {
+  const project = await activeProject(call, language);
+  const data = await request(call, `/api/v1/projects/${encodeURIComponent(project.id)}/reports`);
+  if (!Array.isArray(data)) throw new Error("ELECTRIX hat keine verwertbare Reportliste geliefert.");
+  const reports = new Map<string, ReportRef>();
+  const ambiguous = new Set<string>();
+  for (const entry of data) {
+    const ref = identity(entry);
+    if (!ref) continue;
+    const key = reportKey(ref);
+    if (reports.has(key)) ambiguous.add(key);
+    reports.set(key, ref);
+  }
+  if (ambiguous.size) throw new Error("Materiallisten sind nach Name und Strukturkennzeichen nicht eindeutig.");
+  return { project, reports: [...reports.values()] };
+}
+
+export async function readMaterialReport(call: ApiCall, language: string, project: ReportProject, report: ReportRef): Promise<MaterialReport> {
+  async function checkProject() {
+    if ((await activeProject(call, language)).id !== project.id) {
+      throw new Error("Das aktive Projekt hat gewechselt. Bitte die Reportliste neu laden.");
+    }
+  }
+  await checkProject();
+  const parameters = new URLSearchParams({
+    reporttype: "MaterialList", structureidentifier: report.structureIdentifier, name: report.name, updatelocalreport: "false",
+  });
+  const data = await request(call, `${reportDataPath}?${parameters}`, "POST");
+  await checkProject();
+  const ref = identity(data);
+  const columns = property(data, "columns");
+  const rows = property(data, "rows");
+  if (!ref || reportKey(ref) !== reportKey(report) || !Array.isArray(columns) || !columns.length ||
+      !columns.every((column): column is string => typeof column === "string" && Boolean(column)) ||
+      new Set(columns).size !== columns.length || !Array.isArray(rows) ||
+      rows.some(row => columns.some(column => !Object.hasOwn(record(row), column) || typeof row[column] !== "string"))) {
+    throw new Error("Die JSON-Antwort passt nicht zum ausgewählten Materiallisten-Report.");
+  }
+  return { ...ref, columns, rows };
+}
+
+export function defaultReportMapping(columns: string[]): ReportMapping {
+  return Object.fromEntries(reportFields.map(({ key, aliases }) => [key,
+    aliases.map(alias => columns.find(column => column.trim().toLowerCase() === alias.toLowerCase())).find(Boolean) ?? "",
+  ])) as ReportMapping;
+}
+
+export function mapMaterialRows(report: MaterialReport, mapping: ReportMapping,
+  articles: Pick<ErpArticle, "sourceNumber" | "erpNumber">[]) {
+  const numbers = new Map(articles.map(article => [article.sourceNumber, article.erpNumber]));
+  return report.rows.map(row => {
+    const values = Object.fromEntries(reportFields.map(({ key }) =>
+      [key, mapping[key] && Object.hasOwn(row, mapping[key]) ? row[mapping[key]] : ""])) as ReportMapping;
+    return { ...values, erpNumber: numbers.get(values.articleNumber) ?? "" };
+  });
+}
+
+export type SavedMaterialList = {
+  mode: ImportMode; server: string; project: ReportProject; report: MaterialReport; mapping: ReportMapping;
+  positions: ReturnType<typeof mapMaterialRows>; savedAt: string;
+};
+
+function openLists() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("erp-electrix-material-lists", 1);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore("lists", {
+        keyPath: ["mode", "server", "project.id", "report.structureIdentifier", "report.name"],
+      });
+      store.createIndex("environment", ["mode", "server"]);
+    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
+    request.onerror = () => reject(new Error("Der lokale Stücklistenspeicher konnte nicht geöffnet werden."));
+    request.onblocked = () => reject(new Error("Bitte weitere offene Instanzen des ERP-Mockups schließen."));
+  });
+}
+
+export async function readSavedLists(mode: ImportMode, server: string): Promise<SavedMaterialList[]> {
+  const db = await openLists();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db.transaction("lists").objectStore("lists").index("environment").getAll([mode, server]);
+      request.onsuccess = () => resolve((request.result as SavedMaterialList[]).sort((a, b) => b.savedAt.localeCompare(a.savedAt)));
+      request.onerror = () => reject(new Error("Gespeicherte Stücklisten konnten nicht gelesen werden."));
+    });
+  } finally { db.close(); }
+}
+
+export async function saveMaterialList(list: SavedMaterialList) {
+  const db = await openLists();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction("lists", "readwrite");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(new Error("Die Stückliste konnte nicht gespeichert werden."));
+      transaction.objectStore("lists").put(list);
+    });
+  } finally { db.close(); }
+}

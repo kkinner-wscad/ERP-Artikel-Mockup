@@ -2080,6 +2080,91 @@
         }
       }
     },
+    "/api/v1/projects/{projectid}/reports": {
+      "get": {
+        "summary": "List reports in the selected project",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "name": "projectid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Report"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/data": {
+      "post": {
+        "summary": "Read the evaluated columns and rows of one existing report",
+        "tags": [
+          "Reports"
+        ],
+        "parameters": [
+          {
+            "name": "reporttype",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/GeneralReportType"
+            }
+          },
+          {
+            "name": "structureidentifier",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "updatelocalreport",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/reports/general-report/generate-with-defaults": {
       "post": {
         "tags": [
@@ -4673,6 +4758,83 @@
         },
         "additionalProperties": false,
         "description": "Represents a single relevant paragraph that matches a user's query."
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "ReportType": {
+            "$ref": "#/components/schemas/GeneralReportType"
+          },
+          "StructureIdentifier": {
+            "type": "string",
+            "description": "Structure identifier of the subproject the report is stored in, for example \"=A1+ST\".\r\nEmpty for a report of the main project.",
+            "nullable": true
+          },
+          "Name": {
+            "type": "string",
+            "description": "Name or label of the report as it is shown in the project.",
+            "nullable": true
+          },
+          "Pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "File names of the pages the report consists of. Each file name uniquely identifies\r\nthe page within the project.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Represents a report that exists within a project, together with the pages it consists of.",
+        "x-refDescriptions": {
+          "ReportType": "Type of the report."
+        }
+      },
+      "ReportData": {
+        "type": "object",
+        "properties": {
+          "ReportType": {
+            "$ref": "#/components/schemas/GeneralReportType"
+          },
+          "StructureIdentifier": {
+            "type": "string",
+            "description": "Structure identifier of the subproject the report is stored in, for example \"=A1+ST\".\r\nEmpty for a report of the main project.",
+            "nullable": true
+          },
+          "Name": {
+            "type": "string",
+            "description": "Name or label of the report as it is shown in the project.",
+            "nullable": true
+          },
+          "LocalReportUpdated": {
+            "type": "boolean",
+            "description": "Value indicating whether the local report of the project was regenerated from this data.\r\nAlways false when the update was not requested."
+          },
+          "Columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the columns of the report, in the order the report defines them.",
+            "nullable": true
+          },
+          "Rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "description": "Rows of the report, in the order the report evaluated them. Every row holds every column of\r\nthe report, and the value of a column the row has no data for is empty.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Represents the evaluated data of a single report of a project.",
+        "x-refDescriptions": {
+          "ReportType": "Type of the report."
+        }
       },
       "ReportOutputGroupping": {
         "enum": [

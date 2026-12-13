@@ -8,11 +8,11 @@ Das ERP ist das führende System. Jede Benutzeraktion wird unmittelbar gegen die
 
 1. Existenz prüfen: `GET /api/v1/parts?partnumber={articleNumber}`
 2. Neu anlegen: `POST /api/v1/parts`
-3. Selektiv ändern: `PATCH /api/v1/parts/{partId}`
+3. Selektiv ändern: `PATCH /api/v1/parts/{partNumber}`
 4. Projektliste laden: `GET /api/v1/projects`
 5. Projekt öffnen: `POST /api/v1/projects/{id}/open`
-6. Materialliste starten: `POST /api/v1/reports/generate-material-list-excel-report`
-7. Report-Task verfolgen: `GET /api/v1/tasks/{id}`
+6. Vorhandene Materiallisten des geöffneten Projekts ermitteln mit `GET /api/v1/projects/active` und `GET /api/v1/projects/{projectid}/reports`.
+7. Ausgewählten Report als JSON lesen mit `POST /api/v1/reports/data`. [Ablauf im Mockup](Materiallisten-Workflow.md)
 
 Die vorherige Existenzprüfung ist komfortabel, aber nicht verpflichtend. Der Server muss konkurrierende oder direkte Erstellversuche selbst sicher behandeln.
 
@@ -26,7 +26,7 @@ Die vorherige Existenzprüfung ist komfortabel, aber nicht verpflichtend. Der Se
 
 ## Datenhaltung
 
-ELECTRIX löst Hersteller, Lieferanten und alle abhängigen Tabellen intern auf. Physische Felder wie `artManufacturer` oder `adrAutoValue` sind keine schreibbaren öffentlichen API-Eigenschaften. Ein Artikel wird nicht physisch gelöscht, sondern über seinen Lifecycle-Status abgekündigt oder gesperrt.
+ELECTRIX löst Hersteller und alle abhängigen Tabellen intern auf. Physische Felder wie `artManufacturer` oder `adrAutoValue` sind keine schreibbaren öffentlichen API-Eigenschaften. `partNumber` ist der eindeutige öffentliche Artikelbezeichner; interne Datenbankschlüssel werden dafür nicht verwendet. Ein Artikel wird nicht physisch gelöscht, sondern über seinen Lifecycle-Status abgekündigt oder gesperrt.
 
 ## MVP-Abgrenzung
 

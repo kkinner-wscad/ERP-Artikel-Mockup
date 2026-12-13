@@ -1,0 +1,206 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { readErpArticles, type ApiCall, type ErpArticle, type ImportMode } from "./article-import";
+import { useLanguage } from "./i18n";
+import { bomItems } from "./mock-data";
+import {
+  defaultReportMapping, listMaterialReports, mapMaterialRows, readMaterialReport, readSavedLists, reportDataPath,
+  reportFields, reportKey, saveMaterialList, type MaterialReport, type ReportMapping, type ReportProject,
+  type ReportRef, type SavedMaterialList,
+} from "./material-list";
+import "./article-import.css";
+
+const demoProject = { id: "demo", name: "Demo" };
+const demoRef = { name: "Materialliste", structureIdentifier: "" };
+const demoColumns = ["Laufende Nummer", "Artikel", "Anzahl", "Einheit", "Bezeichnung"];
+const demoReport: MaterialReport = {
+  ...demoRef,
+  columns: demoColumns,
+  rows: bomItems.map(item => ({
+    "Laufende Nummer": item.position, Artikel: item.partNumber, Anzahl: String(item.quantity),
+    Einheit: item.unit, Bezeichnung: item.description,
+  })),
+};
+
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : "Materialliste konnte nicht geladen werden.";
+}
+
+export default function MaterialList({ mode, address, callApi, onLive, demoArticles }: {
+  mode: ImportMode; address: string; callApi: ApiCall; onLive: () => void;
+  demoArticles: Pick<ErpArticle, "sourceNumber" | "erpNumber">[];
+}) {
+  const { language, t } = useLanguage();
+  const [project, setProject] = useState<ReportProject | null>(null);
+  const [reports, setReports] = useState<ReportRef[]>([]);
+  const [selected, setSelected] = useState("");
+  const [report, setReport] = useState<MaterialReport | null>(null);
+  const [mapping, setMapping] = useState<ReportMapping>(() => defaultReportMapping([]));
+  const [articles, setArticles] = useState<ErpArticle[]>([]);
+  const [savedLists, setSavedLists] = useState<SavedMaterialList[]>([]);
+  const [savedPreview, setSavedPreview] = useState<SavedMaterialList | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [limit, setLimit] = useState(25);
+  const server = mode === "live" ? address.trim().replace(/\/+$/, "") : "";
+
+  useEffect(() => {
+    let active = true;
+    readSavedLists(mode, server).then(lists => { if (active) setSavedLists(lists); })
+      .catch(reason => { if (active) setError(errorText(reason)); });
+    return () => { active = false; };
+  }, [mode, server]);
+
+  const positions = useMemo(() => report
+    ? mapMaterialRows(report, mapping, [...demoArticles, ...articles]) : [], [report, mapping, demoArticles, articles]);
+  const selectedRef = reports.find(ref => reportKey(ref) === selected);
+  const displayedReport = savedPreview?.report ?? report;
+  const displayedMapping = savedPreview?.mapping ?? mapping;
+  const displayedPositions = savedPreview?.positions ?? positions;
+  const withoutNumber = displayedPositions.filter(row => !row.articleNumber.trim()).length;
+  const unmatched = displayedPositions.filter(row => row.articleNumber.trim() && !row.erpNumber).length;
+
+  function resetResult() {
+    setReport(null);
+    setSavedPreview(null);
+    setError("");
+    setMessage("");
+    setLimit(25);
+  }
+
+  async function loadReports() {
+    resetResult();
+    setProject(null);
+    setReports([]);
+    setSelected("");
+    setBusy(true);
+    try {
+      const source = mode === "mock" ? { project: demoProject, reports: [demoRef] } : await listMaterialReports(callApi, language);
+      setProject(source.project);
+      setReports(source.reports);
+      if (source.reports.length === 1) setSelected(reportKey(source.reports[0]));
+    } catch (reason) { setError(errorText(reason)); }
+    finally { setBusy(false); }
+  }
+
+  async function loadReport() {
+    if (!project || !selectedRef) return;
+    resetResult();
+    setBusy(true);
+    try {
+      const loaded = mode === "mock" ? demoReport : await readMaterialReport(callApi, language, project, selectedRef);
+      const existing = await readErpArticles(mode);
+      const previous = savedLists.find(list => list.project.id === project.id && reportKey(list.report) === reportKey(loaded));
+      const defaults = defaultReportMapping(loaded.columns);
+      for (const { key } of reportFields) {
+        const previousColumn = previous?.mapping[key];
+        if (previousColumn === "" || (previousColumn && loaded.columns.includes(previousColumn))) defaults[key] = previousColumn;
+      }
+      setArticles(existing);
+      setMapping(defaults);
+      setReport(loaded);
+    } catch (reason) { setError(errorText(reason)); }
+    finally { setBusy(false); }
+  }
+
+  async function save() {
+    if (!project || !report || !mapping.articleNumber || !mapping.quantity || !positions.some(row => row.articleNumber.trim())) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const list = { mode, server, project, report, mapping, positions, savedAt: new Date().toISOString() };
+      await saveMaterialList(list);
+      setSavedLists(current => [list, ...current.filter(item =>
+        item.project.id !== project.id || reportKey(item.report) !== reportKey(report))]);
+      setMessage("Stückliste im lokalen ERP-Bestand gespeichert.");
+    } catch (reason) { setError(errorText(reason)); }
+    finally { setBusy(false); }
+  }
+
+  return <section className="page-stack article-import">
+    <article className="panel import-section">
+      <h2>{t("Materialliste aus dem geöffneten Projekt")}</h2>
+      <div className="import-controls">
+        <button type="button" className="secondary" disabled={busy} onClick={loadReports}>
+          {t(mode === "mock" ? "Demo-Report auswählen" : "Reports des geöffneten Projekts laden")}
+        </button>
+        {mode === "mock" && <button type="button" className="secondary" disabled={busy} onClick={onLive}>
+          {t("Zum geöffneten ELECTRIX-Projekt")}
+        </button>}
+      </div>
+      {project && <p>{t("Projekt")} <strong>{project.name}</strong></p>}
+      {project && !reports.length && <p>{t("Im geöffneten Projekt wurde keine Materialliste gefunden.")}</p>}
+      {!!reports.length && <div className="import-controls">
+        <label>{t("Materiallisten-Report")}<select disabled={busy} value={selected} onChange={event => {
+          setSelected(event.target.value);
+          resetResult();
+        }}>
+          <option value="">{t("Report auswählen")}</option>
+          {reports.map(item => <option key={reportKey(item)} value={reportKey(item)}>
+            {item.name} · {item.structureIdentifier || t("Hauptprojekt")}
+          </option>)}
+        </select></label>
+        <button type="button" className="primary" disabled={busy || !selectedRef} onClick={loadReport}>{t("Materialliste als JSON laden")}</button>
+      </div>}
+      {mode === "live" && <p><code>POST {reportDataPath}</code></p>}
+      {busy && <p role="status">{t("Vorgang läuft …")}</p>}
+      {error && <p role="alert" className="notice error">{t(error)}</p>}
+      {message && <p role="status" className="notice success">{t(message)}</p>}
+    </article>
+    {displayedReport && <article className="panel import-section">
+      <h3>{t(savedPreview ? "Gespeicherte Stückliste" : "ERP-Stückliste · Vorschau")} · {displayedReport.name}</h3>
+      {savedPreview && <p>{savedPreview.project.name} · {new Date(savedPreview.savedAt).toLocaleString(language === "de" ? "de-DE" : "en-GB")}</p>}
+      <p>{t("{count} Reportzeilen", { count: displayedPositions.length })}</p>
+      {withoutNumber > 0 && <p className="import-warning">{t("{count} Zeilen ohne ELECTRIX-Artikelnummer.", { count: withoutNumber })}</p>}
+      {unmatched > 0 && <p className="import-warning">{t("{count} Zeilen ohne Zuordnung zum ERP-Artikelstamm.", { count: unmatched })}</p>}
+      {!savedPreview && <details>
+        <summary>{t("Reportspalten zuordnen")}</summary>
+        <div className="import-controls">{reportFields.map(({ key, label }) => <label key={key}>{t(label)}
+          <select value={mapping[key]} disabled={busy} onChange={event => {
+            setMapping(current => ({ ...current, [key]: event.target.value }));
+            setMessage("");
+          }}>
+            <option value="">{t("Nicht zugeordnet")}</option>
+            {displayedReport.columns.map(column => <option key={column} value={column}>{column}</option>)}
+          </select>
+        </label>)}</div>
+      </details>}
+      <div className="import-table-scroll"><table>
+        <thead><tr>{reportFields.filter(field => displayedMapping[field.key]).map(field =>
+          <th key={field.key} scope="col">{t(field.label)}</th>)}<th scope="col">{t("ERP-Teilenummer")}</th></tr></thead>
+        <tbody>{displayedPositions.slice(0, limit).map((row, index) => <tr key={index}>
+          {reportFields.filter(field => displayedMapping[field.key]).map(field => <td key={field.key}>{row[field.key] || "–"}</td>)}
+          <td>{row.erpNumber || "–"}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <details>
+        <summary>{t("Originalspalten aus ELECTRIX")}</summary>
+        <div className="import-table-scroll"><table>
+          <thead><tr>{displayedReport.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
+          <tbody>{displayedReport.rows.slice(0, limit).map((row, index) => <tr key={index}>
+            {displayedReport.columns.map(column => <td key={column}>{row[column]}</td>)}
+          </tr>)}</tbody>
+        </table></div>
+      </details>
+      {displayedPositions.length > limit && <button type="button" className="secondary" onClick={() => setLimit(value => value + 25)}>{t("Weitere Zeilen anzeigen")}</button>}
+      {!savedPreview && <>
+        <p>{t("Die Übernahme speichert Originalzeilen und Zuordnungen im lokalen ERP-Bestand. Ein erneuter Import desselben Reports ersetzt diese Fassung.")}</p>
+        <button type="button" className="primary" disabled={busy || Boolean(message) || !mapping.articleNumber || !mapping.quantity || !positions.some(row => row.articleNumber.trim())} onClick={save}>
+          {t("Als ERP-Stückliste übernehmen")}
+        </button>
+      </>}
+    </article>}
+    {!!savedLists.length && <article className="panel import-section">
+      <h3>{t("Gespeicherte ERP-Stücklisten")}</h3>
+      <div className="import-controls">{savedLists.map(list =>
+        <button type="button" className="secondary" key={JSON.stringify([list.project.id, reportKey(list.report)])} disabled={busy}
+          onClick={() => { resetResult(); setSavedPreview(list); }}>
+          {list.project.name} · {list.report.name}{list.report.structureIdentifier && " · " + list.report.structureIdentifier}
+        </button>
+      )}</div>
+    </article>}
+  </section>;
+}

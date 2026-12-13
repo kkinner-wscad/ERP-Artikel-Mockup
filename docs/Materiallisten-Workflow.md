@@ -1,37 +1,18 @@
 # Materialliste aus ELECTRIX an das ERP übergeben
 
-## Ziel
+## Ablauf im Mockup
 
-Das ERP bleibt führend für Artikel und verwaltet zusätzlich die Stückliste eines Auftrags oder Projekts. ELECTRIX liefert dafür die tatsächlich im Projekt verwendeten Artikel und Mengen.
+1. In ELECTRIX ein Projekt mit einer vorhandenen Materialliste öffnen.
+2. Im Mockup **ELECTRIX-Materialliste** aufrufen und **Reports des geöffneten Projekts laden** wählen. Das Mockup ermittelt das Projekt mit `GET /api/v1/projects/active` und liest seine Reports mit `GET /api/v1/projects/{projectid}/reports`.
+3. Die Materialliste anhand ihres Namens und Strukturkennzeichens auswählen. Das Strukturkennzeichen ist für das Hauptprojekt leer.
+4. **Materialliste als JSON laden** sendet einen POST ohne Request-Body an `/api/v1/reports/data?reporttype=MaterialList&name=Materialliste&structureidentifier=&updatelocalreport=false`. ELECTRIX antwortet mit Spalten und Zeilen des ausgewählten Reports.
+5. In der Vorschau die Spaltenzuordnung prüfen. Fehlende Artikelnummern und fehlende Zuordnungen zum ERP-Artikelstamm werden angezeigt.
+6. **Als ERP-Stückliste übernehmen** speichert die Originalzeilen und ihre Zuordnung lokal im Browser. Die gespeicherte Fassung kann nach einem Neustart geöffnet werden. Ein erneuter Import derselben Quelle ersetzt diese Fassung.
 
-## Bereits verwendbare Endpoints
+Das Mockup prüft das aktive Projekt vor und nach dem Reportaufruf. Die Auswertung nutzt die Reportkonfiguration in ELECTRIX. Der lokale ELECTRIX-Report bleibt beim Abruf erhalten, weil `updatelocalreport=false` gesetzt ist.
 
-1. `GET /api/v1/projects` – Projekt auswählen.
-2. `GET /api/v1/projects/{id}` – Projektkontext prüfen.
-3. `POST /api/v1/reports/generate-material-list-excel-report` – Materiallisten-Excel-Report starten.
-4. `GET /api/v1/tasks/{id}` – Reporterzeugung bis `Completed` oder `Failed` verfolgen.
+## Spalten und Verbauungen
 
-## Im Mockup abgebildeter Ablauf
+Im geprüften Projekt lieferte der Report 45 Zeilen. Die Konfiguration enthielt **Laufende Nummer**, **Anzahl**, **Pfadangabe**, **Symbolname**, **Artikel**, **BMK mit Strukturkennzeichen** und **Hersteller**. Das Mockup erhält alle Originalspalten.
 
-1. ELECTRIX-Projekt auswählen.
-2. ERP-Auftrag und gewünschte Gruppierung festlegen.
-3. Materiallisten-Report starten.
-4. Taskstatus verfolgen.
-5. Positionen vor der Übernahme anzeigen.
-6. ERP-Stückliste anlegen oder aktualisieren.
-7. Ergebnis mit Projekt, Auftrag, Task-ID und Zeitstempel protokollieren.
-
-## Offene API-Lücke
-
-`TaskDetails.Result` ist in der vorhandenen OpenAPI nicht typisiert. Der Report-Request enthält außerdem keinen dokumentierten Ausgabepfad. Deshalb ist nicht vertraglich festgelegt, wie ein Client nach Taskabschluss die erzeugte Excel-Datei automatisch erhält.
-
-Für einen produktiven automatischen Workflow sollte mindestens eine der folgenden Varianten festgelegt werden:
-
-- `TaskDetails.Result` enthält `artifactId`, Dateiname, Medientyp und einen abrufbaren Downloadpfad.
-- Ein zusätzlicher Endpoint stellt ein erzeugtes Report-Artefakt bereit, zum Beispiel `GET /api/v1/reports/artifacts/{artifactId}`.
-- Ein strukturierter Stücklisten-Endpoint liefert Positionen direkt als JSON und der Excel-Report bleibt eine separate Benutzerfunktion.
-- Alternativ wird ein verbindlicher, gemeinsam erreichbarer Ausgabeordner dokumentiert. Diese Variante ist weniger portabel und schwieriger abzusichern.
-
-## Empfehlung
-
-Für ERP-Integrationen ist ein strukturierter JSON-Response oder ein Download-Artefakt belastbarer als die Überwachung eines Dateisystemordners. Der bestehende Excel-Report kann weiterverwendet werden; lediglich die Übergabe seines Ergebnisses muss vertraglich ergänzt werden.
+Die ERP-Vorschau verwendet das vollständige **BMK mit Strukturkennzeichen** als Referenzkennzeichen. Separate Spalten für **AOK** und **Symboltext** können zugeordnet werden, sobald sie im Report enthalten sind. Ein Symbolname ist ein eigenständiges Feld. Eine aggregierte Reportzeile wird mit der gelieferten Menge gespeichert. Für einzelne Verbauungen braucht es entsprechende Zeilen oder strukturierte Vorkommensdaten aus ELECTRIX.
