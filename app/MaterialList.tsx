@@ -7,7 +7,7 @@ import { useLanguage } from "./i18n";
 import { bomItems } from "./mock-data";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import {
-  activeProjectPath, assertActiveReportProject, defaultReportMapping, erpBomNumber, erpProjectNumber, listMaterialReports, mapMaterialRows,
+  activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, defaultReportMapping, erpBomNumber, erpProjectNumber, listMaterialReports, mapMaterialRows, readBomHistory,
   readMaterialReport, readSavedLists, reportDataPath,
   reportFields, reportKey, saveMaterialList, type MaterialReport, type ReportMapping, type ReportProject,
   type ReportRef, type SavedMaterialList,
@@ -30,8 +30,9 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : "Materialliste konnte nicht geladen werden.";
 }
 
-export default function MaterialList({ mode, address, callApi, onLive, demoArticles, workspace }: {
+export default function MaterialList({ mode, address, callApi, onLive, demoArticles, workspace, profileId }: {
   mode: ImportMode; address: string; callApi: ApiCall; onLive: () => void;
+  profileId: string;
   demoArticles: Pick<ErpArticle, "sourceNumber" | "erpNumber">[];
   workspace?: ErpProfile;
 }) {
@@ -45,6 +46,9 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const [articles, setArticles] = useState<ErpArticle[]>([]);
   const [savedLists, setSavedLists] = useState<SavedMaterialList[]>([]);
   const [savedPreview, setSavedPreview] = useState<SavedMaterialList | null>(null);
+  const [history, setHistory] = useState<SavedMaterialList[]>([]);
+  const [historyError, setHistoryError] = useState("");
+  const [historicPreview, setHistoricPreview] = useState<SavedMaterialList | null>(null);
   const [projectFilter, setProjectFilter] = useState("");
   const [importing, setImporting] = useState(false);
   const [listsLoaded, setListsLoaded] = useState(false);
@@ -67,12 +71,23 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     return () => { active = false; };
   }, [mode, server]);
 
+  useEffect(() => {
+    if (!savedPreview) return;
+    let active = true;
+    readBomHistory(savedPreview.id).then(result => { if (active) setHistory(result); })
+      .catch(reason => { if (active) setHistoryError(errorText(reason)); });
+    return () => { active = false; };
+  }, [savedPreview]);
+
+  const versionLabel = profileId === "vault" ? "Revision" : "Version";
+  const increment = profileId === "vault" ? "revision" : "iteration";
+  const savedVersion = historicPreview ?? savedPreview;
   const positions = useMemo(() => report
     ? mapMaterialRows(report, mapping, [...demoArticles, ...articles]) : [], [report, mapping, demoArticles, articles]);
   const selectedRef = reports.find(ref => reportKey(ref) === selected);
-  const displayedReport = savedPreview?.report ?? report;
-  const displayedMapping = savedPreview?.mapping ?? mapping;
-  const displayedPositions = savedPreview?.positions ?? positions;
+  const displayedReport = savedVersion?.report ?? report;
+  const displayedMapping = savedVersion?.mapping ?? mapping;
+  const displayedPositions = savedVersion?.positions ?? positions;
   const withoutNumber = displayedPositions.filter(row => !row.articleNumber.trim()).length;
   const unmatched = displayedPositions.filter(row => row.articleNumber.trim() && !row.erpNumber).length;
   const projects = new Map<number, ReportProject>();
@@ -90,6 +105,9 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   function resetResult() {
     setReport(null);
     setSavedPreview(null);
+    setHistoricPreview(null);
+    setHistory([]);
+    setHistoryError("");
     setError("");
     setMessage("");
     setLimit(25);
@@ -138,14 +156,17 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     setMessage("");
     try {
       const currentProject = mode === "live" ? await assertActiveReportProject(callApi, language, project.id) : project;
-      const list = await saveMaterialList({ mode, server, project: currentProject, report, mapping, positions, savedAt: new Date().toISOString() });
+      const list = await saveMaterialList({ mode, server, project: currentProject, report, mapping, positions, savedAt: new Date().toISOString() }, increment);
       setSavedLists(current => [list, ...current.filter(item => item.id !== list.id).map(item =>
         item.projectId === list.projectId ? { ...item, project: list.project } : item)]);
       if (workspace) {
         setProjectFilter(String(list.projectId));
         setImporting(false);
-        setSavedPreview(list);
       }
+      setHistory([]);
+      setHistoryError("");
+      setHistoricPreview(null);
+      setSavedPreview(list);
       setMessage("Stückliste im lokalen ERP-Bestand gespeichert.");
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
@@ -170,7 +191,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       </div>
       {listsError && <p role="alert">{t(listsError)}</p>}
       {listsLoaded && !listsError && !savedLists.length && <p>{t("Für diese Umgebung sind noch keine Projektstücklisten gespeichert.")}</p>}
-      {!!displayedLists.length && <SavedLists lists={displayedLists} busy={busy} selected={savedPreview} onSelect={list => {
+      {!!displayedLists.length && <SavedLists lists={displayedLists} busy={busy} selected={savedPreview} profileId={profileId} versionLabel={versionLabel} onSelect={list => {
         resetResult();
         setImporting(false);
         setSavedPreview(list);
@@ -226,10 +247,25 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     {displayedReport && <article className="panel import-section">
       <h3>{t(savedPreview ? "Gespeicherte Stückliste" : "ERP-Stückliste · Vorschau")} · {displayedReport.name}</h3>
       <p>{t("Strukturkennzeichen")} <strong>{displayedReport.structureIdentifier || t("Hauptprojekt")}</strong></p>
-      {savedPreview && <>
-        <ProjectDetails project={savedPreview.project} projectId={savedPreview.projectId} listId={savedPreview.id}
+      {savedVersion && savedPreview && <>
+        <ProjectDetails project={savedVersion.project} projectId={savedVersion.projectId} listId={savedVersion.id}
           callApi={mode === "live" ? callApi : undefined} />
-        <p>{new Date(savedPreview.savedAt).toLocaleString(language === "de" ? "de-DE" : "en-GB")}</p>
+        <div className="import-controls">
+          <label>{t(profileId === "vault" ? "Revisionsverlauf" : "Versionsverlauf")}
+            <select value={bomVersion(savedVersion).sequence} onChange={event => {
+              const sequence = Number(event.target.value);
+              setHistoricPreview(history.find(item => bomVersion(item).sequence === sequence) ?? null);
+              setLimit(25);
+            }}>
+              <option value={bomVersion(savedPreview).sequence}>{bomVersionLabel(savedPreview, profileId)} · {t("Aktueller Stand")}</option>
+              {history.map(item => <option key={bomVersion(item).sequence} value={bomVersion(item).sequence}>
+                {bomVersionLabel(item, profileId)} · {new Date(item.savedAt).toLocaleString(language)}
+              </option>)}
+            </select>
+          </label>
+          <p>{new Date(savedVersion.savedAt).toLocaleString(language)}</p>
+        </div>
+        {historyError && <p role="alert">{t(historyError)}</p>}
       </>}
       <p>{t("{count} Reportzeilen", { count: displayedPositions.length })}</p>
       {withoutNumber > 0 && <p className="import-warning">{t("{count} Zeilen ohne ELECTRIX-Artikelnummer.", { count: withoutNumber })}</p>}
@@ -265,9 +301,12 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       </details>
       {displayedPositions.length > limit && <button type="button" className="secondary" onClick={() => setLimit(value => value + 25)}>{t("Weitere Zeilen anzeigen")}</button>}
       {!savedPreview && <>
-        <p>{t("Die Übernahme speichert Originalzeilen und Zuordnungen im lokalen ERP-Bestand. Ein erneuter Import desselben Reports ersetzt diese Fassung.")}</p>
+        <p>{t(matchedReport
+          ? increment === "revision" ? "Die Übernahme legt eine neue Revision an. Frühere Stände bleiben im Revisionsverlauf verfügbar."
+            : "Die Übernahme legt eine neue Iteration an. Frühere Stände bleiben im Versionsverlauf verfügbar."
+          : "Die Übernahme speichert Originalzeilen und Zuordnungen im lokalen ERP-Bestand.")}</p>
         <button type="button" className="primary" disabled={busy || Boolean(message) || !mapping.articleNumber || !mapping.quantity || !positions.some(row => row.articleNumber.trim())} onClick={save}>
-          {t("Als ERP-Stückliste übernehmen")}
+          {t(matchedReport ? increment === "revision" ? "Als neue Revision übernehmen" : "Als neue Iteration übernehmen" : "Als ERP-Stückliste übernehmen")}
         </button>
       </>}
     </article>}
@@ -276,7 +315,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       <div className="import-controls">{savedLists.map(list =>
         <button type="button" className="secondary" key={list.id} disabled={busy}
           onClick={() => { resetResult(); setSavedPreview(list); }}>
-          {erpBomNumber(list.id)} · {projectLabel(list.projectId, list.project)} · {list.report.name}
+          {erpBomNumber(list.id)} · {bomVersionLabel(list, profileId)} · {projectLabel(list.projectId, list.project)} · {list.report.name}
           {list.report.structureIdentifier && " · " + list.report.structureIdentifier}
         </button>
       )}</div>
@@ -309,14 +348,16 @@ function ProjectDetails({ project, projectId, listId, callApi, pending = false }
   </div>;
 }
 
-function SavedLists({ lists, busy, selected, onSelect }: {
+function SavedLists({ lists, busy, selected, onSelect, profileId, versionLabel }: {
   lists: SavedMaterialList[]; busy: boolean; selected: SavedMaterialList | null; onSelect: (list: SavedMaterialList) => void;
+  profileId: string; versionLabel: string;
 }) {
   const { t } = useLanguage();
   return <div className="import-table-scroll"><table>
     <thead><tr>
       <th scope="col">{t("Projekt")}</th>
       <th scope="col">{t("ERP-Stücklistennummer")}</th>
+      <th scope="col">{t(versionLabel)}</th>
       <th scope="col">{t("Materiallisten-Report")}</th>
       <th scope="col">{t("Strukturkennzeichen")}</th>
       <th scope="col">{t("Positionen")}</th>
@@ -326,6 +367,7 @@ function SavedLists({ lists, busy, selected, onSelect }: {
       <th scope="row"><button type="button" className="import-record" disabled={busy} aria-pressed={selected?.id === list.id} onClick={() => onSelect(list)}>
         {erpBomNumber(list.id)}
       </button></th>
+      <td>{bomVersionLabel(list, profileId)}</td>
       <td>{list.report.name}</td>
       <td>{list.report.structureIdentifier || t("Hauptprojekt")}</td>
       <td>{list.positions.length}</td>

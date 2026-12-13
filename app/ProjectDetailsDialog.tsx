@@ -62,7 +62,7 @@ function ProjectFieldValue({ value }: { value: unknown }) {
 }
 
 export default function ProjectDetailsDialog({ project, callApi, saved }: {
-  project: ReportProject; callApi?: ApiCall; saved: boolean;
+  project: ReportProject; callApi?: ApiCall; saved?: boolean;
 }) {
   const { t } = useLanguage();
   const titleId = useId();
@@ -87,7 +87,8 @@ export default function ProjectDetailsDialog({ project, callApi, saved }: {
   }
 
   return <>
-    <button type="button" className="secondary" aria-haspopup="dialog" onClick={open}>{t("Projektdetails")}</button>
+    <button type="button" className="secondary" aria-haspopup="dialog" aria-label={t("Projektdetails für {project}", { project: project.name })}
+      onClick={open}>{t("Projektdetails")}</button>
     <dialog ref={dialog} className="project-details-dialog" aria-labelledby={titleId}>
       <header>
         <div>

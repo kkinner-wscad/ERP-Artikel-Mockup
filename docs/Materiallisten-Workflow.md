@@ -13,6 +13,8 @@ Das Mockup prüft die aktive Projekt-ID vor und nach dem Reportaufruf sowie beim
 
 **Projektdetails** öffnet die vollständigen Projektdaten einschließlich verschachtelter Felder. Bei neu übernommenen Stücklisten speichert das Mockup diese Daten mit dem Projekt. Für frühere Importe lädt der Dialog die Details bei Bedarf anhand der ELECTRIX-Projekt-ID über `GET /api/v1/projects/{id}`.
 
+In der Übersicht **ELECTRIX-Projekte** hat jedes Projekt einen eigenen Button **Projektdetails**. Der Abruf verwendet die ID der Zeile. Das aktive Projekt in ELECTRIX bleibt dabei geöffnet.
+
 ## ERP-Nummernkreise
 
 | Objekt | Erste Nummer | Vergabe |
@@ -20,9 +22,15 @@ Das Mockup prüft die aktive Projekt-ID vor und nach dem Reportaufruf sowie beim
 | ERP-Projekt | `PRJ-000001` | Bei der ersten übernommenen Stückliste eines Quellprojekts |
 | ERP-Stückliste | `BOM-000001` | Bei der ersten Übernahme eines Reports mit seinem Strukturkennzeichen innerhalb des ERP-Projekts |
 
-Die beiden fortlaufenden Nummernkreise gelten im Browser für alle Oberflächenprofile. Eine erneute Übernahme desselben Reports aktualisiert die Positionen unter den bestehenden Nummern. Weitere Reports desselben Projekts erhalten jeweils eine eigene Stücklistennummer. Die ELECTRIX-Projekt-ID und Serveradresse dienen als Quellenzuordnung. Bereits gespeicherte Stücklisten erhalten beim Öffnen des aktualisierten Mockups automatisch ERP-Nummern.
+Die beiden fortlaufenden Nummernkreise gelten im Browser für alle Oberflächenprofile. Bei der erneuten Übernahme desselben Reports bleiben die bestehenden Nummern erhalten. Weitere Reports desselben Projekts erhalten jeweils eine eigene Stücklistennummer. Die ELECTRIX-Projekt-ID und Serveradresse dienen als Quellenzuordnung. Bereits gespeicherte Stücklisten erhalten beim Öffnen des aktualisierten Mockups automatisch ERP-Nummern.
 
 Das Mockup verwendet eigene Nummernformate. Vault Professional dokumentiert fortlaufende und konfigurierbare Artikelnummern und verwaltet Stücklisten am Artikel. Windchill zeigt die Produktstruktur an Teilen und Baugruppen. [Autodesk · Numbering schemes](https://help.autodesk.com/cloudhelp/2026/ENU/Vault-Admin/files/GUID-F5356B61-194B-45BF-8B92-31C299A37206.htm), [Autodesk · Bills of Materials](https://help.autodesk.com/cloudhelp/2026/ENU/Vault-General/files/GUID-86373139-0500-4B28-A5C3-DE80A53D1AF6.htm), [PTC · Managing the BOM](https://support.ptc.com/help/windchill/r2027.0.0.0/en/Windchill_Help_Center/ManagingCADandPartRelationships/MCPR_ManageBOMFromCADDocOrWCProdStruct.html)
+
+## Wiederholungsimporte und Historie
+
+Im Windchill-Profil beginnt eine Stückliste bei **Version A.1**. Eine erneute Übernahme legt die nächste **Iteration** derselben Revision an, etwa **A.2**. Im Vault-Profil beginnt sie bei **Revision A**. Die erneute Übernahme erzeugt die nächste alphabetische Revision, etwa **B**. Diese Importregeln gelten im Mockup. Beide Profile greifen auf dieselbe Historie zu, auch nach einem Profilwechsel. [PTC · Versioning schemes](https://support.ptc.com/help/windchill/r13.1.2.0/en/Windchill_Help_Center/WCAdminContext/WCAdminContextAdminVersionPartDocCADDoc.html), [Autodesk · Revision scheme administration](https://help.autodesk.com/cloudhelp/2025/ENU/Vault-Admin/files/GUID-E38303DA-4DE5-4D70-99A7-EBDFB809B56D.htm)
+
+Der **Versionsverlauf** bzw. **Revisionsverlauf** zeigt frühere Stände mit ihren damaligen Originalzeilen, Zuordnungen und ERP-Positionen. Jeder bestätigte Wiederholungsimport erzeugt einen Stand, auch bei identischen Reportdaten. Der zuletzt vor dieser Erweiterung gespeicherte Stand startet bei **A.1** bzw. **A**.
 
 ## Spalten und Verbauungen
 

@@ -44,7 +44,7 @@ async function request(call: ApiCall, path: string, method = "GET") {
   return wrapper.data;
 }
 
-function projectText(value: unknown, language: string): string {
+export function projectText(value: unknown, language: string): string {
   if (typeof value === "string") return value.trim();
   const values = property(value, "values");
   const translations = Array.isArray(values) ? values : [];
@@ -53,7 +53,7 @@ function projectText(value: unknown, language: string): string {
     return typeof text === "string" && Boolean(text.trim());
   });
   const localized = withText.find(item => property(item, "language") === language.toUpperCase()) ?? withText[0];
-  const text = property(localized, "value");
+  const text = property(localized, "value") ?? property(value, "value") ?? property(value, "default");
   return typeof text === "string" ? text.trim() : "";
 }
 
@@ -152,8 +152,23 @@ type MaterialListImport = {
   positions: ReturnType<typeof mapMaterialRows>; savedAt: string;
 };
 
-export type SavedMaterialList = MaterialListImport & { id: number; projectId: number };
+type BomVersion = { sequence: number; revision: number; iteration: number };
+export type SavedMaterialList = MaterialListImport & { id: number; projectId: number; version?: BomVersion };
 type ErpProject = { id: number; mode: ImportMode; server: string; source: ReportProject };
+const initialVersion: BomVersion = { sequence: 1, revision: 1, iteration: 1 };
+
+export function bomVersion(list: SavedMaterialList) {
+  return list.version ?? initialVersion;
+}
+
+export function bomVersionLabel(list: SavedMaterialList, profileId: string) {
+  const { revision, iteration } = bomVersion(list);
+  let letters = "";
+  for (let number = revision; number > 0; number = Math.floor((number - 1) / 26)) {
+    letters = String.fromCharCode(65 + (number - 1) % 26) + letters;
+  }
+  return profileId === "vault" && iteration === 1 ? letters : `${letters}.${iteration}`;
+}
 
 export function erpProjectNumber(id: number) {
   return "PRJ-" + String(id).padStart(6, "0");
@@ -165,9 +180,12 @@ export function erpBomNumber(id: number) {
 
 function openLists() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("erp-electrix-material-lists", 2);
+    const request = indexedDB.open("erp-electrix-material-lists", 3);
     request.onupgradeneeded = event => {
       const db = request.result;
+      const history = db.createObjectStore("bomHistory", { keyPath: ["id", "version.sequence"] });
+      history.createIndex("bom", "id");
+      if (event.oldVersion >= 2) return;
       const projects = db.createObjectStore("projects", { keyPath: "id", autoIncrement: true });
       projects.createIndex("source", ["mode", "server", "source.id"], { unique: true });
       projects.createIndex("environment", ["mode", "server"]);
@@ -222,13 +240,25 @@ export async function readSavedLists(mode: ImportMode, server: string): Promise<
   } finally { db.close(); }
 }
 
-export async function saveMaterialList(list: MaterialListImport): Promise<SavedMaterialList> {
+export async function readBomHistory(id: number): Promise<SavedMaterialList[]> {
   const db = await openLists();
   try {
     return await new Promise((resolve, reject) => {
-      const transaction = db.transaction(["projects", "erpLists"], "readwrite");
+      const request = db.transaction("bomHistory").objectStore("bomHistory").index("bom").getAll(id);
+      request.onsuccess = () => resolve((request.result as SavedMaterialList[]).reverse());
+      request.onerror = () => reject(new Error("Die Stücklistenhistorie konnte nicht geladen werden."));
+    });
+  } finally { db.close(); }
+}
+
+export async function saveMaterialList(list: MaterialListImport, increment: "revision" | "iteration"): Promise<SavedMaterialList> {
+  const db = await openLists();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(["projects", "erpLists", "bomHistory"], "readwrite");
       const projects = transaction.objectStore("projects");
       const lists = transaction.objectStore("erpLists");
+      const history = transaction.objectStore("bomHistory");
       const project = { mode: list.mode, server: list.server, source: list.project };
       let saved: SavedMaterialList;
       transaction.oncomplete = () => resolve(saved);
@@ -240,11 +270,21 @@ export async function saveMaterialList(list: MaterialListImport): Promise<SavedM
         const updatedProject = projects.put(id === undefined ? project : { ...project, id });
         updatedProject.onsuccess = () => {
           const projectId = updatedProject.result as number;
-          const existingList = lists.index("source").getKey([projectId, list.report.structureIdentifier, list.report.name]);
+          const existingList = lists.index("source").get([projectId, list.report.structureIdentifier, list.report.name]);
           existingList.onsuccess = () => {
-            const listId = existingList.result as number | undefined;
-            const entry = { ...list, projectId };
-            const written = lists.put(listId === undefined ? entry : { ...entry, id: listId });
+            const previous = existingList.result as SavedMaterialList | undefined;
+            let version = initialVersion;
+            if (previous) {
+              const prior = bomVersion(previous);
+              history.add({ ...previous, version: prior });
+              version = {
+                sequence: prior.sequence + 1,
+                revision: prior.revision + (increment === "revision" ? 1 : 0),
+                iteration: increment === "revision" ? 1 : prior.iteration + 1,
+              };
+            }
+            const entry = { ...list, projectId, version };
+            const written = lists.put(previous ? { ...entry, id: previous.id } : entry);
             written.onsuccess = () => { saved = { ...entry, id: written.result as number }; };
           };
         };

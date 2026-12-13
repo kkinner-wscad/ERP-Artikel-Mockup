@@ -4,7 +4,17 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "Versionsverlauf": "Version history",
+  "Revisionsverlauf": "Revision history",
+  "Aktueller Stand": "Current",
+  "Als neue Revision übernehmen": "Import as a new revision",
+  "Als neue Iteration übernehmen": "Import as a new iteration",
+  "Die Übernahme legt eine neue Revision an. Frühere Stände bleiben im Revisionsverlauf verfügbar.": "The import creates a new revision. Earlier revisions remain available in the revision history.",
+  "Die Übernahme legt eine neue Iteration an. Frühere Stände bleiben im Versionsverlauf verfügbar.": "The import creates a new iteration. Earlier versions remain available in the version history.",
+  "Die Übernahme speichert Originalzeilen und Zuordnungen im lokalen ERP-Bestand.": "The import stores the original rows and mappings in the local ERP inventory.",
+  "Die Stücklistenhistorie konnte nicht geladen werden.": "Could not load the bill of materials history.",
   "Projektdetails": "Project details",
+  "Projektdetails für {project}": "Project details for {project}",
   "Projektpfad": "Project path",
   "Projektbeschreibung": "Project description",
   "Erstellt von": "Created by",

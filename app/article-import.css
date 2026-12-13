@@ -17,7 +17,7 @@
 .project-details-dialog { width: min(46rem, calc(100vw - 2rem)); max-height: min(44rem, calc(100dvh - 2rem)); padding: 0; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: #fff; box-shadow: 0 16px 55px #10213140; }
 .project-details-dialog::backdrop { background: #14253280; }
 .project-details-dialog > header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; background: #fff; border-bottom: 1px solid var(--line); }
-.article-import .project-details-dialog > header p { margin-top: .25rem; }
+.project-details-dialog > header p { margin: .25rem 0 0; }
 .project-details-body { padding: .5rem 1.25rem 1.25rem; }
 .project-fields { margin: 0; }
 .project-fields > div { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr); gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }

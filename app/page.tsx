@@ -4,7 +4,9 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { initialParts, Part, projects as demoProjects } from "./mock-data";
 import ArticleImport, { ImportedArticleMaster } from "./ArticleImport";
 import MaterialList from "./MaterialList";
-import { reportDataPath } from "./material-list";
+import ProjectDetailsDialog from "./ProjectDetailsDialog";
+import type { ApiCall } from "./article-import";
+import { projectText, reportDataPath } from "./material-list";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
 import { clearDemoArticleData, databasePath, wereDemoArticlesCleared } from "./article-import";
@@ -38,7 +40,6 @@ function nextDemoErpNumber(parts: Part[]) {
 
 function statusClass(status: string) { return `status-badge ${status.toLowerCase().replaceAll(" ", "-").replace("ä", "a")}`; }
 function money(value: number, language: Language) { return new Intl.NumberFormat(language === "de" ? "de-DE" : "en-GB", { style: "currency", currency: "EUR" }).format(value); }
-function unwrapText(value: unknown): string { if (typeof value === "string") return value; if (value && typeof value === "object") { const record = value as Record<string, unknown>; return String(record.Value ?? record.value ?? record.Default ?? record.default ?? ""); } return ""; }
 function readItems(payload: unknown): unknown[] { if (!payload || typeof payload !== "object") return []; const root = payload as Record<string, unknown>; const data = root.data && typeof root.data === "object" ? root.data as Record<string, unknown> : root; const items = data.Items ?? data.items; return Array.isArray(items) ? items : []; }
 
 export default function Home() {
@@ -68,6 +69,7 @@ export default function Home() {
   const [demoReady, setDemoReady] = useState(false);
   const [directMode, setDirectMode] = useState<DirectMode>("check"); const [directForm, setDirectForm] = useState<DirectForm>(initialDirectForm); const [directBusy, setDirectBusy] = useState(false); const [directResponse, setDirectResponse] = useState("Noch kein direkter Aufruf ausgeführt.");
   const [projects, setProjects] = useState<Project[]>(demoProjects); const [projectBusy, setProjectBusy] = useState(false); const [projectId, setProjectId] = useState(demoProjects[0].id); const [projectResponse, setProjectResponse] = useState("Im Demo-Modus stehen Beispielprojekte bereit.");
+  const [projectListEnvironment, setProjectListEnvironment] = useState<Environment>("mock");
   const [apiEndpoints, setApiEndpoints] = useState<ApiEndpoint[]>(plannedEndpoints); const [apiEndpoint, setApiEndpoint] = useState(0); const [apiPath, setApiPath] = useState(plannedEndpoints[0].path); const [apiBody, setApiBody] = useState("{}"); const [apiResponse, setApiResponse] = useState("Noch kein Request ausgeführt."); const [apiBusy, setApiBusy] = useState(false); const [apiSearch, setApiSearch] = useState("");
   const [baseUrl, setBaseUrl] = useState("http://localhost:10384"); const [tokenName, setTokenName] = useState(""); const [token, setToken] = useState(""); const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
 
@@ -118,7 +120,43 @@ export default function Home() {
     } catch (error) { setDirectResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Aufruf fehlgeschlagen" }, null, 2)); setNotice({ tone: "error", text: "Der direkte API-Aufruf ist fehlgeschlagen." }); } finally { setDirectBusy(false); }
   }
 
-  async function loadProjects() { setProjectBusy(true); try { if (environment === "mock") { setProjects(demoProjects); setProjectResponse(JSON.stringify({ httpStatus: 200, mode: "demo", Items: demoProjects }, null, 2)); } else { const result = await callWscad("/api/v1/projects?pagenumber=1&pagesize=100"); const normalized = readItems(result.payload).map((item) => { const value = item as Record<string, unknown>; return { id: String(value.Id ?? value.id ?? ""), number: String(value.ProjectNumber ?? value.projectNumber ?? ""), name: unwrapText(value.ProjectName ?? value.projectName) || String(value.Designation ?? value.designation ?? "Unbenanntes Projekt"), customer: unwrapText(value.Customer ?? value.customer) || "–", state: "Verfügbar", path: String(value.ProjectPath ?? value.projectPath ?? "") }; }).filter((project) => project.id); setProjects(normalized); if (normalized[0]) setProjectId(normalized[0].id); setProjectResponse(JSON.stringify(result, null, 2)); setNotice({ tone: result.httpStatus < 400 ? "success" : "error", text: result.httpStatus < 400 ? t("{count} echte ELECTRIX-Projekte geladen.", { count: normalized.length }) : t("Projektabfrage fehlgeschlagen (HTTP {status}).", { status: result.httpStatus }) }); } } catch (error) { setProjectResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Projektabfrage fehlgeschlagen" }, null, 2)); } finally { setProjectBusy(false); } }
+  async function loadProjects() {
+    setProjectBusy(true);
+    try {
+      if (environment === "mock") {
+        setProjects(demoProjects);
+        setProjectListEnvironment("mock");
+        setProjectId(demoProjects[0].id);
+        setProjectResponse(JSON.stringify({ httpStatus: 200, mode: "demo", Items: demoProjects }, null, 2));
+        return;
+      }
+
+      const result = await callWscad("/api/v1/projects?pagenumber=1&pagesize=100");
+      const normalized = readItems(result.payload).map(item => {
+        const value = item as Record<string, unknown>;
+        const id = String(value.Id ?? value.id ?? "");
+        const number = projectText(value.ProjectNumber ?? value.projectNumber, language);
+        const name = projectText(value.ProjectName ?? value.projectName, language) ||
+          projectText(value.Designation ?? value.designation, language) || number || id;
+        const customer = value.Customer ?? value.customer;
+        const customerName = customer && typeof customer === "object" ? customer as Record<string, unknown> : {};
+        return {
+          id, number, name, state: "Verfügbar",
+          customer: projectText(customerName.name ?? customerName.Name ?? customer, language) || "–",
+          path: projectText(value.ProjectPath ?? value.projectPath, language),
+        };
+      }).filter(project => project.id);
+      setProjects(normalized);
+      setProjectListEnvironment("live");
+      setProjectId(normalized[0]?.id ?? "");
+      setProjectResponse(JSON.stringify(result, null, 2));
+      setNotice({ tone: result.httpStatus < 400 ? "success" : "error", text: result.httpStatus < 400
+        ? t("{count} echte ELECTRIX-Projekte geladen.", { count: normalized.length })
+        : t("Projektabfrage fehlgeschlagen (HTTP {status}).", { status: result.httpStatus }) });
+    } catch (error) {
+      setProjectResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Projektabfrage fehlgeschlagen" }, null, 2));
+    } finally { setProjectBusy(false); }
+  }
   async function openProject(id: string) { setProjectBusy(true); try { const result = environment === "mock" ? { httpStatus: 200, payload: { mock: true, state: "Opened", projectId: id } } : await callWscad(`/api/v1/projects/${encodeURIComponent(id)}/open`, "POST", {}); setProjectResponse(JSON.stringify(result, null, 2)); setNotice({ tone: result.httpStatus < 400 ? "success" : "error", text: result.httpStatus < 400 ? "Projekt wurde in ELECTRIX geöffnet." : t("Projekt konnte nicht geöffnet werden (HTTP {status}).", { status: result.httpStatus }) }); } finally { setProjectBusy(false); } }
 
   async function runApi() { setApiBusy(true); setApiResponse("Request läuft …"); try { const parsedBody = (["GET", "DELETE"].includes(activeEndpoint.method) || apiPath.split("?", 1)[0] === reportDataPath) ? undefined : JSON.parse(apiBody || "{}"); if (environment === "mock") { await new Promise((resolve) => window.setTimeout(resolve, 300)); setApiResponse(JSON.stringify({ mock: true, request: { method: activeEndpoint.method, path: apiPath, body: parsedBody }, httpStatus: 200, contract: activeEndpoint.contract, data: { accepted: true } }, null, 2)); } else { const result = await callWscad(apiPath, activeEndpoint.method, parsedBody); setApiResponse(JSON.stringify({ request: { method: activeEndpoint.method, path: apiPath, body: parsedBody }, response: result }, null, 2)); } } catch (error) { setApiResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Request fehlgeschlagen" }, null, 2)); } finally { setApiBusy(false); } }
@@ -162,9 +200,14 @@ export default function Home() {
       </>}
       {view === "help" && <TerminologyHelp activeProfile={profileId} />}
       {view === "actions" && <DirectActions mode={directMode} setMode={setDirectMode} form={directForm} setForm={setDirectForm} response={directResponse} busy={directBusy || (environment === "mock" && !demoReady)} run={runDirect} environment={environment} />}
-      {view === "projects" && <ProjectsView projects={projects} selectedId={projectId} setSelectedId={setProjectId} response={projectResponse} busy={projectBusy} load={loadProjects} open={openProject} environment={environment} />}
+      {view === "projects" && <ProjectsView
+        projects={projectListEnvironment === environment ? projects : []}
+        selectedId={projectListEnvironment === environment ? projectId : ""}
+        setSelectedId={setProjectId} response={projectListEnvironment === environment ? projectResponse : ""}
+        busy={projectBusy} load={loadProjects} open={openProject} environment={environment} callApi={callWscad} />}
       {(view === "bom" || view === "erp-bom") && <MaterialList key={`${view}:${environment}:${baseUrl}`} mode={environment} address={baseUrl}
         callApi={callWscad} onLive={() => setEnvironment("live")}
+        profileId={profile.id}
         workspace={view === "erp-bom" ? profile : undefined}
         demoArticles={environment === "mock" ? parts.map(part => ({ sourceNumber: part.partNumber, erpNumber: part.erpNumber })) : []} />}
       {view === "api" && <ApiView endpoints={apiEndpoints} filtered={filteredEndpoints} selected={apiEndpoint} select={(index) => { setApiEndpoint(index); setApiPath(apiEndpoints[index].path); }} path={apiPath} setPath={setApiPath} search={apiSearch} setSearch={setApiSearch} body={apiBody} setBody={setApiBody} response={apiResponse} run={runApi} busy={apiBusy} />}
@@ -180,7 +223,44 @@ function PartsView({ numberLabel, parts, query, setQuery, statusFilter, setStatu
 
 function DirectActions({ mode, setMode, form, setForm, response, busy, run, environment }: { mode: DirectMode; setMode: (mode: DirectMode) => void; form: DirectForm; setForm: (form: DirectForm) => void; response: string; busy: boolean; run: (event: FormEvent) => void; environment: Environment }) { const { t, language } = useLanguage(); const set = (key: keyof DirectForm, value: string) => setForm({ ...form, [key]: value }); const request = mode === "check" ? `GET /api/v1/parts?partnumber=${form.partNumber || "…"}` : mode === "create" ? "POST /api/v1/parts" : `PATCH /api/v1/parts/${form.partId || "{partId}"}`; return <section className="page-stack"><div className="section-intro"><div><h2>{t("Direkte Artikelaktionen")}</h2><p>{t("Jeder Klick erzeugt genau einen unmittelbaren fachlichen Aufruf. Es gibt keinen Sync-Lauf.")}</p></div><span className="direction-badge neutral">{environment === "mock" ? t("Demo-Antworten") : "ELECTRIX Live"}</span></div><div className="action-tabs"><button className={mode === "check" ? "active" : ""} onClick={() => setMode("check")}>{t("1 · Existenz prüfen")}</button><button className={mode === "create" ? "active" : ""} onClick={() => setMode("create")}>{t("2 · Neu anlegen")}</button><button className={mode === "update" ? "active" : ""} onClick={() => setMode("update")}>{t("3 · Ändern")}</button></div><div className="workflow-grid direct-grid"><form className="panel direct-form" onSubmit={run}><PanelHeading eyebrow="Request" title={mode === "check" ? t("Artikelnummer prüfen") : mode === "create" ? t("Artikel anlegen") : t("Artikel ändern")} tag={t("Sofort")} />{mode === "update" && <label>Part-ID<input value={form.partId} onChange={(event) => set("partId", event.target.value)} required /></label>}<label>{t("ELECTRIX-Artikelnummer")}<input value={form.partNumber} onChange={(event) => set("partNumber", event.target.value)} required /></label>{mode !== "check" && <><label>{t("Bezeichnung")}<input value={form.name} onChange={(event) => set("name", event.target.value)} required /></label><label>{t("Hersteller")}<input value={form.manufacturer} onChange={(event) => set("manufacturer", event.target.value)} required /></label><div className="form-row"><label>{t("Listenpreis")}<input type="number" step="0.01" value={form.price} onChange={(event) => set("price", event.target.value)} /></label><label>{t("Währung")}<input value={form.currency} onChange={(event) => set("currency", event.target.value)} /></label></div><label>{t("Klassifikation / Beschreibung")}<input value={form.description} onChange={(event) => set("description", event.target.value)} /></label></>}<code className="endpoint-label">{request}</code><button className="primary full" disabled={busy}>{busy ? t("Aufruf läuft …") : mode === "check" ? t("Jetzt prüfen") : mode === "create" ? t("Jetzt direkt anlegen") : t("Jetzt direkt ändern")}</button>{mode === "create" && <p className="security-note">{language === "en" ? <>Article <strong>2904602</strong> returns <strong>409 Conflict</strong> in demo mode.</> : <>Die Artikelnummer <strong>2904602</strong> liefert im Demo-Modus <strong>409 Conflict</strong>.</>}</p>}</form><article className="panel"><PanelHeading eyebrow={t("Unmittelbare Antwort")} title="HTTP Response" /><div className="response-box tall"><div><strong>ELECTRIX / Demo</strong><button onClick={() => navigator.clipboard?.writeText(response)}>{t("Kopieren")}</button></div><pre>{t(response)}</pre></div></article></div></section>; }
 
-function ProjectsView({ projects, selectedId, setSelectedId, response, busy, load, open, environment }: { projects: Project[]; selectedId: string; setSelectedId: (id: string) => void; response: string; busy: boolean; load: () => void; open: (id: string) => void; environment: Environment }) { const { t } = useLanguage(); return <section className="page-stack"><div className="section-intro"><div><h2>{t("ELECTRIX-Projekte")}</h2><p><code>GET /api/v1/projects</code> {t("lädt in der Live-Umgebung echte Projekte.")}</p></div><button className="primary" onClick={load} disabled={busy}>{busy ? t("API-Aufruf läuft …") : environment === "live" ? t("Echte Projekte laden") : t("Demo-Projekte laden")}</button></div><div className="project-layout"><article className="panel project-list"><PanelHeading eyebrow={t("Auswahl")} title={`${projects.length} ${t("Projekte")}`} />{projects.map((project) => <button className={selectedId === project.id ? "active" : ""} key={project.id} onClick={() => setSelectedId(project.id)}><span className="project-monogram">P</span><div><strong>{project.number || project.name}</strong><small>{project.name}</small><small>{project.path || project.customer}</small></div><span className="status-badge aktiv">{t(project.state)}</span></button>)}{projects.length === 0 && <div className="empty-state"><strong>{t("Keine Projekte geliefert")}</strong><p>{t("Prüfe Verbindung, laufendes ELECTRIX und gegebenenfalls den Token.")}</p></div>}</article><article className="panel"><PanelHeading eyebrow={t("Aktion")} title={t("Projekt in ELECTRIX öffnen")} /><p className="panel-copy">{t("Der bestehende Endpoint wird direkt aufgerufen. Das geöffnete Projekt ist anschließend die Quelle für den Materiallisten-Report.")}</p><code className="endpoint-label">POST /api/v1/projects/{selectedId || "{id}"}/open</code><button className="primary full" disabled={!selectedId || busy} onClick={() => open(selectedId)}>{t("Ausgewähltes Projekt öffnen")}</button><div className="response-box"><div><strong>Response</strong></div><pre>{t(response)}</pre></div></article></div></section>; }
+function ProjectsView({ projects, selectedId, setSelectedId, response, busy, load, open, environment, callApi }: {
+  projects: Project[]; selectedId: string; setSelectedId: (id: string) => void; response: string; busy: boolean;
+  load: () => void; open: (id: string) => void; environment: Environment; callApi: ApiCall;
+}) {
+  const { t } = useLanguage();
+  return <section className="page-stack">
+    <div className="section-intro">
+      <div><h2>{t("ELECTRIX-Projekte")}</h2><p><code>GET /api/v1/projects</code> {t("lädt in der Live-Umgebung echte Projekte.")}</p></div>
+      <button className="primary" onClick={load} disabled={busy}>
+        {t(busy ? "API-Aufruf läuft …" : environment === "live" ? "Echte Projekte laden" : "Demo-Projekte laden")}
+      </button>
+    </div>
+    <div className="project-layout">
+      <article className="panel project-list">
+        <PanelHeading eyebrow={t("Auswahl")} title={`${projects.length} ${t("Projekte")}`} />
+        {projects.map(project => <div className="project-list-row" key={project.id}>
+          <button type="button" className={selectedId === project.id ? "project-list-select active" : "project-list-select"}
+            aria-pressed={selectedId === project.id} onClick={() => setSelectedId(project.id)}>
+            <span className="project-monogram">P</span>
+            <div><strong>{project.number || project.name}</strong><small>{project.name}</small><small>{project.path || project.customer}</small></div>
+            <span className="status-badge aktiv">{t(project.state)}</span>
+          </button>
+          <ProjectDetailsDialog project={project}
+            callApi={environment === "live" ? callApi : undefined} />
+        </div>)}
+        {projects.length === 0 && <div className="empty-state"><strong>{t("Keine Projekte geliefert")}</strong>
+          <p>{t("Prüfe Verbindung, laufendes ELECTRIX und gegebenenfalls den Token.")}</p></div>}
+      </article>
+      <article className="panel">
+        <PanelHeading eyebrow={t("Aktion")} title={t("Projekt in ELECTRIX öffnen")} />
+        <p className="panel-copy">{t("Der bestehende Endpoint wird direkt aufgerufen. Das geöffnete Projekt ist anschließend die Quelle für den Materiallisten-Report.")}</p>
+        <code className="endpoint-label">POST /api/v1/projects/{selectedId || "{id}"}/open</code>
+        <button className="primary full" disabled={!selectedId || busy} onClick={() => open(selectedId)}>{t("Ausgewähltes Projekt öffnen")}</button>
+        <div className="response-box"><div><strong>Response</strong></div><pre>{t(response)}</pre></div>
+      </article>
+    </div>
+  </section>;
+}
 
 
 function ApiView({ endpoints, filtered, selected, select, path, setPath, search, setSearch, body, setBody, response, run, busy }: { endpoints: ApiEndpoint[]; filtered: { endpoint: ApiEndpoint; index: number }[]; selected: number; select: (value: number) => void; path: string; setPath: (value: string) => void; search: string; setSearch: (value: string) => void; body: string; setBody: (value: string) => void; response: string; run: () => void; busy: boolean }) { const { t } = useLanguage(); const endpoint = endpoints[selected] ?? plannedEndpoints[0]; return <section className="page-stack"><div className="section-intro"><div><h2>{t("Vollständige API-Konsole")}</h2><p>{t("OpenAPI-Operationen und geplante Parts-Erweiterungen auswählen und ausführen.")}</p></div><span className="direction-badge neutral">{endpoints.filter((item) => item.contract === "Vorhanden").length} {t("vorhanden")} · {endpoints.filter((item) => item.contract === "Geplant").length} {t("geplant")}</span></div><label className="search-field api-search"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("Endpoint, Methode oder Bereich filtern")} /></label><div className="api-layout"><aside className="endpoint-list">{filtered.map(({ endpoint: item, index }) => <button key={`${item.method}-${item.path}-${index}`} className={selected === index ? "active" : ""} onClick={() => select(index)}><span className={`method ${item.method.toLowerCase()}`}>{item.method}</span><div><strong>{item.path}</strong><small>{t(item.tag)} · {t(item.contract)}</small></div></button>)}</aside><article className="api-workbench"><header><div><span className={`method ${endpoint.method.toLowerCase()}`}>{endpoint.method}</span><code>{endpoint.path}</code></div><span className={endpoint.contract === "Vorhanden" ? "contract existing" : "contract planned"}>{t(endpoint.contract)}</span></header><p>{t(endpoint.summary)}</p><label>{t("Request-Pfad inklusive Query-Parameter")}<input value={path} onChange={(event) => setPath(event.target.value)} /></label>{!["GET", "DELETE"].includes(endpoint.method) && path.split("?", 1)[0] !== reportDataPath && <label>Request Body<textarea spellCheck={false} value={body} onChange={(event) => setBody(event.target.value)} /></label>}<button className="primary" onClick={run} disabled={busy}>{busy ? t("Wird ausgeführt …") : t("Request direkt ausführen")}</button><div className="response-box"><div><strong>Response</strong><button onClick={() => navigator.clipboard?.writeText(response)}>{t("Kopieren")}</button></div><pre>{t(response)}</pre></div></article></div></section>; }
