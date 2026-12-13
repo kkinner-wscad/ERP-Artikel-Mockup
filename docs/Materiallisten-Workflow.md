@@ -11,6 +11,8 @@
 
 Das Mockup prüft die aktive Projekt-ID vor und nach dem Reportaufruf sowie beim Speichern. Die Auswertung nutzt die Reportkonfiguration in ELECTRIX. Der lokale ELECTRIX-Report bleibt beim Abruf erhalten, weil `updatelocalreport=false` gesetzt ist.
 
+**Projektdetails** öffnet die vollständigen Projektdaten einschließlich verschachtelter Felder. Bei neu übernommenen Stücklisten speichert das Mockup diese Daten mit dem Projekt. Für frühere Importe lädt der Dialog die Details bei Bedarf anhand der ELECTRIX-Projekt-ID über `GET /api/v1/projects/{id}`.
+
 ## ERP-Nummernkreise
 
 | Objekt | Erste Nummer | Vergabe |

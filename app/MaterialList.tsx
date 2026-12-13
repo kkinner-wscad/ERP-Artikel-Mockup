@@ -5,6 +5,7 @@ import { readErpArticles, type ApiCall, type ErpArticle, type ImportMode } from 
 import type { ErpProfile } from "./erp-profiles";
 import { useLanguage } from "./i18n";
 import { bomItems } from "./mock-data";
+import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import {
   activeProjectPath, assertActiveReportProject, defaultReportMapping, erpBomNumber, erpProjectNumber, listMaterialReports, mapMaterialRows,
   readMaterialReport, readSavedLists, reportDataPath,
@@ -189,7 +190,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
           setImporting(false);
         }}>{t("Abbrechen")}</button>}
       </div>
-      {project && <ProjectDetails project={project} projectId={matchedProject?.projectId} listId={matchedReport?.id} pending />}
+      {project && <ProjectDetails project={project} projectId={matchedProject?.projectId} listId={matchedReport?.id}
+        callApi={mode === "live" ? callApi : undefined} pending />}
       {project && !reports.length && <p>{t("Im geöffneten Projekt wurde keine Materialliste gefunden.")}</p>}
       {!!reports.length && <>
         <div className="import-table-scroll"><table>
@@ -225,7 +227,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       <h3>{t(savedPreview ? "Gespeicherte Stückliste" : "ERP-Stückliste · Vorschau")} · {displayedReport.name}</h3>
       <p>{t("Strukturkennzeichen")} <strong>{displayedReport.structureIdentifier || t("Hauptprojekt")}</strong></p>
       {savedPreview && <>
-        <ProjectDetails project={savedPreview.project} projectId={savedPreview.projectId} listId={savedPreview.id} />
+        <ProjectDetails project={savedPreview.project} projectId={savedPreview.projectId} listId={savedPreview.id}
+          callApi={mode === "live" ? callApi : undefined} />
         <p>{new Date(savedPreview.savedAt).toLocaleString(language === "de" ? "de-DE" : "en-GB")}</p>
       </>}
       <p>{t("{count} Reportzeilen", { count: displayedPositions.length })}</p>
@@ -285,8 +288,8 @@ function projectLabel(projectId: number, project: ReportProject) {
   return `${erpProjectNumber(projectId)} · ${project.name}`;
 }
 
-function ProjectDetails({ project, projectId, listId, pending = false }: {
-  project: ReportProject; projectId?: number; listId?: number; pending?: boolean;
+function ProjectDetails({ project, projectId, listId, callApi, pending = false }: {
+  project: ReportProject; projectId?: number; listId?: number; callApi?: ApiCall; pending?: boolean;
 }) {
   const { t } = useLanguage();
   const fields: [string, string | undefined][] = [
@@ -299,8 +302,11 @@ function ProjectDetails({ project, projectId, listId, pending = false }: {
     ["Kunde", project.customer],
     ["ELECTRIX-Projekt-ID", project.id],
   ];
-  return <dl className="import-values">{fields.filter(([, value]) => value).map(([label, value]) =>
-    <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>;
+  return <div className="project-summary-details">
+    <dl className="import-values">{fields.filter(([, value]) => value).map(([label, value]) =>
+      <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>
+    <ProjectDetailsDialog key={project.id} project={project} callApi={callApi} saved={!pending} />
+  </div>;
 }
 
 function SavedLists({ lists, busy, selected, onSelect }: {

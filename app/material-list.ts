@@ -2,7 +2,10 @@ import type { ApiCall, ErpArticle, ImportMode } from "./article-import";
 
 type JsonRecord = Record<string, unknown>;
 export type ReportRef = { name: string; structureIdentifier: string };
-export type ReportProject = { id: string; name: string; number?: string; designation?: string; drawingNumber?: string; customer?: string };
+export type ReportProject = {
+  id: string; name: string; number?: string; designation?: string; drawingNumber?: string; customer?: string;
+  details?: JsonRecord;
+};
 export type MaterialReport = ReportRef & { columns: string[]; rows: Record<string, string>[] };
 
 export const reportFields = [
@@ -65,7 +68,13 @@ async function activeProject(call: ApiCall, language: string): Promise<ReportPro
   const customerData = property(data, "customer");
   const customer = projectText(property(customerData, "name"), language) ||
     projectText(property(customerData, "number"), language) || projectText(customerData, language);
-  return { id, name, number, designation, drawingNumber, customer };
+  return { id, name, number, designation, drawingNumber, customer, details: record(data) };
+}
+
+export async function readProjectDetails(call: ApiCall, projectId: string): Promise<JsonRecord> {
+  const data = await request(call, `/api/v1/projects/${encodeURIComponent(projectId)}`);
+  if (property(data, "id") !== projectId) throw new Error("Die Projektdaten passen nicht zum ausgewählten Projekt.");
+  return record(data);
 }
 
 export async function assertActiveReportProject(call: ApiCall, language: string, projectId: string): Promise<ReportProject> {
