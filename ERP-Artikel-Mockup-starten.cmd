@@ -27,7 +27,7 @@ pause
 exit /b 1
 
 :runtime_ready
-if not exist "%~dp0node_modules" (
+if not exist "%~dp0node_modules\sql.js\dist\sql-wasm-browser.wasm" (
   echo Die Projektabhaengigkeiten fehlen und werden jetzt installiert.
   call "%PNPM_COMMAND%" install
   if errorlevel 1 (

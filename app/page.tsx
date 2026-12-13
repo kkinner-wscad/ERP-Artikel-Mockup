@@ -62,7 +62,7 @@ export default function Home() {
     setLanguage(value);
     try { localStorage.setItem("erp-interface-language", value); } catch { /* Optional preference storage. */ }
   }
-  const [view, setView] = useState<View>("dashboard"); const [environment, setEnvironment] = useState<Environment>("mock"); const [query, setQuery] = useState(""); const [statusFilter, setStatusFilter] = useState("Alle Status"); const [notice, setNotice] = useState<Notice>(null);
+  const [view, setView] = useState<View>("dashboard"); const [environment, setEnvironmentState] = useState<Environment>("mock"); const [query, setQuery] = useState(""); const [statusFilter, setStatusFilter] = useState("Alle Status"); const [notice, setNotice] = useState<Notice>(null);
   const [parts, setParts] = useState<Part[]>([]);
   const [demoReady, setDemoReady] = useState(false);
   const [directMode, setDirectMode] = useState<DirectMode>("check"); const [directForm, setDirectForm] = useState<DirectForm>(initialDirectForm); const [directBusy, setDirectBusy] = useState(false); const [directResponse, setDirectResponse] = useState("Noch kein direkter Aufruf ausgeführt.");
@@ -87,6 +87,17 @@ export default function Home() {
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("erp-electrix-environment") === "live") setEnvironmentState("live");
+    } catch { /* Environment selection is still available for the session. */ }
+  }, []);
+
+  function setEnvironment(value: Environment) {
+    setEnvironmentState(value);
+    try { localStorage.setItem("erp-electrix-environment", value); } catch { /* Optional preference storage. */ }
+  }
 
   const filteredParts = useMemo(() => parts.filter((part) => { const term = query.trim().toLowerCase(); return (!term || [part.partNumber, part.erpNumber, part.name, part.manufacturer].some((value) => value.toLowerCase().includes(term))) && (statusFilter === "Alle Status" || part.status === statusFilter); }), [parts, query, statusFilter]);
   const filteredEndpoints = useMemo(() => apiEndpoints.map((endpoint, index) => ({ endpoint, index })).filter(({ endpoint }) => !apiSearch.trim() || `${endpoint.method} ${endpoint.path} ${endpoint.tag}`.toLowerCase().includes(apiSearch.toLowerCase())), [apiEndpoints, apiSearch]);
@@ -143,7 +154,7 @@ export default function Home() {
       {view === "dashboard" && <ProfileHome profile={profile} go={go} />}
       {view === "integration" && <Dashboard go={go} parts={parts} />}
       {view === "import" && <ArticleImport key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl}
-        callApi={callWscad} profile={profile} onSettings={() => go("settings")} onClearDemo={clearDemoArticles}
+        callApi={callWscad} profile={profile} onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
         demoCleanupDisabled={!demoReady || directBusy} />}
       {view === "parts" && <>
         <ImportedArticleMaster key={environment} mode={environment} profile={profile} onImport={() => go("import")}

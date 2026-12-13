@@ -10,6 +10,7 @@ import {
   readInventory, saveNewArticles, targetFields,
 } from "./article-import";
 import type { ApiCall, ErpArticle, ImportMode, ImportRow, ImportValue, Mapping } from "./article-import";
+import { mapSqliteInventory, sqliteDetailLabels, sqliteMapping, type SqliteSource } from "./sqlite-article-import";
 
 const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
 type DemoSource = keyof typeof demoSources;
@@ -112,12 +113,13 @@ export function ImportedArticleMaster({ mode, profile, onImport, demoParts = [],
   </section>;
 }
 
-export default function ArticleImport({ mode, address, callApi, profile, onSettings, onClearDemo, demoCleanupDisabled }: {
+export default function ArticleImport({ mode, address, callApi, profile, onSettings, onUseLive, onClearDemo, demoCleanupDisabled }: {
   mode: ImportMode;
   address: string;
   callApi: ApiCall;
   profile: ErpProfile;
   onSettings: () => void;
+  onUseLive: () => void;
   onClearDemo: () => Promise<void>;
   demoCleanupDisabled: boolean;
 }) {
@@ -126,6 +128,7 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
   const label = (key: string) => fieldLabel(profile, key, t);
   const [demoSource, setDemoSource] = useState<DemoSource>("a");
   const [source, setSource] = useState<Awaited<ReturnType<typeof loadSource>> | null>(null);
+  const [fileSource, setFileSource] = useState<SqliteSource | null>(null);
   const [mapping, setMapping] = useState<Mapping>({});
   const [rows, setRows] = useState<ImportRow[] | null>(null);
   const [filter, setFilter] = useState<RowFilter>("all");
@@ -159,24 +162,35 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
     setLimit(20);
   }
 
-  async function getSource() {
+  function applySource(loaded: NonNullable<typeof source>, defaults: Mapping) {
+    let saved: Mapping | null = null;
+    try {
+      const raw = localStorage.getItem(mappingStorageKey(mode, defaults === sqliteMapping ? "" : address, loaded.database));
+      if (raw) saved = JSON.parse(raw) as Mapping;
+    } catch { /* The default mapping is usable without local storage. */ }
+    setMapping(Object.fromEntries(targetFields.map(field => {
+      const key = saved?.[field.key] ?? defaults[field.key];
+      return [field.key, loaded.fields.some(sourceField => sourceField.key === key &&
+        isCompatibleField(field.key, sourceField)) ? key : ""];
+    })));
+    setSource(loaded);
+  }
+
+  async function getSource(file?: File) {
     clearPreview();
     setSource(null);
+    setFileSource(null);
     setMessage(null);
     setBusy({ text: "Quelldatenbank und Artikelstruktur werden geladen …" });
     try {
-      const loaded = await loadSource(call);
-      let saved: Mapping | null = null;
-      try {
-        const raw = localStorage.getItem(mappingStorageKey(mode, address, loaded.database));
-        if (raw) saved = JSON.parse(raw) as Mapping;
-      } catch { /* The default mapping is usable without local storage. */ }
-      setMapping(Object.fromEntries(targetFields.map(field => {
-        const key = saved?.[field.key] ?? defaultMapping[field.key];
-        return [field.key, loaded.fields.some(sourceField => sourceField.key === key &&
-          isCompatibleField(field.key, sourceField)) ? key : ""];
-      })));
-      setSource(loaded);
+      if (file) {
+        const { openSqliteFile } = await import("./open-sqlite-file");
+        const loaded = await openSqliteFile(file);
+        applySource(loaded, sqliteMapping);
+        setFileSource(loaded);
+      } else {
+        applySource(await loadSource(call), defaultMapping);
+      }
     } catch (error) {
       setMessage({ text: errorMessage(error), error: true });
     } finally { setBusy(null); }
@@ -188,12 +202,14 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
     setMessage(null);
     setBusy({ text: "Quelldatenbank wird geprüft …" });
     try {
-      const inventory = await readInventory(call, source.database, mapping, (text, params) => setBusy({ text, params }));
+      const inventory = fileSource
+        ? mapSqliteInventory(fileSource, mapping)
+        : await readInventory(call, source.database, mapping, (text, params) => setBusy({ text, params }));
       const existing = await readErpArticles(mode);
       setArticles(existing);
       setRows(previewImport(inventory, existing));
       try {
-        localStorage.setItem(mappingStorageKey(mode, address, source.database), JSON.stringify(mapping));
+        localStorage.setItem(mappingStorageKey(mode, fileSource ? "" : address, source.database), JSON.stringify(mapping));
       } catch { /* A mapping can still be used during this session. */ }
     } catch (error) {
       setMessage({ text: errorMessage(error), error: true });
@@ -208,7 +224,7 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
     setBusy({ text: "Quelle wird vor der Übernahme erneut geprüft …" });
     let saved: ErpArticle[];
     try {
-      await assertSource(call, source.database);
+      if (!fileSource) await assertSource(call, source.database);
       saved = await saveNewArticles(mode, incoming);
     } catch (error) {
       clearPreview();
@@ -247,7 +263,7 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
       <div className="section-intro">
         <div><h2>{t("Artikelbestand aus ELECTRIX übernehmen")}</h2>
           <p>{t("Einmalige Erstbefüllung des ERP-Testbestands aus einer Artikeldatenbank.")}</p></div>
-        <span className="direction-badge neutral">{mode === "mock" ? "Demo" : "ELECTRIX Live"}</span>
+        <span className="direction-badge neutral">{fileSource ? t("SQLite-Datei") : mode === "mock" ? "Demo" : "ELECTRIX Live"}</span>
       </div>
       <article className="panel import-section">
         <h3>{t("Quelldatenbank")}</h3>
@@ -265,11 +281,23 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
               </select>
             </label>
           ) : <p>{t("ELECTRIX unter")} <strong>{address}</strong></p>}
-          <button type="button" className="primary" disabled={Boolean(busy)} onClick={getSource}>
-            {t(source ? "Quelle erneut laden" : "Quelle laden")}
+          <button type="button" className={mode === "mock" ? "primary" : "secondary"} disabled={Boolean(busy)} onClick={() => getSource()}>
+            {t(mode === "live" ? "Quelle über API laden" : source ? "Quelle erneut laden" : "Quelle laden")}
           </button>
           {mode === "live" && <button type="button" className="secondary" disabled={Boolean(busy)} onClick={onSettings}>{t("Verbindung einstellen")}</button>}
         </div>
+        {mode === "live" ? <div className="import-controls">
+          <label>{t("SQLite-Datei auswählen")}
+            <input type="file" accept=".db,.sqlite,.sqlite3" disabled={Boolean(busy)} onChange={event => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) void getSource(file);
+            }} />
+          </label>
+          <p>{t("Eine konsistente Datenbankkopie lokal und ohne API-Verbindung importieren.")}</p>
+        </div> : <button type="button" className="secondary" disabled={Boolean(busy)} onClick={onUseLive}>
+          {t("Zum Import aus einer SQLite-Datei")}
+        </button>}
         {source && <p className="import-source"><strong>{mode === "mock" ? displaySource(source.database.name, t) : source.database.name}</strong> · {source.database.databaseType} · {t("verfügbar")}</p>}
         {busy && <p role="status">{t(busy.text, busy.params)}</p>}
         {message && <div className={"notice " + (message.error ? "error" : "success")} role={message.error ? "alert" : "status"}><p>{t(message.text, message.params)}</p></div>}
@@ -282,7 +310,7 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
           <thead><tr><th scope="col">{t("ERP-Zielfeld")}</th><th scope="col">{t("ELECTRIX-Quellfeld")}</th></tr></thead>
           <tbody>
             <tr><th scope="row">{itemNumber}</th><td>{t("Automatisch vergeben")}</td></tr>
-            <tr><th scope="row">{t(sourceNumberLabel)}</th><td><code>number</code></td></tr>
+            <tr><th scope="row">{t(sourceNumberLabel)}</th><td><code>{fileSource ? "artNumber" : "number"}</code></td></tr>
             {targetFields.map(target => (
               <tr key={target.key}><th scope="row"><label htmlFor={"import-map-" + target.key}>{label(target.key)}</label></th>
                 <td><select id={"import-map-" + target.key} value={mapping[target.key] ?? ""}
@@ -299,6 +327,7 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
             ))}
           </tbody>
         </table>
+        {fileSource && <p>{t("Zusätzliche ELECTRIX-Felder und verknüpfte Artikelinformationen werden in den Artikeldetails unter ELECTRIX gespeichert.")}</p>}
         <button type="button" className="primary" disabled={Boolean(busy)} onClick={showPreview}>{t("Importvorschau erstellen")}</button>
       </article>}
 
@@ -325,11 +354,12 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
               <th scope="row">{row.article.sourceNumber}</th>
               <td>{row.erpNumber ?? (row.status === "new" ? t("Bei Übernahme") : "–")}</td>
               <td>{t(statuses[row.status])}</td><td>
-                {(row.issue && t(row.issue)) || (row.differences.length ? (
+                {(row.issue && t(row.issue)) || (row.differences.length || row.detailChanges?.length ? (
                   <ul className="import-differences">{row.differences.map(change => (
                     <li key={change.field}>{label(change.field)}: ERP {formatValue(change.current, t)} · ELECTRIX {formatValue(change.incoming, t)}</li>
-                  ))}</ul>
+                  ))}{row.detailChanges?.map(section => <li key={section}>{t(sqliteDetailLabels[section] ?? section)}</li>)}</ul>
                 ) : <MappedValues article={row.article} label={label} t={t} />)}
+                {row.warnings?.map(warning => <p key={warning} className="import-warning">{t(warning)}</p>)}
               </td>
             </tr>)}</tbody>
           </table>
@@ -392,6 +422,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
   const demoRecords = demoParts.map(part => ({
     erpNumber: part.erpNumber, sourceNumber: part.partNumber, source: null,
     values: { description: part.name, manufacturer: part.manufacturer, listPrice: part.price, currency: part.currency },
+    sourceDetails: undefined,
   }));
   const records = [...demoRecords, ...articles];
   const demoRevision = new Map(demoParts.map(part => [part.erpNumber, part.revision]));
@@ -453,6 +484,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
             <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
             <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
           </dl>
+          {record.sourceDetails && <SourceData details={record.sourceDetails} t={t} />}
           {demoPart && onEditDemo && <button type="button" className="secondary"
             onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
         </> : <>
@@ -466,6 +498,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
             </>}
           </dl>
           <MappedValues article={record} label={label} t={t} />
+          {!(windchill || vault) && record.sourceDetails && <SourceData details={record.sourceDetails} t={t} />}
           {!(windchill || vault) && demoPart && onEditDemo && <button type="button" className="secondary"
             onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
         </>}
@@ -542,4 +575,17 @@ function MappedValues({ article, label, t }: { article: Pick<ErpArticle, "values
   return <dl className="import-values">{mapped.map(field => <div key={field.key}>
     <dt>{label(field.key)}</dt><dd>{formatValue(article.values[field.key], t)}</dd>
   </div>)}</dl>;
+}
+
+function SourceData({ details, t }: { details: NonNullable<ErpArticle["sourceDetails"]>; t: Translate }) {
+  return <div className="source-details">{Object.entries(details).map(([section, records]) =>
+    <details key={section}>
+      <summary>{t(sqliteDetailLabels[section] ?? section)} ({records.length})</summary>
+      <ul>{records.map((record, index) => <li key={index}><dl className="import-values">
+        {Object.entries(record).map(([field, value]) => <div key={field}>
+          <dt>{field}</dt><dd>{formatValue(value, t)}</dd>
+        </div>)}
+      </dl></li>)}</ul>
+    </details>
+  )}</div>;
 }

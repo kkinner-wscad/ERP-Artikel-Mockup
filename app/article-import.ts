@@ -14,21 +14,23 @@ export type SourceField = { key: string; label: string };
 export type SourceDatabase = { name: string; databaseType: string; isAvailable: true };
 type Source = { database: SourceDatabase; fields: SourceField[] };
 export type Mapping = Record<string, string>;
-type SourceArticle = { sourceNumber: string; values: Record<string, ImportValue>; source: SourceDatabase };
+export type SourceDetails = Record<string, Record<string, ImportValue>[]>;
+export type SourceArticle = { sourceNumber: string; values: Record<string, ImportValue>; source: SourceDatabase; sourceDetails?: SourceDetails };
 export type ErpArticle = SourceArticle & { erpNumber: string };
 // Keep the existing primary key so an upgrade preserves earlier imports and their source numbers.
 type StoredArticle = Omit<ErpArticle, "sourceNumber"> & { number: string };
-export type ImportRow = {
+export type ImportCandidate = { article: SourceArticle; issue?: string; warnings?: string[] };
+export type ImportRow = ImportCandidate & {
   status: "new" | "existing" | "conflict" | "invalid";
-  article: SourceArticle;
   erpNumber?: string;
   differences: { field: string; current: ImportValue | undefined; incoming: ImportValue }[];
-  issue?: string;
+  detailChanges?: string[];
 };
 
 export const targetFields = [
   { key: "typeName", label: "Typbezeichnung" },
   { key: "description", label: "Bezeichnung" },
+  { key: "longDescription", label: "Beschreibung" },
   { key: "manufacturer", label: "Hersteller" },
   { key: "orderNumber", label: "Bestellnummer" },
   { key: "listPrice", label: "Listenpreis" },
@@ -37,7 +39,7 @@ export const targetFields = [
 ];
 
 export function isCompatibleField(target: string, field: SourceField) {
-  return target !== "listPrice" || field.key === "pricing.price" || field.key.startsWith("user:") ||
+  return target !== "listPrice" || field.key === "artPrice" || field.key === "pricing.price" || field.key.startsWith("user:") ||
     field.key.startsWith("attribute:") || field.key.startsWith("custom:");
 }
 
@@ -188,7 +190,7 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
     }
   }
 
-  const rows: { article: SourceArticle; issue?: string }[] = [];
+  const rows: ImportCandidate[] = [];
   for (let offset = 0; offset < items.length; offset += batchSize) {
     const numbers = items.slice(offset, offset + batchSize);
     progress("Artikeldetails werden geladen ({done} / {total}) …", { done: offset, total: items.length });
@@ -228,16 +230,25 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
   return rows;
 }
 
-export function previewImport(inventory: Awaited<ReturnType<typeof readInventory>>, existing: ErpArticle[]): ImportRow[] {
+export function previewImport(inventory: ImportCandidate[], existing: ErpArticle[]): ImportRow[] {
   const stored = new Map(existing.map(article => [article.sourceNumber, article]));
-  return inventory.map(({ article, issue }) => {
-    if (issue) return { article, issue, differences: [], status: "invalid" };
+  return inventory.map(candidate => {
+    const { article, issue } = candidate;
+    if (issue) return { ...candidate, differences: [], status: "invalid" };
     const previous = stored.get(article.sourceNumber);
-    if (!previous) return { article, differences: [], status: "new" };
+    if (!previous) return { ...candidate, differences: [], status: "new" };
     const differences = Object.entries(article.values).filter(([field, value]) => previous.values[field] !== value)
       .map(([field, incoming]) => ({ field, current: previous.values[field], incoming }));
-    return { article, erpNumber: previous.erpNumber, differences, status: differences.length ? "conflict" : "existing" };
+    const detailChanges = Object.entries(article.sourceDetails ?? {}).filter(([section, records]) =>
+      detailSignature(records) !== detailSignature(previous.sourceDetails?.[section] ?? [])).map(([section]) => section);
+    return { ...candidate, erpNumber: previous.erpNumber, differences, detailChanges,
+      status: differences.length || detailChanges.length ? "conflict" : "existing" };
   });
+}
+
+function detailSignature(records: Record<string, ImportValue>[]) {
+  return JSON.stringify(records.map(record =>
+    JSON.stringify(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)))).sort());
 }
 
 function fromStorage({ number, ...article }: StoredArticle): ErpArticle {

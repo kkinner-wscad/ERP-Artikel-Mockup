@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { useLanguage } from "./i18n";
-import type { ProfileId } from "./erp-profiles";
+import { targetFields } from "./article-import";
+import { sqliteMapping } from "./sqlite-article-import";
+import { erpProfiles } from "./erp-profiles";
+import type { ErpProfile, ProfileId } from "./erp-profiles";
 
 type Bilingual = [de: string, en: string];
 type Reference = { title: string; url: string };
@@ -44,6 +47,40 @@ const electrix = {
   title: "WSCAD · Article Database API",
   url: "https://wscad-my.sharepoint.com/:b:/p/drolo/IQDauV6nTLyjQKWZHlH-P1JTARFF9ZuHbEYsIlDyQKQiftI?e=sqTlek",
 };
+const windchillOccurrences = {
+  title: "PTC · Vorkommen und Referenz-Designatoren",
+  url: "https://support.ptc.com/help/windchill/plus/r13.1.2.0/de/Windchill_Help_Center/prodstructure/PMOccurrenceDisplay.html",
+};
+const vaultOccurrences = {
+  title: "Autodesk · Instance Properties and Vault",
+  url: "https://help.autodesk.com/cloudhelp/2026/ENU/Vault-General/files/GUID-26DB79EC-957B-4A11-A260-5D3359662904.htm",
+};
+
+function ArticleMappingHelp({ profileId }: { profileId: "plm" | "vault" }) {
+  const { t, language } = useLanguage();
+  const profile: ErpProfile = erpProfiles[profileId];
+  const standardFields = profileId === "vault" ? ["description", "longDescription"] : ["description"];
+  const number = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
+  return <article className="panel import-section">
+    <h3>{t("Feldzuordnung für den SQLite-Erstimport")} · {profile.label}</h3>
+    <div className="terminology-table"><table>
+      <thead><tr><th scope="col">{t("ERP-Zielfeld")}</th><th scope="col">{t("ELECTRIX-Quelle")}</th><th scope="col">{t("Einordnung")}</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">{number}</th><td>{t("Automatisch vergeben")}</td><td>{t("Dokumentiertes Standardfeld")}</td></tr>
+        <tr><th scope="row">{t("ELECTRIX-Artikelnummer")}</th><td><code>article.artNumber</code></td><td>{t("Quellkennung im Mockup")}</td></tr>
+        {targetFields.map(field => <tr key={field.key}>
+          <th scope="row">{t(profile.fieldLabels[field.key] ?? field.label)}</th>
+          <td>{field.key === "description" ? <><code>artBEZEICHNUNG1</code> · {t("ersatzweise")} <code>artTypeName</code></>
+            : field.key === "manufacturer" ? <><code>artManufacturer</code> · <code>adress.adrName</code></>
+            : <code>{sqliteMapping[field.key]}</code>}</td>
+          <td>{t(standardFields.includes(field.key) ? "Dokumentiertes Standardfeld" : "Mockup-Feld, im Zielsystem zu konfigurieren")}</td>
+        </tr>)}
+      </tbody>
+    </table></div>
+    <p>{t("Quellen")} · {profileId === "vault" ? <><a href={vaultDe.url}>{vaultDe.title}</a> · <a href={vaultEn.url}>{vaultEn.title}</a></>
+      : <><a href={windchillStructure.url}>{windchillStructure.title}</a> · <a href={windchillPart.url}>{windchillPart.title}</a></>}</p>
+  </article>;
+}
 
 const windchillTerms: Term[] = [
   { concept: ["Navigation", "Navigation"], wording: ["Navigator", "Navigator"],
@@ -123,6 +160,17 @@ export default function TerminologyHelp({ activeProfile }: { activeProfile: Prof
         </table></div>
         {!results.length && <p>{t("Keine passenden Begriffe gefunden.")}</p>}
       </article>
+      {selected !== "erp" && <ArticleMappingHelp profileId={selected} />}
+      {selected !== "erp" && <article className="panel import-section">
+        <h3>{t("Geplante Übernahme von Verbauungsdaten")}</h3>
+        <p>{t("AOK, Referenzkennzeichen und Symboltexte gehören zur konkreten Verwendung eines Artikels im Projekt. Eine Stücklistenposition kann mehrere Verbauungen desselben Artikels enthalten.")}</p>
+        <p>{t(selected === "plm"
+          ? "Windchill dokumentiert den Referenz-Designator am Vorkommen. Die Zuordnung von AOK und Symboltexten erfordert projektspezifische Eigenschaften."
+          : "Vault dokumentiert konfigurierbare Eigenschaften an Stücklistenpositionen. Für die ELECTRIX-Verbauung ist ein eigenes Mapping vorgesehen.")}</p>
+        <a href={selected === "plm" ? windchillOccurrences.url : vaultOccurrences.url}>
+          {selected === "plm" ? windchillOccurrences.title : vaultOccurrences.title}
+        </a>
+      </article>}
       <article className="panel import-section">
         <h3>ELECTRIX</h3>
         <p>{t("Die ELECTRIX-Artikelnummer bezeichnet die Quellnummer aus der Artikeldatenbank. Erstimport, Feldzuordnung und ELECTRIX-Aufrufe sind Funktionen dieses Mockups.")}</p>
