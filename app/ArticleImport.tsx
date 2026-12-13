@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "./i18n";
 import type { ErpProfile } from "./erp-profiles";
 import type { Part } from "./mock-data";
@@ -101,13 +101,13 @@ export function ImportedArticleMaster({ mode, profile, onImport, demoParts = [],
   }, [mode]);
 
   return <section className="page-stack article-import">
-    <article className="panel import-section">
+    <article className={"panel import-section" + (profile.catalog.presentation !== "inline" ? " catalog-workspace" : "")}>
       <div className="section-intro">
         <h2>{t("Lokaler ERP-Testbestand")} ({articles.length + demoParts.length})</h2>
         <button type="button" className="primary" onClick={onImport}>{t("Artikelbestand aus ELECTRIX übernehmen")}</button>
       </div>
       {error && <p role="alert">{t(error)}</p>}
-      <InventoryTable articles={articles} profile={profile} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} />
+      <InventoryTable articles={articles} profile={profile} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace />
     </article>
   </section>;
 }
@@ -324,73 +324,172 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
   );
 }
 
-function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo }: {
+function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, workspace = false }: {
   articles: ErpArticle[];
   profile: ErpProfile;
   mode: ImportMode;
   demoParts?: Part[];
   onEditDemo?: (part: Part) => void;
+  workspace?: boolean;
 }) {
   const { language, t } = useLanguage();
   const itemNumber = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
   const [limit, setLimit] = useState(20);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [folder, setFolder] = useState("");
+  const [detailTab, setDetailTab] = useState<"details" | "structure" | "source">("details");
+  const [sort, setSort] = useState<{ by: "number" | "name"; ascending: boolean }>({ by: "number", ascending: true });
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const catalog = profile.catalog;
+  const windchill = workspace && catalog.presentation === "information";
+  const vault = workspace && catalog.presentation === "preview";
   const term = query.trim().toLowerCase();
   const demoRecords = demoParts.map(part => ({
     erpNumber: part.erpNumber, sourceNumber: part.partNumber, source: null,
     values: { description: part.name, manufacturer: part.manufacturer, listPrice: part.price, currency: part.currency },
   }));
   const records = [...demoRecords, ...articles];
-  const filtered = records.filter(article => !term || [article.erpNumber, article.sourceNumber, ...Object.values(article.values)]
-    .some(value => String(value ?? "").toLowerCase().includes(term)));
+  const demoRevision = new Map(demoParts.map(part => [part.erpNumber, part.revision]));
+  const sourceKey = (article: typeof records[number]) => article.source ? "source:" + article.source.name : "demo";
+  const sourceName = (article: typeof records[number]) => article.source
+    ? (mode === "mock" ? displaySource(article.source.name, t) : article.source.name)
+    : t("Beispieldaten");
+  const folders = Array.from(new Map(records.map(article => [sourceKey(article), sourceName(article)])));
+  const filtered = records.filter(article =>
+    (!windchill || !folder || sourceKey(article) === folder) &&
+    (!term || [article.erpNumber, article.sourceNumber, ...Object.values(article.values)]
+      .some(value => String(value ?? "").toLowerCase().includes(term))));
+  if (windchill || vault) {
+    filtered.sort((a, b) => {
+      const byName = sort.by === "name"
+        ? String(a.values.description ?? "").localeCompare(String(b.values.description ?? ""), language)
+        : 0;
+      return (byName || a.erpNumber.localeCompare(b.erpNumber)) * (sort.ascending ? 1 : -1);
+    });
+  }
   const record = filtered.find(article => article.erpNumber === selected);
   const label = (key: string) => fieldLabel(profile, key, t);
-  const catalog = profile.catalog;
-  const demoPart = demoParts.find(part => part.erpNumber === selected);
+  const demoPart = demoParts.find(part => part.erpNumber === record?.erpNumber);
+
+  useEffect(() => {
+    if (windchill && selected) detailHeading.current?.focus();
+  }, [windchill, selected]);
+
   if (!records.length) return <p>{t("Noch keine Artikel übernommen.")}</p>;
-  const recordDetail = record && <section className="import-record-detail" aria-label={t(catalog.panelTitle)}>
+  function chooseRecord(number: string) {
+    setSelected(number);
+    setDetailTab("details");
+  }
+
+  function changeSort(by: "number" | "name") {
+    setSort(previous => ({ by, ascending: previous.by !== by || !previous.ascending }));
+    setSelected(null);
+    setLimit(20);
+  }
+
+  const recordDetail = record && <section className={"import-record-detail" + (windchill ? " windchill-information" : "")} aria-label={t(catalog.panelTitle)}>
     <div className="catalog-detail-header">
       <div>
         <p>{t(catalog.panelTitle)}</p>
-        <h3>{record.erpNumber}{record.values.description ? " · " + record.values.description : ""}</h3>
+        <h3 ref={detailHeading} tabIndex={windchill ? -1 : undefined}>{record.erpNumber}{record.values.description ? " · " + record.values.description : ""}</h3>
       </div>
       {catalog.presentation === "information" && <button type="button" className="secondary"
-        onClick={() => setSelected(null)}>{t("Zurück zum Ordnerinhalt")}</button>}
+        onClick={() => { setSelected(null); requestAnimationFrame(() => search.current?.focus()); }}>{t("Zurück zum Ordnerinhalt")}</button>}
     </div>
+    {(windchill || vault) && <div className="catalog-detail-tabs" role="group" aria-label={t(catalog.panelTitle)}>
+      <button type="button" aria-pressed={detailTab === "details"} onClick={() => setDetailTab("details")}>{t(catalog.details)}</button>
+      {windchill && <button type="button" aria-pressed={detailTab === "structure"} onClick={() => setDetailTab("structure")}>{t("Struktur")}</button>}
+      <button type="button" aria-pressed={detailTab === "source"} onClick={() => setDetailTab("source")}>ELECTRIX</button>
+    </div>}
     <div className="catalog-detail-section">
-      <h4>{t(catalog.details)}</h4>
-      <dl className="import-values">
-        <div><dt>{itemNumber}</dt><dd>{record.erpNumber}</dd></div>
-        <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
-        {record.source && <div><dt>{t("Quelldatenbank")}</dt><dd>{mode === "mock" ? displaySource(record.source.name, t) : record.source.name}</dd></div>}
-      </dl>
-      <MappedValues article={record} label={label} t={t} />
-      {demoPart && onEditDemo && <button type="button" className="secondary"
-        onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
+      {detailTab === "structure" && windchill ? <p>{t("Für dieses Teil sind im Mockup keine Strukturdaten hinterlegt.")}</p>
+        : detailTab === "source" && (windchill || vault) ? <>
+          <dl className="import-values">
+            <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
+            <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
+          </dl>
+          {demoPart && onEditDemo && <button type="button" className="secondary"
+            onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
+        </> : <>
+          {!(windchill || vault) && <h4>{t(catalog.details)}</h4>}
+          <dl className="import-values">
+            <div><dt>{itemNumber}</dt><dd>{record.erpNumber}</dd></div>
+            {vault && demoPart && <div><dt>{t("Revision")}</dt><dd>{demoPart.revision}</dd></div>}
+            {!(windchill || vault) && <>
+              <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
+              <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
+            </>}
+          </dl>
+          <MappedValues article={record} label={label} t={t} />
+          {!(windchill || vault) && demoPart && onEditDemo && <button type="button" className="secondary"
+            onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
+        </>}
     </div>
   </section>;
   if (record && catalog.presentation === "information") return recordDetail;
-  return <div className={"item-catalog catalog-" + catalog.presentation}>
-    <label className="import-search">{t("Artikelbestand durchsuchen")}
-      <input type="search" value={query} onChange={event => { setQuery(event.target.value); setLimit(20); }} />
-    </label>
-    <div className="import-table-scroll"><table>
-      <thead><tr><th scope="col">{itemNumber}</th><th scope="col">{t(sourceNumberLabel)}</th><th scope="col">{label("description")}</th>
-        <th scope="col">{label("manufacturer")}</th><th scope="col">{t("Quelldatenbank")}</th></tr></thead>
+  const grid = <div className={"catalog-grid" + (windchill || vault ? " catalog-grid-compact" : "")}>
+    <div className={windchill || vault ? "catalog-toolbar" : undefined}>
+      {windchill && <strong>{folders.find(([key]) => key === folder)?.[1] ?? t("Ordnerinhalt")}</strong>}
+      <label className="import-search">{t(vault ? "Stammdaten durchsuchen" : "Artikelbestand durchsuchen")}
+        <input ref={search} type="search" value={query} onChange={event => {
+          setQuery(event.target.value);
+          setSelected(null);
+          setLimit(20);
+        }} />
+      </label>
+    </div>
+    <div className="import-table-scroll catalog-table-scroll"><table>
+      <thead><tr>
+        <th scope="col" aria-sort={windchill || vault ? (sort.by === "number" ? (sort.ascending ? "ascending" : "descending") : "none") : undefined}>
+          {windchill || vault ? <button type="button" className="catalog-sort" onClick={() => changeSort("number")}>{itemNumber}</button> : itemNumber}
+        </th>
+        {!(windchill || vault) && <th scope="col">{t(sourceNumberLabel)}</th>}
+        <th scope="col" aria-sort={windchill || vault ? (sort.by === "name" ? (sort.ascending ? "ascending" : "descending") : "none") : undefined}>
+          {windchill || vault ? <button type="button" className="catalog-sort" onClick={() => changeSort("name")}>{label("description")}</button> : label("description")}
+        </th>
+        {vault && <th scope="col">{t("Revision")}</th>}
+        <th scope="col">{label("manufacturer")}</th>
+        {!(windchill || vault) && <th scope="col">{t("Quelldatenbank")}</th>}
+      </tr></thead>
       <tbody>{filtered.slice(0, limit).map(article => <tr key={article.erpNumber} className={article.erpNumber === selected ? "catalog-selected" : undefined}>
         <th scope="row"><button type="button" className="import-record" aria-pressed={article.erpNumber === selected}
           aria-label={t(catalog.recordAction) + " " + article.erpNumber}
-          onClick={() => setSelected(article.erpNumber)}>{article.erpNumber}</button></th>
-        <td>{article.sourceNumber}</td>
-        <td>{formatValue(article.values.description, t)}</td><td>{formatValue(article.values.manufacturer, t)}</td>
-        <td>{article.source ? (mode === "mock" ? displaySource(article.source.name, t) : article.source.name) : t("Beispieldaten")}</td>
+          onClick={() => chooseRecord(article.erpNumber)}>{article.erpNumber}</button></th>
+        {!(windchill || vault) && <td>{article.sourceNumber}</td>}
+        <td>{formatValue(article.values.description, t)}</td>
+        {vault && <td>{demoRevision.get(article.erpNumber) ?? "—"}</td>}
+        <td>{formatValue(article.values.manufacturer, t)}</td>
+        {!(windchill || vault) && <td>{sourceName(article)}</td>}
       </tr>)}</tbody>
     </table></div>
     {!filtered.length && <p>{t("Keine Artikel gefunden")}</p>}
     {filtered.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 20)}>{t("Weitere gespeicherte Artikel anzeigen")}</button>}
-    {recordDetail}
-    {!record && catalog.presentation === "preview" && <p className="catalog-preview-hint">{t("Wähle einen Artikel für die Vorschau aus.")}</p>}
+  </div>;
+  if (windchill) {
+    return <div className="windchill-folders">
+      <nav className="windchill-folder-pane" aria-label={t("Ordner")}>
+        <h3>{t("Ordner")}</h3>
+        <button type="button" className="catalog-folder" aria-pressed={!folder}
+          onClick={() => { setFolder(""); setLimit(20); }}>{t("Alle Teile")}</button>
+        <ul>{folders.map(([key, name]) => <li key={key}>
+          <button type="button" className="catalog-folder" aria-pressed={folder === key}
+            onClick={() => { setFolder(key); setLimit(20); }}>{name}</button>
+        </li>)}</ul>
+      </nav>
+      {grid}
+    </div>;
+  }
+  return <div className={"item-catalog catalog-" + catalog.presentation + (vault ? " vault-item-master" : "")}>
+    {grid}
+    {vault ? <div className="vault-item-preview">
+      {recordDetail ?? <div className="catalog-preview-hint">
+        <h3>{t(catalog.panelTitle)}</h3><p>{t("Wähle einen Artikel für die Vorschau aus.")}</p>
+      </div>}
+    </div> : <>{recordDetail}
+      {!record && catalog.presentation === "preview" && <p className="catalog-preview-hint">{t("Wähle einen Artikel für die Vorschau aus.")}</p>}
+    </>}
   </div>;
 }
 

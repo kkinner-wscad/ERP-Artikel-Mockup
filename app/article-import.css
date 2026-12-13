@@ -23,3 +23,45 @@
 .import-record[aria-pressed="true"] { background: #e3eef6; }
 .import-record-detail { padding: .85rem; border: 1px solid var(--line); border-radius: 5px; }
 .import-record-detail h4 { margin: 0 0 .65rem; }
+
+.catalog-workspace { min-width: 0; }
+.catalog-workspace .section-intro h2 { font-size: .95rem; }
+.windchill-folders { display: grid; grid-template-columns: minmax(9.5rem, 14rem) minmax(0, 1fr); gap: .75rem; min-width: 0; }
+.windchill-folder-pane { border: 1px solid #cbd6da; background: #f0f4f4; padding: .5rem; border-radius: 5px; }
+.article-import .windchill-folder-pane h3 { font-size: .9rem; padding: .35rem .5rem .55rem; }
+.windchill-folder-pane ul { margin: .25rem 0 0 .7rem; border-left: 1px solid #bbc9cb; padding: 0 0 0 .45rem; list-style: none; }
+.catalog-folder { width: 100%; padding: .42rem .45rem; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; text-align: left; font: inherit; font-size: .875rem; overflow-wrap: anywhere; }
+.catalog-folder[aria-pressed="true"] { border-color: #93afac; background: #e0ece9; font-weight: 650; }
+.catalog-grid { display: grid; gap: .6rem; min-width: 0; align-content: start; }
+.catalog-grid-compact { border: 1px solid #c5d0da; border-radius: 5px; gap: 0; overflow: hidden; background: #fff; }
+.catalog-toolbar { display: flex; justify-content: space-between; align-items: end; gap: .65rem; padding: .45rem .7rem; background: #f4f7f8; border-bottom: 1px solid #c5d0da; }
+.catalog-toolbar > strong { align-self: center; font-size: .9rem; }
+.vault-item-master .catalog-toolbar { justify-content: flex-end; background: #eaf0f8; }
+.catalog-grid-compact .import-search { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+.catalog-grid-compact .import-search input { padding: .32rem .5rem; max-width: 100%; }
+.catalog-grid-compact .catalog-table-scroll { max-height: 21rem; overflow: auto; }
+.catalog-grid-compact thead { position: sticky; top: 0; z-index: 1; }
+.article-import .catalog-grid-compact table { border: 0; }
+.article-import .catalog-grid-compact th, .article-import .catalog-grid-compact td { padding: .37rem .65rem; vertical-align: middle; }
+.catalog-grid-compact tbody tr:nth-child(even):not(.catalog-selected) { background: #f7f9fa; }
+.catalog-grid-compact tbody tr:hover { background: #eef4f7; }
+.catalog-sort { display: inline-flex; gap: .45rem; align-items: center; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; padding: .12rem 0; text-align: left; }
+.catalog-sort::after { content: ""; flex: 0 0 auto; border: .28rem solid transparent; }
+[aria-sort="ascending"] .catalog-sort::after { border-bottom-color: currentColor; margin-top: -.25rem; }
+[aria-sort="descending"] .catalog-sort::after { border-top-color: currentColor; margin-bottom: -.25rem; }
+.catalog-grid-compact > button, .article-import .catalog-grid-compact > p { margin: .55rem; justify-self: start; }
+.catalog-detail-tabs { display: flex; flex-wrap: wrap; padding: .2rem .55rem 0; gap: .15rem; border-bottom: 1px solid #c5d0da; background: #f1f5f7; }
+.catalog-detail-tabs button { border: 1px solid transparent; border-bottom: 2px solid transparent; padding: .45rem .75rem; background: transparent; color: inherit; font: inherit; font-size: .875rem; }
+.catalog-detail-tabs button[aria-pressed="true"] { border-bottom-color: var(--profile-accent); background: #fff; font-weight: 650; }
+.vault-item-master .catalog-selected th { box-shadow: inset 3px 0 var(--profile-accent); }
+.vault-item-preview { min-height: 10rem; border-top: 3px solid #aebdd0; padding-top: .55rem; }
+.article-import .vault-item-preview .catalog-preview-hint { display: grid; align-content: start; gap: .65rem; min-height: 9rem; }
+.article-import .windchill-information .catalog-detail-header { padding: .75rem 1rem; }
+.article-import .windchill-information .catalog-detail-section, .article-import .vault-item-preview .catalog-detail-section { padding: 1rem; }
+@media (max-width: 980px) {
+  .windchill-folders { grid-template-columns: minmax(8.5rem, 10.5rem) minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .windchill-folders { grid-template-columns: minmax(0, 1fr); }
+  .catalog-toolbar { flex-wrap: wrap; }
+}

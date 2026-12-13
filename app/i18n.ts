@@ -4,6 +4,12 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "Ordner": "Folders",
+  "Alle Teile": "All parts",
+  "Struktur": "Structure",
+  "Revision": "Revision",
+  "Stammdaten durchsuchen": "Search Item Master",
+  "Für dieses Teil sind im Mockup keine Strukturdaten hinterlegt.": "This part has no structure data in the mockup.",
   "Begriffshilfe": "Terminology help",
   "Integrationsübersicht": "Integration overview",
   "Startseite": "Home page",
