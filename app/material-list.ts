@@ -186,8 +186,10 @@ type MaterialListImport = {
 };
 
 type BomVersion = { sequence: number; revision: number; iteration: number };
+export type BomStatusEntry = { action: "archived" | "reactivated" | "rejected" | "restored"; at: string; reason?: string };
 export type SavedMaterialList = MaterialListImport & {
   id: number; projectId: number; version?: BomVersion; archived?: boolean; rejected?: boolean;
+  archiveHistory?: BomStatusEntry[]; rejectionHistory?: BomStatusEntry[];
 };
 type ErpProject = { id: number; mode: ImportMode; server: string; source: ReportProject };
 const initialVersion: BomVersion = { sequence: 1, revision: 1, iteration: 1 };
@@ -286,7 +288,8 @@ export async function readBomHistory(id: number): Promise<SavedMaterialList[]> {
   } finally { db.close(); }
 }
 
-export async function setBomStatus(id: number, change: { archived: boolean } | { sequence: number; rejected: boolean }) {
+export async function setBomStatus(id: number, change: { archived: boolean; reason?: string } |
+  { sequence: number; rejected: boolean; reason?: string }) {
   const db = await openLists();
   try {
     return await new Promise<void>((resolve, reject) => {
@@ -297,6 +300,16 @@ export async function setBomStatus(id: number, change: { archived: boolean } | {
       transaction.oncomplete = () => resolve();
       transaction.onabort = () => reject(new Error(error));
 
+      const reason = change.reason?.trim().slice(0, 500) || undefined;
+      function entry(action: BomStatusEntry["action"]): BomStatusEntry {
+        return { action, at: new Date().toISOString(), reason };
+      }
+
+      function updateVersion(store: IDBObjectStore, list: SavedMaterialList, rejected: boolean) {
+        if (Boolean(list.rejected) === rejected) return;
+        store.put({ ...list, rejected, rejectionHistory: [...(list.rejectionHistory ?? []), entry(rejected ? "rejected" : "restored")] });
+      }
+
       const latest = lists.get(id);
       latest.onsuccess = () => {
         const list = latest.result as SavedMaterialList | undefined;
@@ -305,12 +318,15 @@ export async function setBomStatus(id: number, change: { archived: boolean } | {
           transaction.abort();
           return;
         }
-        if ("archived" in change) lists.put({ ...list, archived: change.archived });
-        else if (bomVersion(list).sequence === change.sequence) lists.put({ ...list, rejected: change.rejected });
+        if ("archived" in change) {
+          if (Boolean(list.archived) === change.archived) return;
+          lists.put({ ...list, archived: change.archived,
+            archiveHistory: [...(list.archiveHistory ?? []), entry(change.archived ? "archived" : "reactivated")] });
+        } else if (bomVersion(list).sequence === change.sequence) updateVersion(lists, list, change.rejected);
         else {
           const previous = history.get([id, change.sequence]);
           previous.onsuccess = () => {
-            if (previous.result) history.put({ ...previous.result, rejected: change.rejected });
+            if (previous.result) updateVersion(history, previous.result as SavedMaterialList, change.rejected);
             else {
               error = "Der Stücklistenstand wurde nicht gefunden.";
               transaction.abort();
@@ -353,14 +369,14 @@ export async function saveMaterialList(list: MaterialListImport, increment: "rev
             let version = initialVersion;
             if (previous) {
               const prior = bomVersion(previous);
-              history.add({ ...previous, version: prior });
+              history.add({ ...previous, version: prior, archiveHistory: undefined });
               version = {
                 sequence: prior.sequence + 1,
                 revision: prior.revision + (increment === "revision" ? 1 : 0),
                 iteration: increment === "revision" ? 1 : prior.iteration + 1,
               };
             }
-            const entry = { ...list, projectId, version };
+            const entry = { ...list, projectId, version, archiveHistory: previous?.archiveHistory };
             const written = lists.put(previous ? { ...entry, id: previous.id } : entry);
             written.onsuccess = () => { saved = { ...entry, id: written.result as number }; };
           };

@@ -22,6 +22,12 @@
 .project-details-dialog > header { position: sticky; top: 0; display: flex; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; background: #fff; border-bottom: 1px solid var(--line); }
 .project-details-dialog > header p { margin: .25rem 0 0; }
 .project-details-body { padding: .5rem 1.25rem 1.25rem; }
+.material-status-dialog { width: min(32rem, calc(100vw - 2rem)); }
+.material-status-dialog form { display: grid; gap: .85rem; padding: 1.25rem; }
+.material-status-dialog label { display: grid; gap: .4rem; }
+.material-status-dialog textarea { width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; color: inherit; font: inherit; resize: vertical; }
+.material-status-history p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.material-status-history li + li { margin-top: .45rem; }
 .project-fields { margin: 0; }
 .project-fields > div { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr); gap: .75rem; padding: .45rem 0; border-bottom: 1px solid var(--line); }
 .project-fields dt { font-weight: 650; overflow-wrap: anywhere; }

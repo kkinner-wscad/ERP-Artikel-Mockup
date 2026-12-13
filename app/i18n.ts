@@ -4,6 +4,11 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "Grund (optional)": "Reason (optional)",
+  "Stücklistenstatus · Verlauf": "Bill of materials status history",
+  "Status dieses Stands · Verlauf": "Status history for this version",
+  "Wieder aktiviert": "Reactivated",
+  "Wiederhergestellt": "Restored",
   "Archivierte Stücklisten anzeigen": "Show archived bills of materials",
   "Archiviert": "Archived",
   "Verworfen": "Rejected",

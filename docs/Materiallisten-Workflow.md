@@ -42,6 +42,8 @@ Der **Importkommentar** neben **Materialliste als JSON laden** ist optional. Er 
 
 **Stückliste archivieren** blendet die gesamte Stückliste aus der Standardansicht aus. Über **Archivierte Stücklisten anzeigen** kann sie geöffnet und wieder aktiviert werden. Ihre Nummer und alle Stände bleiben erhalten. Für einen erneuten Import wird sie zuerst wieder aktiviert.
 
+Beim Archivieren und Verwerfen kannst du einen optionalen Grund angeben. Im Verlauf des Stücklistenstatus bzw. des ausgewählten Stands stehen Aktion, Zeitpunkt und Grund. Wiederaktivierung und Wiederherstellung ergänzen den Verlauf um einen Eintrag. Der ursprüngliche Grund bleibt erhalten.
+
 Das Mockup verwendet diese reversiblen Aktionen. Windchill dokumentiert eine dauerhafte Löschfunktion mit Einschränkungen für einzelne Iterationen. Vault dokumentiert den Status **Obsolete** sowie die Bereinigung von Versionen nach Lebenszyklusregeln. [PTC · About Delete](https://support.ptc.com/help/windchill/r2027.0.0.0/en/Windchill_Help_Center/commonactions/CommonDeleteAbout.html), [Autodesk · BOM status](https://help.autodesk.com/cloudhelp/2026/ENU/Vault-General/files/GUID-16FB9835-A515-4123-AE9A-FCF69631BD34.htm), [Autodesk · Purge item versions](https://help.autodesk.com/cloudhelp/2025/ENU/Vault-General/files/GUID-986334F8-B790-4BA2-A445-E4AE3D02B17C.htm)
 
 ## Spalten und Verbauungen

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { readErpArticles, type ApiCall, type ErpArticle, type ImportMode } from "./article-import";
 import type { ErpProfile } from "./erp-profiles";
 import { useLanguage } from "./i18n";
@@ -10,7 +10,7 @@ import {
   activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, defaultReportMapping, erpBomNumber, erpProjectNumber,
   listElectrixProjects, listMaterialReports, mapMaterialRows, openElectrixProject, readBomHistory,
   readMaterialReport, readSavedLists, reportDataPath,
-  reportFields, reportKey, saveMaterialList, setBomStatus, type MaterialReport, type ReportMapping, type ReportProject,
+  reportFields, reportKey, saveMaterialList, setBomStatus, type BomStatusEntry, type MaterialReport, type ReportMapping, type ReportProject,
   type ReportRef, type SavedMaterialList,
 } from "./material-list";
 import "./article-import.css";
@@ -39,6 +39,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
 }) {
   const { language, t } = useLanguage();
   const reportSelectionName = useId();
+  const statusHeadingId = useId();
+  const statusDialog = useRef<HTMLDialogElement>(null);
   const [project, setProject] = useState<ReportProject | null>(null);
   const [electrixProjects, setElectrixProjects] = useState<ReportProject[] | null>(null);
   const [projectPickerOpen, setProjectPickerOpen] = useState(false);
@@ -57,6 +59,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const [historyError, setHistoryError] = useState("");
   const [selectedVersion, setSelectedVersion] = useState<number | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [statusTarget, setStatusTarget] = useState<"list" | "version">("list");
+  const [statusReason, setStatusReason] = useState("");
   const [projectFilter, setProjectFilter] = useState("");
   const [importing, setImporting] = useState(false);
   const [listsLoaded, setListsLoaded] = useState(false);
@@ -97,6 +101,13 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const versions = savedPreview ? [savedPreview, ...history] : [];
   const currentVersion = savedPreview?.archived ? undefined : versions.find(item => !item.rejected);
   const savedVersion = versions.find(item => bomVersion(item).sequence === selectedVersion) ?? currentVersion ?? savedPreview;
+  const addStatusReason = statusTarget === "list" ? !savedPreview?.archived : !savedVersion?.rejected;
+  const statusPrompt = statusTarget === "list"
+    ? addStatusReason ? "Stückliste archivieren? Alle Stände bleiben erhalten." : "Stückliste wieder aktivieren?"
+    : addStatusReason ? "Diesen Stand verwerfen? Er bleibt im Verlauf sichtbar." : "Diesen Stand wiederherstellen?";
+  const statusAction = statusTarget === "list"
+    ? addStatusReason ? "Stückliste archivieren" : "Stückliste wieder aktivieren"
+    : addStatusReason ? "Stand verwerfen" : "Stand wiederherstellen";
   const positions = useMemo(() => report
     ? mapMaterialRows(report, mapping, [...demoArticles, ...articles]) : [], [report, mapping, demoArticles, articles]);
   const selectedRef = reports.find(ref => reportKey(ref) === selected);
@@ -228,20 +239,25 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     finally { setBusy(false); }
   }
 
-  async function changeStatus(target: "list" | "version") {
+  function confirmStatus(target: "list" | "version") {
+    setStatusTarget(target);
+    setStatusReason("");
+    statusDialog.current?.showModal();
+  }
+
+  async function changeStatus() {
     if (!savedPreview || !savedVersion) return;
+    const target = statusTarget;
     const archived = !savedPreview.archived;
     const rejected = !savedVersion.rejected;
-    const prompt = target === "list"
-      ? archived ? "Stückliste archivieren? Alle Stände bleiben erhalten." : "Stückliste wieder aktivieren?"
-      : rejected ? "Diesen Stand verwerfen? Er bleibt im Verlauf sichtbar." : "Diesen Stand wiederherstellen?";
-    if (!window.confirm(t(prompt))) return;
+    const reason = addStatusReason ? statusReason : undefined;
+    statusDialog.current?.close();
     setBusy(true);
     setError("");
     setMessage("");
     try {
       const sequence = bomVersion(savedVersion).sequence;
-      await setBomStatus(savedPreview.id, target === "list" ? { archived } : { sequence, rejected });
+      await setBomStatus(savedPreview.id, target === "list" ? { archived, reason } : { sequence, rejected, reason });
       const lists = await readSavedLists(mode, server);
       setSavedLists(lists);
       setHistory([]);
@@ -264,6 +280,22 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   </label>;
 
   return <section className="page-stack article-import">
+    <dialog ref={statusDialog} className="project-details-dialog material-status-dialog" aria-labelledby={statusHeadingId}>
+      <form className="project-details-body" onSubmit={event => {
+        event.preventDefault();
+        void changeStatus();
+      }}>
+        <h3 id={statusHeadingId}>{t(statusAction)}</h3>
+        <p>{t(statusPrompt)}</p>
+        {addStatusReason && <label>{t("Grund (optional)")}
+          <textarea value={statusReason} rows={3} maxLength={500} onChange={event => setStatusReason(event.target.value)} />
+        </label>}
+        <div className="import-controls">
+          <button type="button" className="secondary" onClick={() => statusDialog.current?.close()}>{t("Abbrechen")}</button>
+          <button type="submit" className="primary" disabled={busy}>{t(statusAction)}</button>
+        </div>
+      </form>
+    </dialog>
     {workspace && <article className="panel import-section">
       <div className="import-controls">
         <button type="button" className="primary" disabled={busy} onClick={loadReports}>
@@ -393,10 +425,10 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
           <p>{new Date(savedVersion.savedAt).toLocaleString(language)}</p>
         </div>
         <div className="import-controls">
-          <button type="button" className="secondary" disabled={busy} onClick={() => changeStatus("version")}>
+          <button type="button" className="secondary" disabled={busy} onClick={() => confirmStatus("version")}>
             {t(savedVersion.rejected ? "Stand wiederherstellen" : "Stand verwerfen")}
           </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => changeStatus("list")}>
+          <button type="button" className="secondary" disabled={busy} onClick={() => confirmStatus("list")}>
             {t(savedPreview.archived ? "Stückliste wieder aktivieren" : "Stückliste archivieren")}
           </button>
         </div>
@@ -404,6 +436,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
         {savedVersion.rejected && <p className="import-warning">{t("Verworfen")}</p>}
         {historyLoaded && !savedPreview.archived && !currentVersion && <p>{t("Für diese Stückliste gibt es keinen aktiven Stand.")}</p>}
         {savedVersion.comment && <p><strong>{t("Importkommentar")}</strong> {savedVersion.comment}</p>}
+        <StatusHistory title="Stücklistenstatus · Verlauf" entries={savedPreview.archiveHistory} />
+        <StatusHistory title="Status dieses Stands · Verlauf" entries={savedVersion.rejectionHistory} />
         {historyError && <p role="alert">{t(historyError)}</p>}
       </>}
       <p>{t("{count} Reportzeilen", { count: displayedPositions.length })}</p>
@@ -463,6 +497,22 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       )}</div>
     </article>}
   </section>;
+}
+
+const statusLabels: Record<BomStatusEntry["action"], string> = {
+  archived: "Archiviert", reactivated: "Wieder aktiviert", rejected: "Verworfen", restored: "Wiederhergestellt",
+};
+
+function StatusHistory({ title, entries }: { title: string; entries?: BomStatusEntry[] }) {
+  const { t, language } = useLanguage();
+  if (!entries?.length) return null;
+  return <details className="material-status-history">
+    <summary>{t(title)}</summary>
+    <ul>{entries.slice().reverse().map(({ action, at, reason }, index) => <li key={index}>
+      <strong>{t(statusLabels[action])}</strong> · <time dateTime={at}>{new Date(at).toLocaleString(language)}</time>
+      {reason && <p>{reason}</p>}
+    </li>)}</ul>
+  </details>;
 }
 
 function projectLabel(projectId: number, project: ReportProject) {
