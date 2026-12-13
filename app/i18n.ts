@@ -4,6 +4,7 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "Verfügbare Materiallisten": "Available material lists",
   "ERP-Projektnummer": "ERP project number",
   "ERP-Stücklistennummer": "ERP BOM number",
   "ELECTRIX-Projektnummer": "ELECTRIX project number",

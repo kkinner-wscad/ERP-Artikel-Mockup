@@ -9,6 +9,10 @@
 .article-import table { width: 100%; border-collapse: collapse; }
 .article-import th, .article-import td { padding: .6rem .75rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); font-size: .875rem; }
 .article-import thead th { background: #edf2f7; }
+.article-import caption { text-align: left; font-weight: 650; padding-bottom: .45rem; }
+.material-report-option { display: flex; align-items: center; gap: .55rem; cursor: pointer; }
+.material-report-option input { margin: 0; accent-color: var(--profile-accent); }
+.material-report-selected { background: #eef4f7; }
 .article-import select { width: 100%; max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: white; color: inherit; font: inherit; }
 .article-import .import-mapping { table-layout: fixed; }
 .article-import .import-mapping th:first-child { width: 34%; }

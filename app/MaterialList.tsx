@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { readErpArticles, type ApiCall, type ErpArticle, type ImportMode } from "./article-import";
 import type { ErpProfile } from "./erp-profiles";
 import { useLanguage } from "./i18n";
@@ -35,6 +35,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   workspace?: ErpProfile;
 }) {
   const { language, t } = useLanguage();
+  const reportSelectionName = useId();
   const [project, setProject] = useState<ReportProject | null>(null);
   const [reports, setReports] = useState<ReportRef[]>([]);
   const [selected, setSelected] = useState("");
@@ -190,18 +191,31 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       </div>
       {project && <ProjectDetails project={project} projectId={matchedProject?.projectId} listId={matchedReport?.id} pending />}
       {project && !reports.length && <p>{t("Im geöffneten Projekt wurde keine Materialliste gefunden.")}</p>}
-      {!!reports.length && <div className="import-controls">
-        <label>{t("Materiallisten-Report")}<select disabled={busy} value={selected} onChange={event => {
-          setSelected(event.target.value);
-          resetResult();
-        }}>
-          <option value="">{t("Report auswählen")}</option>
-          {reports.map(item => <option key={reportKey(item)} value={reportKey(item)}>
-            {item.name} · {item.structureIdentifier || t("Hauptprojekt")}
-          </option>)}
-        </select></label>
+      {!!reports.length && <>
+        <div className="import-table-scroll"><table>
+          <caption>{t("Verfügbare Materiallisten")}</caption>
+          <thead><tr>
+            <th scope="col">{t("Materiallisten-Report")}</th>
+            <th scope="col">{t("Strukturkennzeichen")}</th>
+          </tr></thead>
+          <tbody>{reports.map(item => {
+            const key = reportKey(item);
+            const structure = item.structureIdentifier || t("Hauptprojekt");
+            return <tr key={key} className={selected === key ? "material-report-selected" : undefined}>
+              <th scope="row"><label className="material-report-option">
+                <input type="radio" name={reportSelectionName} checked={selected === key} disabled={busy}
+                  aria-label={`${item.name} · ${structure}`} onChange={() => {
+                    setSelected(key);
+                    resetResult();
+                  }} />
+                {item.name}
+              </label></th>
+              <td>{item.structureIdentifier ? <code>{item.structureIdentifier}</code> : structure}</td>
+            </tr>;
+          })}</tbody>
+        </table></div>
         <button type="button" className="primary" disabled={busy || !selectedRef} onClick={loadReport}>{t("Materialliste als JSON laden")}</button>
-      </div>}
+      </>}
       {!workspace && mode === "live" && <p><code>GET {activeProjectPath}</code> · <code>POST {reportDataPath}</code></p>}
     </article>}
     {busy && <p role="status">{t("Vorgang läuft …")}</p>}
@@ -209,6 +223,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     {message && <p role="status" className="notice success">{t(message)}</p>}
     {displayedReport && <article className="panel import-section">
       <h3>{t(savedPreview ? "Gespeicherte Stückliste" : "ERP-Stückliste · Vorschau")} · {displayedReport.name}</h3>
+      <p>{t("Strukturkennzeichen")} <strong>{displayedReport.structureIdentifier || t("Hauptprojekt")}</strong></p>
       {savedPreview && <>
         <ProjectDetails project={savedPreview.project} projectId={savedPreview.projectId} listId={savedPreview.id} />
         <p>{new Date(savedPreview.savedAt).toLocaleString(language === "de" ? "de-DE" : "en-GB")}</p>
