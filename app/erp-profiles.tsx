@@ -4,16 +4,17 @@ import type { ComponentType, ReactNode } from "react";
 import { useLanguage, type Language } from "./i18n";
 import "./erp-profiles.css";
 
-export type View = "dashboard" | "parts" | "actions" | "projects" | "bom" | "api" | "settings" | "import" | "help";
+export type View = "dashboard" | "parts" | "actions" | "projects" | "bom" | "api" | "settings" | "import" | "help" | "integration";
 export type ProfileId = keyof typeof erpProfiles;
 type NavItem = { view: View; label: string };
 type NavProps = { items: NavItem[]; current: View; onNavigate: (view: View) => void };
+type NavigatorProps = NavProps & { profileLabel: string };
 type Profile = {
   id: string;
   label: string;
   brand: string;
   navigation: NavItem[];
-  Navigation: ComponentType<NavProps>;
+  Navigation: ComponentType<NavigatorProps>;
   Shell: ComponentType<ShellProps>;
   itemNumber: string;
   itemNumberEnglish?: string;
@@ -28,26 +29,41 @@ function Tabs({ items, current, onNavigate }: NavProps) {
     aria-current={current === view ? "page" : undefined} onClick={() => onNavigate(view)}>{t(label)}</button>);
 }
 
-function PlmNavigator(props: NavProps) {
+function NavigationGroups({ profileLabel, ...props }: NavigatorProps) {
   const { t } = useLanguage();
-  return <aside className="profile-navigator"><strong>{t("Navigator")}</strong>
-    <nav aria-label={t("Navigator")}><Tabs {...props} /></nav>
+  return <>
+    <nav className="profile-nav-group" aria-labelledby="profile-nav-heading">
+      <h2 id="profile-nav-heading">{t(profileLabel)}</h2>
+      <div className="profile-nav-items"><Tabs {...props} /></div>
+    </nav>
+    <nav className="profile-nav-group profile-nav-integration" aria-labelledby="integration-nav-heading">
+      <h2 id="integration-nav-heading">WSCAD / ELECTRIX</h2>
+      <div className="profile-nav-items"><Tabs {...props} items={integrationNavigation} /></div>
+    </nav>
+  </>;
+}
+
+function PlmNavigator(props: NavigatorProps) {
+  const { t } = useLanguage();
+  return <aside className="profile-navigator" aria-label={t("Navigator")}>
+    <strong>{t("Navigator")}</strong>
+    <NavigationGroups {...props} />
   </aside>;
 }
 
-function ErpNavigation(props: NavProps) {
-  const { t } = useLanguage();
-  return <nav className="profile-tabs" aria-label={t("Module")}><Tabs {...props} /></nav>;
+function ErpNavigation(props: NavigatorProps) {
+  return <div className="profile-tabs"><NavigationGroups {...props} /></div>;
 }
 
-function VaultNavigation(props: NavProps) {
+function VaultNavigation(props: NavigatorProps) {
   const { t } = useLanguage();
-  return <aside className="profile-navigator vault-navigator">
-    <nav aria-label={t("Navigationsfenster")}><Tabs {...props} /></nav>
+  return <aside className="profile-navigator vault-navigator" aria-label={t("Navigationsfenster")}>
+    <NavigationGroups {...props} />
   </aside>;
 }
 
 const integrationNavigation: NavItem[] = [
+  { view: "integration", label: "Integrationsübersicht" },
   { view: "import", label: "Erstimport aus ELECTRIX" },
   { view: "actions", label: "ELECTRIX-Aufrufe" },
   { view: "projects", label: "ELECTRIX-Projekte" },
@@ -62,7 +78,7 @@ export const erpProfiles = {
     catalog: { presentation: "information", details: "Details", panelTitle: "Teile-Informationsseite", recordAction: "Informationen anzeigen" },
     navigation: [
       { view: "dashboard", label: "Startseite" }, { view: "parts", label: "Ordnerinhalt" },
-      ...integrationNavigation, { view: "help", label: "Hilfe" },
+      { view: "help", label: "Begriffshilfe" },
     ],
   },
   vault: {
@@ -71,7 +87,7 @@ export const erpProfiles = {
     catalog: { presentation: "preview", details: "Allgemein", panelTitle: "Vorschaufenster", recordAction: "Artikel auswählen" },
     navigation: [
       { view: "parts", label: "Stammdaten" }, { view: "dashboard", label: "Übersicht" },
-      ...integrationNavigation, { view: "help", label: "Hilfe" },
+      { view: "help", label: "Begriffshilfe" },
     ],
   },
   erp: {
@@ -80,9 +96,7 @@ export const erpProfiles = {
     catalog: { presentation: "inline", details: "Details", panelTitle: "Artikeldetails", recordAction: "Artikeldetails anzeigen" },
     navigation: [
       { view: "dashboard", label: "Übersicht" }, { view: "parts", label: "Artikelstamm" },
-      { view: "import", label: "Erstimport" }, { view: "actions", label: "Direkte Aufrufe" },
-      { view: "projects", label: "Projekte" }, { view: "bom", label: "Stücklisten" },
-      { view: "api", label: "API-Konsole" }, { view: "settings", label: "Verbindung" }, { view: "help", label: "Hilfe" },
+      { view: "help", label: "Begriffshilfe" },
     ],
   },
 } satisfies Record<string, Profile>;
@@ -105,6 +119,8 @@ type ShellProps = {
 function ProfileShell({ profile, view, onNavigate, onProfileChange, onLanguageChange, connectionLabel, onToggleConnection, children }: ShellProps) {
   const Navigation = profile.Navigation;
   const { language, t } = useLanguage();
+  const profilePage = profile.navigation.find(item => item.view === view);
+  const page = profilePage ?? integrationNavigation.find(item => item.view === view);
   return (
     <div className={"profile-shell profile-" + profile.id}>
       <header className="profile-header">
@@ -124,12 +140,13 @@ function ProfileShell({ profile, view, onNavigate, onProfileChange, onLanguageCh
               <option value="en" lang="en">English</option>
             </select>
           </label>
-          <button type="button" className="secondary" onClick={onToggleConnection}>{connectionLabel}</button>
+          <button type="button" className="secondary" onClick={onToggleConnection}>ELECTRIX · {connectionLabel}</button>
         </div>
       </header>
-      <Navigation items={profile.navigation} current={view} onNavigate={onNavigate} />
+      <Navigation profileLabel={profile.label} items={profile.navigation} current={view} onNavigate={onNavigate} />
       <main className="workspace profile-content">
-        <h1 className="profile-page-title">{t(profile.navigation.find(item => item.view === view)?.label ?? "")}</h1>
+        <p className="profile-page-area">{profilePage ? t(profile.label) : "WSCAD / ELECTRIX"}</p>
+        <h1 className="profile-page-title">{t(page?.label ?? "")}</h1>
         {children}
       </main>
     </div>

@@ -4,6 +4,8 @@ export type Language = "de" | "en";
 export const LanguageContext = createContext<Language>("de");
 
 const english: Record<string, string> = {
+  "Begriffshilfe": "Terminology help",
+  "Integrationsübersicht": "Integration overview",
   "Startseite": "Home page",
   "Ordnerinhalt": "Folder Contents",
   "Stammdaten": "Item Master",
