@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Benutzerhandbuch zum ERP-Artikel-Mockup für WSCAD ELECTRIX">
+  <title>Benutzerhandbuch · ERP-Artikel-Mockup</title>
+  <style>
+    :root { color-scheme: light; --ink: #152938; --muted: #435967; --accent: #185a56; --line: #cdd9dc; --paper: #fff; --wash: #eff5f5; }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: 1.25rem; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.65 system-ui, sans-serif; }
+    a { color: var(--accent); text-underline-offset: .18em; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .skip { position: absolute; top: .6rem; left: .6rem; padding: .5rem; background: var(--paper); transform: translateY(-200%); }
+    .skip:focus { transform: none; }
+    .wrap { width: min(72rem, 100% - 2.5rem); margin-inline: auto; }
+    .hero { border-bottom: 1px solid var(--line); background: var(--wash); padding: 2rem 0 2.4rem; }
+    .hero small { color: var(--accent); font-weight: 700; }
+    h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+    h1 { font-size: clamp(2rem, 5vw, 3.25rem); margin: .35rem 0 .7rem; }
+    .hero p { color: var(--muted); margin: 0; max-width: 46rem; }
+    .layout { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); gap: clamp(1.25rem, 5vw, 4rem); padding-block: 1.75rem 3rem; }
+    nav { align-self: start; position: sticky; top: 1.25rem; border-inline-start: 2px solid var(--line); padding-inline-start: .9rem; }
+    nav ul { list-style: none; padding: 0; margin: .4rem 0 0; }
+    nav li + li { margin-top: .3rem; }
+    nav a { display: block; }
+    main { min-width: 0; }
+    main section + section { margin-top: 2.2rem; padding-top: 1.55rem; border-top: 1px solid var(--line); }
+    h2 { font-size: clamp(1.45rem, 4vw, 1.85rem); margin: 0 0 .7rem; }
+    h3 { font-size: 1.13rem; margin: 1.2rem 0 .45rem; }
+    p, ol, ul { margin: .6rem 0; }
+    li + li { margin-top: .3rem; }
+    .table { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-block: .6rem; }
+    th, td { padding: .55rem .65rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    thead th { background: var(--wash); }
+    code { font-size: .9em; overflow-wrap: anywhere; }
+    .note { background: var(--wash); border-inline-start: .25rem solid var(--accent); padding: .65rem .85rem; margin-block: .85rem; }
+    details { border-bottom: 1px solid var(--line); padding: .55rem 0; }
+    summary { cursor: pointer; font-weight: 650; }
+    @media (max-width: 50rem) {
+      .layout { grid-template-columns: 1fr; }
+      nav { position: static; }
+      nav ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .3rem .85rem; }
+      nav li + li { margin-top: 0; }
+    }
+    @media print {
+      body { font-size: 10pt; }
+      .wrap { width: 100%; }
+      .hero { padding: .5rem 0; background: none; }
+      .layout { display: block; padding-block: .5rem; }
+      nav, .skip { display: none; }
+      main section + section { margin-top: 1.2rem; padding-top: .7rem; }
+      h2, h3, summary { break-after: avoid; }
+      tr { break-inside: avoid; }
+      details > * { content-visibility: visible; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#start">Zum Inhalt</a>
+  <header class="hero">
+    <div class="wrap">
+      <small>WSCAD ELECTRIX · ERP-Artikel-Mockup</small>
+      <h1>Benutzerhandbuch</h1>
+      <p>Artikelstammdaten übernehmen, ELECTRIX-Aufrufe testen und Projektstücklisten mit ihren Versionen verwalten.</p>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav aria-label="Inhaltsverzeichnis">
+      <strong>Inhalt</strong>
+      <ul>
+        <li><a href="#start">Start und Verbindung</a></li>
+        <li><a href="#oberflaeche">Oberfläche</a></li>
+        <li><a href="#erstimport">Artikel-Erstimport</a></li>
+        <li><a href="#artikel">Artikelstamm</a></li>
+        <li><a href="#projekte">ELECTRIX-Projekte</a></li>
+        <li><a href="#stuecklisten">Projektstücklisten</a></li>
+        <li><a href="#verlauf">Versionen und Status</a></li>
+        <li><a href="#direkt">Direkte Artikelaktionen</a></li>
+        <li><a href="#konsole">API-Konsole</a></li>
+        <li><a href="#hilfe">Fehlerbehebung</a></li>
+      </ul>
+    </nav>
+    <main>
+      <section id="start">
+        <h2>Start und Verbindung</h2>
+        <ol>
+          <li>Unter Windows <code>ERP-Artikel-Mockup-starten.cmd</code> doppelklicken. Das Startskript öffnet das Mockup unter <a href="http://localhost:3010/">localhost:3010</a>. Für den Start auf einem Rechner ohne vorbereitete Laufzeit werden Node.js ab 22.13 und pnpm benötigt.</li>
+          <li>Für einen Probelauf unter <strong>WSCAD / ELECTRIX → Verbindung</strong> die <strong>Simulation</strong> wählen. Sie bietet Beispielartikel, Demo-Quellen und eine Demo-Stückliste.</li>
+          <li>Für echte API-Aufrufe ELECTRIX starten und in <strong>Verbindung</strong> die lokale Serveradresse eintragen. Der Vorgabewert ist <code>http://localhost:10384</code>.</li>
+          <li>Den <strong>API-Zugriffstoken</strong> leer lassen, wenn der ELECTRIX-INI-Schalter den tokenlosen Zugriff erlaubt. Verlangt der Build einen Token, diesen eintragen und <strong>Verbindung prüfen</strong> klicken. Bei Erfolg wechselt das Mockup in den Live-Modus. Der Token wird in der Browsersitzung gehalten.</li>
+        </ol>
+        <p>Das Mockup läuft lokal und erfordert keine ChatGPT-Anmeldung. Es unterstützt lokale ELECTRIX-Adressen unter <code>localhost</code>, <code>127.0.0.1</code> und <code>::1</code>. Der Mockup-Port und der ELECTRIX-API-Port sind getrennt.</p>
+        <p class="note">Artikelimporte, Projektstücklisten und ihre Historie liegen im Browserspeicher. Demo und Live haben eigene Bestände. Für den gewohnten Bestand denselben Browser, dasselbe Browserprofil und dieselbe App-Adresse verwenden. Die Profile simulieren die Bedienung von Windchill und Vault. Die Übernahme speichert im Mockup.</p>
+      </section>
+
+      <section id="oberflaeche">
+        <h2>Oberfläche und Begriffshilfe</h2>
+        <p>Über <strong>Oberfläche</strong> wechselst du zwischen drei Profilen. <strong>Sprache</strong> schaltet die App unabhängig davon zwischen Deutsch und Englisch um.</p>
+        <div class="table"><table>
+          <thead><tr><th scope="col">Profil</th><th scope="col">Artikel öffnen</th><th scope="col">ERP-Nummer und Bezeichnung</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">PTC Windchill</th><td><strong>Ordnerinhalt</strong>, dann die Nummer zur Teile-Informationsseite wählen.</td><td>Nummer, Name</td></tr>
+            <tr><th scope="row">Autodesk Vault Professional</th><td><strong>Stammdaten</strong>, dann die Artikelnummer für das Vorschaufenster wählen.</td><td>Artikelnummer, Titel, Beschreibung</td></tr>
+            <tr><th scope="row">ERP · Listenansicht</th><td><strong>Artikelstamm</strong>, dann die TeileID für die Artikeldetails wählen.</td><td>TeileID, Bezeichnung</td></tr>
+          </tbody>
+        </table></div>
+        <p>Unter <strong>Begriffshilfe</strong> findest du die deutschen und englischen Begriffe samt Quellen und je eine Mapping-Tabelle für Windchill und Vault. Dort sind dokumentierte Standardfelder und konfigurierbare Zielfelder gekennzeichnet. Die Navigation <strong>WSCAD / ELECTRIX</strong> enthält die Importquellen, Aufrufe und Verbindungseinstellungen. <strong>Projektstücklisten</strong> liegt im jeweiligen ERP-Bereich.</p>
+      </section>
+
+      <section id="erstimport">
+        <h2>Artikelbestand aus ELECTRIX übernehmen</h2>
+        <p>Den Erstimport startest du ausdrücklich für jede relevante Quelle. Damit befüllst du den ERP-Artikelstamm, bevor er künftig als führender Bestand dient. Beim Öffnen eines anderen ELECTRIX-Projekts kann sich die aktive Artikeldatenbank ändern.</p>
+        <ol>
+          <li><strong>Erstimport aus ELECTRIX</strong> öffnen und eine Quelle wählen.
+            <ul>
+              <li><strong>SQLite-Datei</strong> über <strong>Zum Import aus einer SQLite-Datei</strong> oder direkt über <strong>SQLite-Datei auswählen</strong> laden. Verwende eine konsistente Datenbankkopie, etwa eine ELECTRIX-Sicherung oder einen vollständigen SQLite-Snapshot. Die Datei wird lokal im Browser gelesen. Dieser Weg funktioniert ohne API-Verbindung und übernimmt in den Live-Bestand.</li>
+              <li><strong>API</strong> im Live-Modus über <strong>Quelle über API laden</strong> wählen. Der ELECTRIX-Build muss die Artikeldatenbank-Endpunkte bereitstellen. Prüfe den angezeigten Datenbanknamen vor der Übernahme.</li>
+              <li><strong>Demo</strong> über <strong>Projekt A</strong> oder <strong>Projekt B</strong> und <strong>Quelle laden</strong> ausführen.</li>
+            </ul>
+          </li>
+          <li>Unter <strong>Felder zuordnen</strong> prüfen, aus welchem ELECTRIX-Feld Name bzw. Titel, Hersteller, Bestellnummer und weitere ERP-Felder gefüllt werden. <strong>Nicht übernehmen</strong> lässt das jeweilige Zielfeld aus.</li>
+          <li><strong>Importvorschau erstellen</strong>. Sie zeigt neue und identische Artikel, Konflikte sowie fehlerhafte Zeilen. Die ELECTRIX-Artikelnummer dient beim Vergleich als Schlüssel und behält führende Nullen.</li>
+          <li><strong>Neue Artikel übernehmen</strong> speichert nur neue Zeilen. Ein identischer Artikel wird übersprungen. Bei einem Konflikt zeigt die Vorschau die Abweichung und der gespeicherte Artikel bleibt bestehen.</li>
+        </ol>
+        <p>Beim SQLite-Import stehen zusätzliche Quellfelder und verknüpfte Informationen in den Artikeldetails unter <strong>ELECTRIX</strong>, etwa Zusatzattribute, mehrsprachige Texte und Referenzen auf Symbole und 3D-Modelle. Die referenzierten Bibliotheks- und Modelldateien bleiben in der Quelle.</p>
+        <p><strong>Konflikt ausprobieren.</strong> In der Simulation zuerst Projekt A importieren und dann Projekt B in der Vorschau prüfen. Bei Artikel <code>002397</code> unterscheiden sich die Preise der beiden Quellen.</p>
+        <p><strong>Beispielartikel entfernen.</strong> Unter <strong>Erstimport aus ELECTRIX → Demo-Artikeldaten löschen</strong> den zweiten Bestätigungsschritt ausführen. Die Aktion leert die Demo-Artikel im Browser einschließlich importierter Demo-Artikel. Echte Datei- und API-Importe liegen im Live-Bestand.</p>
+      </section>
+
+      <section id="artikel">
+        <h2>Artikelstamm durchsuchen und anpassen</h2>
+        <ul>
+          <li>Nach ERP-Nummer, ELECTRIX-Artikelnummer oder einem importierten Feldwert suchen. Im Windchill-Profil lassen sich die angezeigten Artikel zusätzlich über die Ordner eingrenzen.</li>
+          <li>Einen angezeigten Spaltenkopf einmal für aufsteigende und erneut für absteigende Sortierung anklicken.</li>
+          <li>Zum Verschieben den Spaltenkopf ziehen oder bei fokussiertem Spaltenkopf <kbd>Alt</kbd> + <kbd>←</kbd> bzw. <kbd>Alt</kbd> + <kbd>→</kbd> drücken. Das Mockup speichert die Reihenfolge je Profil und Ansicht.</li>
+          <li>Die ERP-Nummer öffnet die Details. Die ELECTRIX-Artikelnummer bleibt separat sichtbar. Das Mockup vergibt Nummern für Demo-Artikel ab <code>100001</code> und für importierte Artikel ab <code>200001</code>.</li>
+        </ul>
+      </section>
+
+      <section id="projekte">
+        <h2>ELECTRIX-Projekte finden und öffnen</h2>
+        <p>Unter <strong>WSCAD / ELECTRIX → ELECTRIX-Projekte</strong> auf <strong>Echte Projekte laden</strong> klicken. <strong>Projektdetails</strong> in einer Zeile zeigt die verfügbaren Projektdaten, einschließlich verschachtelter Anlagen-, Hersteller- und Kundendaten. Zum Öffnen in ELECTRIX die Zeile auswählen und <strong>Ausgewähltes Projekt öffnen</strong> klicken.</p>
+        <p>Im Live-Modus zeigt der Kopf von <strong>Projektstücklisten</strong> das aktuell geöffnete Projekt automatisch an. Die Anzeige wird bei Rückkehr zum Browser aktualisiert. Der Button <strong>Projektdetails</strong> im Kopf öffnet dessen Daten.</p>
+        <p>Wenn du ein anderes Projekt brauchst, wähle <strong>ELECTRIX-Projekte laden</strong>. Suche nach dem Namen, prüfe bei Bedarf <strong>Projektdetails</strong> und klicke <strong>Projekt öffnen</strong>. Beim bereits geöffneten Projekt wählst du <strong>Für Import verwenden</strong>. Du kannst die Auswahl jederzeit erneut laden.</p>
+      </section>
+
+      <section id="stuecklisten">
+        <h2>Materialliste als Projektstückliste übernehmen</h2>
+        <ol>
+          <li>Ein Projekt mit einem vorhandenen Materiallisten-Report in ELECTRIX öffnen oder über die Projektauswahl übernehmen. Falls es bereits offen ist, wähle unter <strong>Projektstücklisten</strong> direkt <strong>Aus ELECTRIX importieren</strong>.</li>
+          <li>Nach einer Projektauswahl auf <strong>Reports des geöffneten Projekts laden</strong> klicken. Unter <strong>Verfügbare Materiallisten</strong> den gewünschten Report anhand von Name und Strukturkennzeichen wählen. <strong>Hauptprojekt</strong> bezeichnet einen Report mit leerem Strukturkennzeichen. Ein Teilprojekt kann zum Beispiel <code>=A1+ST</code> haben.</li>
+          <li>Optional einen <strong>Importkommentar</strong> erfassen und <strong>Materialliste als JSON laden</strong> klicken. Das Mockup lädt den gewählten Report auf Abruf. Die Auswertung nutzt die Reportkonfiguration des Projekts und lässt den lokalen ELECTRIX-Report unverändert.</li>
+          <li>In der Vorschau die <strong>Reportspalten zuordnen</strong>. Prüfe Artikelnummer und Menge sowie bei Bedarf Einheit, Referenzkennzeichen, AOK, Symbolname und Symboltext. Die Vorschau zeigt fehlende Artikelnummern und fehlende Treffer im ERP-Artikelstamm. Unter <strong>Originalspalten aus ELECTRIX</strong> kannst du die gelieferten Werte prüfen.</li>
+          <li><strong>Als ERP-Stückliste übernehmen</strong> klicken. Der Import speichert die Originalzeilen und die ERP-Zuordnungen. Gespeicherte Stücklisten lassen sich nach ERP-Projekt filtern und über ihre Nummer öffnen.</li>
+        </ol>
+        <p>Der erste Import vergibt fortlaufende ERP-Kennungen wie <code>PRJ-000001</code> für das Projekt und <code>BOM-000001</code> für die Stückliste. Weitere Reports desselben Projekts erhalten eine eigene Stücklistennummer. Die ELECTRIX-Projekt-ID verknüpft die Quelle mit dem ERP-Projekt.</p>
+        <p class="note">AOK und Symboltexte lassen sich zuordnen, wenn der Report sie als eigene Spalten liefert. <strong>BMK mit Strukturkennzeichen</strong> kann als vollständiges Referenzkennzeichen dienen. Jede gelieferte Reportzeile bleibt erhalten. Bei einem bereits gruppierten Report übernimmt das Mockup die gelieferte Menge. Für einzelne Verbauungen benötigt es entsprechende Quellzeilen oder strukturierte Vorkommensdaten.</p>
+        <p>Der Abruf steht auch unter <strong>WSCAD / ELECTRIX → ELECTRIX-Materialliste</strong> zur Verfügung. In der Simulation startest du über <strong>Demo-Stückliste importieren</strong>.</p>
+      </section>
+
+      <section id="verlauf">
+        <h2>Versionen und Status verwalten</h2>
+        <p>Ein bestätigter Wiederholungsimport erzeugt einen neuen Stand unter derselben Stücklistennummer, auch bei identischen Daten. Der Importkommentar wird mit diesem Stand gespeichert.</p>
+        <div class="table"><table>
+          <thead><tr><th scope="col">Profil</th><th scope="col">Beispiel beim Wiederholungsimport</th><th scope="col">Frühere Stände öffnen</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Windchill und ERP-Listenansicht</th><td><strong>Als neue Iteration übernehmen</strong> erhöht die Iteration von <code>A.1</code> auf <code>A.2</code>.</td><td>Versionsverlauf</td></tr>
+            <tr><th scope="row">Vault</th><td><strong>Als neue Revision übernehmen</strong> erhöht die Revision von <code>A</code> auf <code>B</code>.</td><td>Revisionsverlauf</td></tr>
+          </tbody>
+        </table></div>
+        <p>Die Profile teilen denselben Verlauf. In der Auswahl siehst du die gespeicherten Stände und ihre Importkommentare.</p>
+        <ul>
+          <li><strong>Stand verwerfen</strong> markiert die gewählte Iteration oder Revision als verworfen. Die jüngste verbleibende Version wird aktuell. Über <strong>Stand wiederherstellen</strong> kannst du die Markierung zurücknehmen.</li>
+          <li><strong>Stückliste archivieren</strong> blendet die ganze Stückliste aus der Standardansicht aus. Über <strong>Archivierte Stücklisten anzeigen</strong> kannst du sie erneut öffnen. <strong>Stückliste wieder aktivieren</strong> macht sie für einen weiteren Import verfügbar.</li>
+          <li>Für beide Aktionen kannst du einen <strong>Grund (optional)</strong> eingeben. Im <strong>Stücklistenstatus · Verlauf</strong> bzw. <strong>Status dieses Stands · Verlauf</strong> stehen Aktion, Datum, Uhrzeit und Grund. Diese Einträge bleiben nach Wiederaktivierung oder Wiederherstellung erhalten.</li>
+        </ul>
+      </section>
+
+      <section id="direkt">
+        <h2>Direkte Artikelaktionen testen</h2>
+        <ol>
+          <li><strong>WSCAD / ELECTRIX → ELECTRIX-Aufrufe → Existenz prüfen</strong> wählen, ELECTRIX-Artikelnummer eintragen und <strong>Jetzt prüfen</strong> klicken. Die Existenzprüfung ist optional.</li>
+          <li>Unter <strong>Neu anlegen</strong> Artikelnummer, Bezeichnung, Hersteller und die weiteren gewünschten Felder eintragen. <strong>Jetzt direkt anlegen</strong> führt den Aufruf sofort aus.</li>
+          <li>Unter <strong>Ändern</strong> die angezeigten Angaben ergänzen und <strong>Jetzt direkt ändern</strong> wählen. Das Formular verlangt derzeit eine <strong>Part-ID</strong> für den geplanten Änderungsaufruf.</li>
+        </ol>
+        <p>Die HTTP-Antwort steht neben dem Formular. In der Simulation bedeutet <code>201 Created</code> angelegt, <code>200 OK</code> gefunden oder geändert, <code>404</code> nicht gefunden und <code>409 Conflict</code> Artikelnummer bereits vorhanden. Für einen Dublettentest nach dem Löschen der Beispieldaten zuerst einen Demoartikel anlegen und dann dieselbe Nummer erneut verwenden.</p>
+        <p class="note">Live-Aufrufe gehen an den eingestellten ELECTRIX-Build. Geplante Schreib-Endpunkte sind vom Build abhängig. Die Prüfung in diesem Formular ruft <code>GET /api/v1/parts</code> auf. Für den Bestand der aktiven Artikeldatenbank ist der <a href="#erstimport">Artikel-Erstimport</a> der passende Einstieg.</p>
+      </section>
+
+      <section id="konsole">
+        <h2>API-Konsole verwenden</h2>
+        <p>Unter <strong>WSCAD / ELECTRIX → API-Konsole</strong> kannst du nach Endpoint, HTTP-Methode oder Bereich filtern. Wähle eine Operation, ergänze Platzhalter und Query-Parameter im Pfad und trage bei Bedarf den JSON-Body ein. <strong>Request direkt ausführen</strong> zeigt die Antwort an. Über <strong>Kopieren</strong> lässt sie sich übernehmen.</p>
+        <p><strong>Vorhanden</strong> bezeichnet Einträge im mitgelieferten OpenAPI-Katalog. <strong>Geplant</strong> kennzeichnet die vorgesehenen Erweiterungen. Die Simulation liefert Testantworten. Im Live-Modus hängt die Verfügbarkeit vom gestarteten Build ab.</p>
+      </section>
+
+      <section id="hilfe">
+        <h2>Wenn etwas fehlt oder fehlschlägt</h2>
+        <details open>
+          <summary>Das Startskript findet Node.js oder pnpm nicht.</summary>
+          <p>Prüfe, ob die vorbereitete Laufzeit oder Node.js ab 22.13 und pnpm auf dem Rechner verfügbar sind. Wenn Port <code>3010</code> belegt ist, prüfe, ob das Mockup schon läuft. Dann kannst du die bestehende <a href="http://localhost:3010/">lokale Anwendung</a> öffnen.</p>
+        </details>
+        <details open>
+          <summary>Live-Aufrufe schlagen fehl oder melden HTTP 401.</summary>
+          <p>Prüfe, ob ELECTRIX und seine API laufen und ob die Serveradresse stimmt. Bei HTTP 401 den Token oder die INI-Einstellung für tokenlosen Zugriff prüfen und die Verbindung erneut testen.</p>
+        </details>
+        <details open>
+          <summary>Die Artikelquelle oder der Materiallisten-Report wird nicht gefunden.</summary>
+          <p>Prüfe den geöffneten Projektkontext, die aktive Datenbank und den verwendeten ELECTRIX-Build. Beim Datei-Erstimport kannst du eine konsistente SQLite-Kopie auch ohne API-Verbindung verwenden. Für Stücklisten muss im geöffneten Projekt ein Materiallisten-Report vorhanden sein.</p>
+        </details>
+        <details open>
+          <summary>Gespeicherte Daten erscheinen nicht.</summary>
+          <p>Prüfe Browserprofil, App-Adresse und Demo- oder Live-Modus. Für Stücklisten gehören auch die konfigurierte ELECTRIX-Serveradresse und der Projektfilter zur Ansicht. Bei archivierten Listen zusätzlich <strong>Archivierte Stücklisten anzeigen</strong> einschalten.</p>
+        </details>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

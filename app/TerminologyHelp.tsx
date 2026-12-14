@@ -133,6 +133,13 @@ export default function TerminologyHelp({ activeProfile }: { activeProfile: Prof
   return (
     <section className="page-stack terminology-help">
       <article className="panel import-section">
+        <h2>{t("Benutzerhandbuch")}</h2>
+        <p>{t("Anleitung für Start, Artikelimport und Projektstücklisten.")}</p>
+        <a href="/benutzerhandbuch.html" target="_blank" rel="noreferrer">
+          {t("Benutzerhandbuch öffnen (Deutsch)")}
+        </a>
+      </article>
+      <article className="panel import-section">
         <h2>{t("Begriffe der Systemprofile")}</h2>
         <p>{t("Die Hilfe zeigt die bestätigten Bezeichnungen auf Deutsch und Englisch und verlinkt die Quellen.")}</p>
         <div className="terminology-controls">

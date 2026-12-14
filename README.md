@@ -1,6 +1,10 @@
 # ERP Control – ELECTRIX API POC/MVP
 
-Eigenständige, lokal laufende Oberfläche für die direkte Integration eines führenden ERP-Systems mit der WSCAD ELECTRIX API. Es gibt keinen Synchronisationslauf und keine Zwischendatenbank: Eine ERP-Aktion erzeugt unmittelbar einen API-Aufruf und erhält unmittelbar die ELECTRIX-Antwort.
+Eigenständige, lokal laufende Testoberfläche für die direkte Integration eines führenden ERP-Systems mit der WSCAD ELECTRIX API. Direkte Aktionen rufen die API unmittelbar auf. Importierte Artikel und Stücklisten werden als ERP-Testbestand im Browser gespeichert.
+
+## Benutzerhandbuch
+
+Die [HTML-Anleitung](public/benutzerhandbuch.html) ist in der laufenden App unter **Begriffshilfe → Benutzerhandbuch** verfügbar. Sie lässt sich auch als lokale Datei öffnen.
 
 ## Funktionsumfang
 
@@ -8,9 +12,9 @@ Eigenständige, lokal laufende Oberfläche für die direkte Integration eines f�
 - Artikelnummer prüfen sowie Artikel direkt anlegen oder ändern
 - Konfliktfall `409 PART_ALREADY_EXISTS` reproduzierbar testen
 - echte ELECTRIX-Projekte laden und öffnen
-- vorhandenen Materiallisten-Report als Ausgangspunkt für einen ERP-Stücklistenworkflow verwenden
-- alle 95 vorhandenen OpenAPI-Operationen in der API-Konsole auswählen und lokal ausführen
-- geplante Parts-Endpoints anhand des Overlay-Vertrags im Demo- oder Live-Modus aufrufen
+- Artikelstamm per SQLite-Datei oder über die Artikeldatenbank-API übernehmen
+- vorhandene Materiallisten als JSON abrufen und als lokale ERP-Projektstücklisten mit Historie verwalten
+- vorhandene und geplante Operationen in der API-Konsole auswählen und testen
 
 ## Start
 
@@ -18,7 +22,7 @@ Eigenständige, lokal laufende Oberfläche für die direkte Integration eines f�
 
 ## Erstimport und Oberflächenprofile
 
-Über **Oberfläche** zwischen **PTC Windchill**, **Autodesk Vault Professional** und der generischen **ERP-Listenansicht** wechseln. **Sprache** schaltet unabhängig zwischen Deutsch und Englisch um. **Hilfe** enthält das zweisprachige Glossar mit den Quellen zum jeweiligen Systemprofil.
+Über **Oberfläche** zwischen **PTC Windchill**, **Autodesk Vault Professional** und der generischen **ERP-Listenansicht** wechseln. **Sprache** schaltet unabhängig zwischen Deutsch und Englisch um. **Begriffshilfe** enthält das zweisprachige Glossar mit den Quellen zum jeweiligen Systemprofil.
 
 1. **Erstimport aus ELECTRIX** bzw. **Erstimport** öffnen.
 2. **Quelle laden**, Felder zuordnen und die Vorschau erstellen.
@@ -43,8 +47,8 @@ Die lokale Proxy-Route akzeptiert ausschließlich `localhost`, `127.0.0.1` oder 
 - `docs/quellen/ERP-Parts-API-Userstory.txt`: bereitgestellte API-User-Story
 - `docs/Direkte-Artikelaufrufe.md`: Direktaufrufe, Statuscodes und MVP-Abgrenzung
 - `docs/quellen/WSCAD-Artikel-API-Direkte-Datenbankintegration.md`: fachliche Ausgangsanforderung
-- `docs/Materiallisten-Workflow.md`: Stücklistenübergabe und offene API-Frage
+- `docs/Materiallisten-Workflow.md`: Stücklistenübergabe, Nummernkreise und Versionsverwaltung
 
 ## Materiallisten-Workflow
 
-Der vorhandene Endpoint `POST /api/v1/reports/generate-material-list-excel-report` startet die Reporterzeugung und liefert `TaskDetails`. Da die OpenAPI keine Struktur für den erzeugten Dateiverweis dokumentiert, simuliert der Mockup die anschließende ERP-Übernahme. Für einen vollständig automatisierten Live-Betrieb wird ein abrufbarer Report-Artefakt-Verweis oder ein strukturierter Stücklisten-Endpoint benötigt.
+Unter **Projektstücklisten** lassen sich vorhandene Reports des geöffneten Projekts auswählen. `POST /api/v1/reports/data` liefert die Materialliste als JSON. Die Übernahme speichert die Originalzeilen und die ERP-Zuordnung lokal. Wiederholungsimporte ergänzen den Versionsverlauf. [Materiallisten-Workflow](docs/Materiallisten-Workflow.md)
