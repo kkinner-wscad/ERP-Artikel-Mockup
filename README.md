@@ -4,7 +4,7 @@ Eigenständige, lokal laufende Testoberfläche für die direkte Integration eine
 
 ## Benutzerhandbuch
 
-Die [HTML-Anleitung](public/benutzerhandbuch.html) ist in der laufenden App unter **Begriffshilfe → Benutzerhandbuch** verfügbar. Sie lässt sich auch als lokale Datei öffnen.
+Die HTML-Anleitung gibt es auf [Deutsch](public/benutzerhandbuch.html) und [Englisch](public/user-guide.html). **Begriffshilfe → Benutzerhandbuch** öffnet die zur aktuellen App-Sprache passende Fassung. Beide Fassungen lassen sich auch als lokale Datei öffnen. Die Pflege der Handbücher ist in den [Projektregeln](AGENTS.md) festgehalten.
 
 ## Funktionsumfang
 

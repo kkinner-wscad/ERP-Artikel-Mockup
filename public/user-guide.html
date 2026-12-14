@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="User guide for the WSCAD ELECTRIX ERP article mockup">
+  <title>User guide · ERP article mockup</title>
+  <link rel="alternate" hreflang="de" href="benutzerhandbuch.html">
+  <link rel="stylesheet" href="user-guide.css">
+</head>
+<body>
+  <a class="skip" href="#start">Skip to content</a>
+  <header class="hero">
+    <div class="wrap">
+      <a class="guide-language" href="benutzerhandbuch.html" lang="de" hreflang="de">Deutsch</a>
+      <small>WSCAD ELECTRIX · ERP article mockup</small>
+      <h1>User guide</h1>
+      <p>Import article master data, test ELECTRIX requests, and manage project bills of materials and their versions.</p>
+    </div>
+  </header>
+  <div class="wrap layout">
+    <nav aria-label="Table of contents">
+      <strong>Contents</strong>
+      <ul>
+        <li><a href="#start">Setup and connection</a></li>
+        <li><a href="#oberflaeche">Interface</a></li>
+        <li><a href="#erstimport">Initial article import</a></li>
+        <li><a href="#artikel">Article master</a></li>
+        <li><a href="#projekte">ELECTRIX projects</a></li>
+        <li><a href="#stuecklisten">Project bills of materials</a></li>
+        <li><a href="#verlauf">Versions and status</a></li>
+        <li><a href="#direkt">Direct article operations</a></li>
+        <li><a href="#konsole">API console</a></li>
+        <li><a href="#hilfe">Troubleshooting</a></li>
+      </ul>
+    </nav>
+    <main>
+      <section id="start">
+        <h2>Setup and connection</h2>
+        <ol>
+          <li>On Windows, double-click <code>ERP-Artikel-Mockup-starten.cmd</code>. The script opens the mockup at <a href="http://localhost:3010/">localhost:3010</a>. A computer without a configured runtime needs Node.js 22.13 or later and pnpm.</li>
+          <li>For a trial run, go to <strong>WSCAD / ELECTRIX → Connection</strong> and select <strong>Simulation</strong>. It provides sample articles, demo sources, and a sample bill of materials.</li>
+          <li>To make live API requests, start ELECTRIX and enter the local <strong>Server address</strong> under <strong>Connection</strong>. The default address is <code>http://localhost:10384</code>.</li>
+          <li>Leave <strong>API access token</strong> blank if the ELECTRIX INI setting enables tokenless access. If the build requires a token, enter it. Click <strong>Check connection</strong>. If the check succeeds, the mockup enters live mode. The browser keeps the token for the current session.</li>
+        </ol>
+        <p>The mockup runs locally without a ChatGPT sign-in. It supports local ELECTRIX addresses on <code>localhost</code>, <code>127.0.0.1</code>, and <code>::1</code>. The mockup and the ELECTRIX API run on separate ports.</p>
+        <p class="note">Imported articles, project bills of materials, and their history are stored in the browser. Demo and live mode have separate inventories. Use the same browser, browser profile, and app address to access your saved data. The Windchill and Vault profiles simulate their respective interfaces. Importing saves data in the mockup.</p>
+      </section>
+
+      <section id="oberflaeche">
+        <h2>Interface and terminology help</h2>
+        <p>Use <strong>Interface</strong> to switch among the three profiles. Use <strong>Language</strong> to switch the app between German and English independently of the profile.</p>
+        <div class="table"><table>
+          <thead><tr><th scope="col">Profile</th><th scope="col">Open an article</th><th scope="col">ERP number and description</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">PTC Windchill</th><td>Open <strong>Folder Contents</strong>, then select the number to open the <strong>Part Information Page</strong>.</td><td>Number, Name</td></tr>
+            <tr><th scope="row">Autodesk Vault Professional</th><td>Open <strong>Item Master</strong>, then select the item number to see the <strong>Preview Pane</strong>.</td><td>Item Number, Title, Description</td></tr>
+            <tr><th scope="row">ERP · List view</th><td>Open <strong>Article master</strong>, then select the item ID to see the article details.</td><td>Item ID, Description</td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>Terminology help</strong> lists the German and English terms and their sources. It also provides separate mapping tables for Windchill and Vault, with documented standard fields and configurable target fields identified. The <strong>WSCAD / ELECTRIX</strong> navigation contains import sources, requests, and connection settings. <strong>Project bills of materials</strong> is in each ERP profile’s own navigation.</p>
+      </section>
+
+      <section id="erstimport">
+        <h2>Import the article master from ELECTRIX</h2>
+        <p>Start the initial import explicitly for each source you need. This populates the ERP article master before it becomes the authoritative inventory. Opening a different ELECTRIX project may change the active article database.</p>
+        <ol>
+          <li>Open <strong>Initial import from ELECTRIX</strong> and choose a source.
+            <ul>
+              <li><strong>SQLite file.</strong> Choose <strong>Import from a SQLite file</strong> or go directly to <strong>Select SQLite file</strong>. Use a consistent database copy, such as an ELECTRIX backup or a complete SQLite snapshot. The browser reads the file locally. This option works without an API connection and imports into the live inventory.</li>
+              <li><strong>API.</strong> In live mode, click <strong>Load source via API</strong>. The ELECTRIX build must provide the article database endpoints. Check the displayed database name before confirming the import.</li>
+              <li><strong>Demo.</strong> Select <strong>Project A</strong> or <strong>Project B</strong> and click <strong>Load source</strong>.</li>
+            </ul>
+          </li>
+          <li>Under <strong>Map fields</strong>, check which ELECTRIX fields populate the ERP name or title, manufacturer, order number, and other fields. Select <strong>Do not import</strong> to skip a target field.</li>
+          <li>Click <strong>Create import preview</strong>. The preview shows new and identical articles, conflicts, and invalid rows. The comparison uses the ELECTRIX article number as the key and preserves leading zeros.</li>
+          <li>Click <strong>Import &lt;count&gt; new articles</strong> to save the new rows. Identical articles are skipped. For a conflict, the preview shows the difference and the stored article stays as it is.</li>
+        </ol>
+        <p>A SQLite import includes additional source fields and linked information under <strong>ELECTRIX</strong> in the article details. Examples include additional attributes, multilingual text, and references to symbols and 3D models. The referenced library and model files stay at the source.</p>
+        <p><strong>Try an import conflict.</strong> In Simulation, import Project A and then preview Project B. Article <code>002397</code> has a different price in the two sources.</p>
+        <p><strong>Remove sample articles.</strong> Under <strong>Initial import from ELECTRIX → Delete demo article data</strong>, select <strong>Confirm deletion</strong>. This clears the browser’s demo articles, including imported demo articles. Real file and API imports are stored in the live inventory.</p>
+      </section>
+
+      <section id="artikel">
+        <h2>Search and customize the article table</h2>
+        <ul>
+          <li>Search by ERP number, ELECTRIX article number, or an imported field value. In the Windchill profile, use folders to narrow the results further.</li>
+          <li>Click a column header once to sort in ascending order, then click again for descending order.</li>
+          <li>Drag a column header to move it. You can also focus the header and press <kbd>Alt</kbd> + <kbd>←</kbd> or <kbd>Alt</kbd> + <kbd>→</kbd>. The mockup saves the order per profile and view.</li>
+          <li>Select the ERP number to open the details. The ELECTRIX article number is shown separately. The mockup assigns demo article numbers starting at <code>100001</code> and imported article numbers starting at <code>200001</code>.</li>
+        </ul>
+      </section>
+
+      <section id="projekte">
+        <h2>Find and open ELECTRIX projects</h2>
+        <p>Go to <strong>WSCAD / ELECTRIX → ELECTRIX projects</strong> and click <strong>Load live projects</strong>. Use <strong>Project details</strong> in a row to see the available project data, including nested plant, manufacturer, and customer fields. To open a project in ELECTRIX, select its row and click <strong>Open selected project</strong>.</p>
+        <p>In live mode, the top of <strong>Project bills of materials</strong> shows the currently open ELECTRIX project automatically. The display refreshes when you return to the browser. Click <strong>Project details</strong> in the header to view its data.</p>
+        <p>To choose a different project, click <strong>Load ELECTRIX projects</strong>. Search by name, check <strong>Project details</strong> if needed, and click <strong>Open project</strong>. For the project that is already open, select <strong>Use for import</strong>. You can reload the project picker at any time.</p>
+      </section>
+
+      <section id="stuecklisten">
+        <h2>Import a material list as a project bill of materials</h2>
+        <ol>
+          <li>Open a project that has a material list report in ELECTRIX or use the project picker. If the project is already open, choose <strong>Import from ELECTRIX</strong> under <strong>Project bills of materials</strong>.</li>
+          <li>After using the project picker, click <strong>Load reports from the open project</strong>. Under <strong>Available material lists</strong>, choose the report by its name and structure identifier. <strong>Main project</strong> represents an empty structure identifier. A subproject might use <code>=A1+ST</code>.</li>
+          <li>Enter an optional <strong>Import comment</strong> and click <strong>Load material list as JSON</strong>. This fetches the selected report on demand using the project’s report configuration. The local ELECTRIX report stays as it is.</li>
+          <li>In the preview, open <strong>Map report columns</strong>. Check the article number and quantity and, where needed, the unit, reference designation, AOK, symbol name, and symbol text. The preview flags rows with missing article numbers or no matching ERP article. Use <strong>Original columns from ELECTRIX</strong> to review the supplied values.</li>
+          <li>Click <strong>Import as ERP BOM</strong>. The import saves the original rows and their ERP mappings. You can filter saved bills of materials by ERP project and open them by number.</li>
+        </ol>
+        <p>The first import assigns sequential ERP identifiers such as <code>PRJ-000001</code> for the project and <code>BOM-000001</code> for the bill of materials. Other reports in the same project get their own BOM numbers. The ELECTRIX project ID links the source to the ERP project.</p>
+        <p class="note">You can map AOK and symbol texts if the report supplies them as separate columns. The ELECTRIX column <strong lang="de">BMK mit Strukturkennzeichen</strong> can provide the full reference designation. The mockup preserves each report row and uses the supplied quantity for grouped rows. Individual occurrences require separate source rows or structured occurrence data.</p>
+        <p>You can also retrieve reports under <strong>WSCAD / ELECTRIX → ELECTRIX material list</strong>. In Simulation, start with <strong>Import sample bill of materials</strong>.</p>
+      </section>
+
+      <section id="verlauf">
+        <h2>Manage versions and status</h2>
+        <p>Each confirmed reimport creates a new version under the same BOM number, even when the data is identical. The mockup saves the import comment with that version.</p>
+        <div class="table"><table>
+          <thead><tr><th scope="col">Profile</th><th scope="col">Example reimport</th><th scope="col">Open earlier versions</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Windchill and ERP list view</th><td><strong>Import as a new iteration</strong> advances the iteration from <code>A.1</code> to <code>A.2</code>.</td><td>Version history</td></tr>
+            <tr><th scope="row">Vault</th><td><strong>Import as a new revision</strong> advances the revision from <code>A</code> to <code>B</code>.</td><td>Revision history</td></tr>
+          </tbody>
+        </table></div>
+        <p>The profiles share the same history. The selector shows the stored versions and their import comments.</p>
+        <ul>
+          <li><strong>Reject version</strong> marks the selected iteration or revision as rejected. The latest remaining version becomes current. Select <strong>Restore version</strong> to reverse the rejection.</li>
+          <li><strong>Archive bill of materials</strong> hides the entire BOM from the default view. Use <strong>Show archived bills of materials</strong> to open it again. Select <strong>Reactivate bill of materials</strong> before importing it again.</li>
+          <li>Both actions accept a <strong>Reason (optional)</strong>. <strong>Bill of materials status history</strong> and <strong>Status history for this version</strong> show the action, date, time, and reason. These entries stay visible after reactivation or restoration.</li>
+        </ul>
+      </section>
+
+      <section id="direkt">
+        <h2>Test direct article operations</h2>
+        <ol>
+          <li>Go to <strong>WSCAD / ELECTRIX → ELECTRIX requests → 1 · Check existence</strong>, enter the ELECTRIX article number, and click <strong>Check now</strong>. The existence check is optional.</li>
+          <li>Under <strong>2 · Create</strong>, enter the article number, description, manufacturer, and any other required values. Click <strong>Create now</strong> to send the request immediately.</li>
+          <li>Under <strong>3 · Update</strong>, provide the values shown in the form and click <strong>Update now</strong>. The form currently requires a <strong>Part-ID</strong> for the planned update request.</li>
+        </ol>
+        <p>The HTTP response appears next to the form. In Simulation, <code>201 Created</code> means the article was created, <code>200 OK</code> means it was found or updated, <code>404</code> means it was not found, and <code>409 Conflict</code> means the article number already exists. To test a duplicate after clearing the sample data, create a demo article and then use the same number again.</p>
+        <p class="note">Live requests go to the configured ELECTRIX build. Availability of planned write endpoints depends on that build. The check in this form calls <code>GET /api/v1/parts</code>. Use the <a href="#erstimport">initial article import</a> to inspect the inventory of the active article database.</p>
+      </section>
+
+      <section id="konsole">
+        <h2>Use the API console</h2>
+        <p>Go to <strong>WSCAD / ELECTRIX → API Console</strong> and filter by endpoint, method, or area. Select an operation, fill in placeholders and query parameters in the path, and enter a JSON body if needed. Click <strong>Run request</strong> to see the response. <strong>Copy</strong> copies it to the clipboard.</p>
+        <p><strong>Available</strong> marks operations in the bundled OpenAPI catalog. <strong>Planned</strong> marks proposed extensions. Simulation returns test responses. In live mode, availability depends on the running build.</p>
+      </section>
+
+      <section id="hilfe">
+        <h2>Troubleshooting</h2>
+        <details open>
+          <summary>The startup script cannot find Node.js or pnpm.</summary>
+          <p>Check that the configured runtime is available, or that Node.js 22.13 or later and pnpm are installed. If port <code>3010</code> is in use, check whether the mockup is already running. If it is, open the existing <a href="http://localhost:3010/">local app</a>.</p>
+        </details>
+        <details open>
+          <summary>Live requests fail or return HTTP 401.</summary>
+          <p>Check that ELECTRIX and its API are running and that the server address is correct. If you see HTTP 401, check the token or the INI setting for tokenless access, then test the connection again.</p>
+        </details>
+        <details open>
+          <summary>The article source or material list report cannot be found.</summary>
+          <p>Check the open project, the active database, and the ELECTRIX build. You can use a consistent SQLite copy for the initial file import without an API connection. For bills of materials, the open project must contain a material list report.</p>
+        </details>
+        <details open>
+          <summary>Saved data is missing from the view.</summary>
+          <p>Check the browser profile, app address, and whether you are in demo or live mode. The BOM view also uses the configured ELECTRIX server address and project filter. To find archived lists, select <strong>Show archived bills of materials</strong>.</p>
+        </details>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

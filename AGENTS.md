@@ -1,5 +1,5 @@
 # ERP-Artikel-Mockup
 
-Bei jeder Änderung am Projekt prüfen, ob sie Bedienung, Start, Verbindungsaufbau, Begriffe, sichtbare Meldungen, Datenhaltung oder Funktionsumfang betrifft. Die betroffenen Abschnitte des [Benutzerhandbuchs](public/benutzerhandbuch.html) im selben Commit aktualisieren. Menüpfade und Schaltflächen anhand der tatsächlichen Oberfläche prüfen. Reine interne Änderungen erfordern eine Prüfung auf Aktualität.
+Bei jeder Änderung am Projekt prüfen, ob sie Bedienung, Start, Verbindungsaufbau, Begriffe, sichtbare Meldungen, Datenhaltung oder Funktionsumfang betrifft. Die betroffenen Abschnitte des [deutschen Handbuchs](public/benutzerhandbuch.html) und des [englischen Handbuchs](public/user-guide.html) im selben Commit aktualisieren. Beide Fassungen sollen denselben Funktionsumfang und dieselben Voraussetzungen beschreiben. Menüpfade und Schaltflächen mit der tatsächlichen Oberfläche in der jeweiligen Sprache abgleichen. Reine interne Änderungen erfordern eine Prüfung auf Aktualität.
 
-Das HTML-Handbuch muss direkt als Datei und über **Begriffshilfe → Benutzerhandbuch** lesbar sein. Fachverträge und QA-Notizen bleiben unter `docs/`. In der Benutzerhilfe den verfügbaren Funktionsumfang des Mockups und die Voraussetzungen des jeweiligen ELECTRIX-Builds beschreiben.
+Beide HTML-Handbücher müssen direkt als Dateien lesbar sein und den Sprachwechsel anbieten. **Begriffshilfe → Benutzerhandbuch** öffnet die Fassung zur gewählten App-Sprache. Fachverträge und QA-Notizen bleiben unter `docs/`.

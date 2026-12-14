@@ -135,8 +135,8 @@ export default function TerminologyHelp({ activeProfile }: { activeProfile: Prof
       <article className="panel import-section">
         <h2>{t("Benutzerhandbuch")}</h2>
         <p>{t("Anleitung für Start, Artikelimport und Projektstücklisten.")}</p>
-        <a href="/benutzerhandbuch.html" target="_blank" rel="noreferrer">
-          {t("Benutzerhandbuch öffnen (Deutsch)")}
+        <a href={language === "en" ? "/user-guide.html" : "/benutzerhandbuch.html"} target="_blank" rel="noreferrer">
+          {t("Benutzerhandbuch öffnen")}
         </a>
       </article>
       <article className="panel import-section">
