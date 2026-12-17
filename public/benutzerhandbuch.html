@@ -38,7 +38,7 @@
       <section id="start">
         <h2>Start und Verbindung</h2>
         <ol>
-          <li>Unter Windows <code>ERP-Artikel-Mockup-starten.cmd</code> doppelklicken. Das Startskript öffnet das Mockup unter <a href="http://localhost:3010/">localhost:3010</a>. Für den Start auf einem Rechner ohne vorbereitete Laufzeit werden Node.js ab 22.13 und pnpm benötigt.</li>
+          <li>Unter Windows <code>ERP-Artikel-Mockup-starten.cmd</code> doppelklicken. Das Startskript nutzt das installierte Node.js und pnpm oder die lokal verfügbare Codex-Laufzeit. Falls Projektpakete fehlen, installiert es sie automatisch. Beim ersten Start kann es etwas dauern, bis sich das Mockup unter <a href="http://localhost:3010/">localhost:3010</a> öffnet.</li>
           <li>Für einen Probelauf unter <strong>WSCAD / ELECTRIX → Verbindung</strong> die <strong>Simulation</strong> wählen. Sie bietet Beispielartikel, Demo-Quellen und eine Demo-Stückliste.</li>
           <li>Für echte API-Aufrufe ELECTRIX starten und in <strong>Verbindung</strong> die lokale Serveradresse eintragen. Der Vorgabewert ist <code>http://localhost:10384</code>.</li>
           <li>Den <strong>API-Zugriffstoken</strong> leer lassen, wenn der ELECTRIX-INI-Schalter den tokenlosen Zugriff erlaubt. Verlangt der Build einen Token, diesen eintragen und <strong>Verbindung prüfen</strong> klicken. Bei Erfolg wechselt das Mockup in den Live-Modus. Der Token wird in der Browsersitzung gehalten.</li>
@@ -151,7 +151,7 @@
         <h2>Wenn etwas fehlt oder fehlschlägt</h2>
         <details open>
           <summary>Das Startskript findet Node.js oder pnpm nicht.</summary>
-          <p>Prüfe, ob die vorbereitete Laufzeit oder Node.js ab 22.13 und pnpm auf dem Rechner verfügbar sind. Wenn Port <code>3010</code> belegt ist, prüfe, ob das Mockup schon läuft. Dann kannst du die bestehende <a href="http://localhost:3010/">lokale Anwendung</a> öffnen.</p>
+          <p>Falls keine lokale Codex-Laufzeit verfügbar ist, installiere Node.js ab 22.13 und pnpm. Wenn Port <code>3010</code> belegt ist, prüfe, ob das Mockup schon läuft. Dann kannst du die bestehende <a href="http://localhost:3010/">lokale Anwendung</a> öffnen.</p>
         </details>
         <details open>
           <summary>Live-Aufrufe schlagen fehl oder melden HTTP 401.</summary>
