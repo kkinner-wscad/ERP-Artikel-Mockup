@@ -38,7 +38,7 @@
       <section id="start">
         <h2>Setup and connection</h2>
         <ol>
-          <li>On Windows, double-click <code>ERP-Artikel-Mockup-starten.cmd</code>. The script uses the installed Node.js and pnpm or the locally available Codex runtime. It installs any missing project packages. On first startup, it may take a moment for the mockup to open at <a href="http://localhost:3010/">localhost:3010</a>.</li>
+          <li>On Windows, double-click <code>ERP-Artikel-Mockup-starten.cmd</code>. The script also looks for Node.js in your Windows user profile. It uses pnpm to install missing project packages and downloads pnpm through npm if needed. It prepares the application and opens it at <a href="http://localhost:3010/">localhost:3010</a>. Double-click again to open the existing instance.</li>
           <li>For a trial run, go to <strong>WSCAD / ELECTRIX → Connection</strong> and select <strong>Simulation</strong>. It provides sample articles, demo sources, and a sample bill of materials.</li>
           <li>To make live API requests, start ELECTRIX and enter the local <strong>Server address</strong> under <strong>Connection</strong>. The default address is <code>http://localhost:10384</code>.</li>
           <li>Leave <strong>API access token</strong> blank if the ELECTRIX INI setting enables tokenless access. If the build requires a token, enter it. Click <strong>Check connection</strong>. If the check succeeds, the mockup enters live mode. The browser keeps the token for the current session.</li>
@@ -150,8 +150,8 @@
       <section id="hilfe">
         <h2>Troubleshooting</h2>
         <details open>
-          <summary>The startup script cannot find Node.js or pnpm.</summary>
-          <p>If a local Codex runtime is unavailable, install Node.js 22.13 or later and pnpm. If port <code>3010</code> is in use, check whether the mockup is already running. If it is, open the existing <a href="http://localhost:3010/">local app</a>.</p>
+          <summary>The startup script cannot find Node.js.</summary>
+          <p>Install Node.js 22.13 or later with npm if the local Codex runtime is also unavailable. If the startup script reports that port <code>3010</code> is in use, check which program is using it.</p>
         </details>
         <details open>
           <summary>Live requests fail or return HTTP 401.</summary>
