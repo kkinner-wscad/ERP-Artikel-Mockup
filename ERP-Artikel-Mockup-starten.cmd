@@ -44,17 +44,24 @@ if errorlevel 1 (
   exit /b 1
 )
 
-start "ERP Artikel Mockup - Server" cmd /d /k node_modules\.bin\vinext.cmd start --hostname localhost --port %APP_PORT%
-
 echo ERP Artikel Mockup wird gestartet ...
-for /l %%I in (1,1,30) do (
-  powershell -NoProfile -Command "try{$r=Invoke-WebRequest -UseBasicParsing 'http://localhost:%APP_PORT%/' -TimeoutSec 3; if($r.Content -like '*<title>ERP Control Center*'){exit 0}}catch{}; exit 1"
-  if not errorlevel 1 goto :open_browser
-  timeout /t 1 /nobreak >nul
-)
+powershell.exe -NoProfile -Command ^
+  "$ErrorActionPreference = 'Stop';" ^
+  "$server = Start-Process -FilePath $env:ERP_NODE -ArgumentList 'node_modules/vinext/dist/cli.js','start','--hostname','localhost','--port',$env:APP_PORT -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -RedirectStandardOutput 'work\server.log' -RedirectStandardError 'work\server-error.log' -PassThru;" ^
+  "$ready = $false; $deadline = (Get-Date).AddSeconds(30);" ^
+  "try { while (!$server.HasExited -and (Get-Date) -lt $deadline) {" ^
+  "  if (Get-NetTCPConnection -LocalPort $env:APP_PORT -State Listen -OwningProcess $server.Id -ErrorAction SilentlyContinue) {" ^
+  "    $response = $null; try { $response = Invoke-WebRequest -UseBasicParsing ('http://localhost:' + $env:APP_PORT + '/') -TimeoutSec 3 } catch {};" ^
+  "    if ($response.Content -like '*<title>ERP Control Center*') {" ^
+  "      @{ id = $server.Id; started = $server.StartTime.ToUniversalTime().ToFileTimeUtc() } | ConvertTo-Json -Compress | Set-Content -LiteralPath 'work\server.json' -Encoding ASCII;" ^
+  "      $ready = $true; exit 0" ^
+  "    }" ^
+  "  }; Start-Sleep -Milliseconds 500" ^
+  "}; exit 1 } finally { if (!$ready -and !$server.HasExited) { $server.Kill() } }"
+if not errorlevel 1 goto :open_browser
 
-echo Der lokale Server konnte nicht rechtzeitig gestartet werden.
-echo Bitte die Meldung im Fenster "ERP Artikel Mockup - Server" pruefen.
+echo Der lokale Server konnte nicht gestartet werden.
+echo Details stehen in work\server-error.log und work\server.log.
 pause
 exit /b 1
 
@@ -93,6 +100,7 @@ exit /b 1
 if not exist "%~1\node.exe" exit /b 1
 "%~1\node.exe" -e "const [major, minor] = process.versions.node.split('.').map(Number); process.exit(major > 22 || major === 22 && minor >= 13 ? 0 : 1)" >nul 2>&1
 if errorlevel 1 exit /b 1
+set "ERP_NODE=%~f1\node.exe"
 set "PATH=%~f1;%PATH%"
 exit /b 0
 

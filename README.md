@@ -18,7 +18,7 @@ Die HTML-Anleitung gibt es auf [Deutsch](public/benutzerhandbuch.html) und [Engl
 
 ## Start
 
-`ERP-Artikel-Mockup-starten.cmd` doppelklicken. Anschließend öffnet sich `http://localhost:3010`. Es ist keine ChatGPT-Anmeldung erforderlich.
+`ERP-Artikel-Mockup-starten.cmd` doppelklicken. Anschließend öffnet sich `http://localhost:3010` und der Server läuft im Hintergrund. `ERP-Artikel-Mockup-beenden.cmd` beendet ihn. Es ist keine ChatGPT-Anmeldung erforderlich.
 
 ## Erstimport und Oberflächenprofile
 

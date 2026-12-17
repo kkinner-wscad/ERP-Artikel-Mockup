@@ -43,6 +43,7 @@
           <li>To make live API requests, start ELECTRIX and enter the local <strong>Server address</strong> under <strong>Connection</strong>. The default address is <code>http://localhost:10384</code>.</li>
           <li>Leave <strong>API access token</strong> blank if the ELECTRIX INI setting enables tokenless access. If the build requires a token, enter it. Click <strong>Check connection</strong>. If the check succeeds, the mockup enters live mode. The browser keeps the token for the current session.</li>
         </ol>
+        <p>The startup window closes when the app is ready. The local server keeps running in the background when you close the browser tab. Double-click <code>ERP-Artikel-Mockup-beenden.cmd</code> to stop it.</p>
         <p>The mockup runs locally without a ChatGPT sign-in. It supports local ELECTRIX addresses on <code>localhost</code>, <code>127.0.0.1</code>, and <code>::1</code>. The mockup and the ELECTRIX API run on separate ports.</p>
         <p class="note">Imported articles, project bills of materials, and their history are stored in the browser. Demo and live mode have separate inventories. Use the same browser, browser profile, and app address to access your saved data. The Windchill and Vault profiles simulate their respective interfaces. Importing saves data in the mockup.</p>
       </section>
@@ -152,6 +153,10 @@
         <details open>
           <summary>The startup script cannot find Node.js.</summary>
           <p>Install Node.js 22.13 or later with npm if the local Codex runtime is also unavailable. If the startup script reports that port <code>3010</code> is in use, check which program is using it.</p>
+        </details>
+        <details>
+          <summary>The local server fails to start.</summary>
+          <p>Find the server logs in <code>work\server-error.log</code> and <code>work\server.log</code> inside the project folder.</p>
         </details>
         <details open>
           <summary>Live requests fail or return HTTP 401.</summary>

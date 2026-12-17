@@ -43,6 +43,7 @@
           <li>Für echte API-Aufrufe ELECTRIX starten und in <strong>Verbindung</strong> die lokale Serveradresse eintragen. Der Vorgabewert ist <code>http://localhost:10384</code>.</li>
           <li>Den <strong>API-Zugriffstoken</strong> leer lassen, wenn der ELECTRIX-INI-Schalter den tokenlosen Zugriff erlaubt. Verlangt der Build einen Token, diesen eintragen und <strong>Verbindung prüfen</strong> klicken. Bei Erfolg wechselt das Mockup in den Live-Modus. Der Token wird in der Browsersitzung gehalten.</li>
         </ol>
+        <p>Nach dem Start schließt sich das Startfenster. Der lokale Server läuft im Hintergrund, auch wenn der Browsertab geschlossen wird. Mit einem Doppelklick auf <code>ERP-Artikel-Mockup-beenden.cmd</code> lässt er sich beenden.</p>
         <p>Das Mockup läuft lokal und erfordert keine ChatGPT-Anmeldung. Es unterstützt lokale ELECTRIX-Adressen unter <code>localhost</code>, <code>127.0.0.1</code> und <code>::1</code>. Der Mockup-Port und der ELECTRIX-API-Port sind getrennt.</p>
         <p class="note">Artikelimporte, Projektstücklisten und ihre Historie liegen im Browserspeicher. Demo und Live haben eigene Bestände. Für den gewohnten Bestand denselben Browser, dasselbe Browserprofil und dieselbe App-Adresse verwenden. Die Profile simulieren die Bedienung von Windchill und Vault. Die Übernahme speichert im Mockup.</p>
       </section>
@@ -152,6 +153,10 @@
         <details open>
           <summary>Das Startskript findet Node.js nicht.</summary>
           <p>Installiere Node.js ab 22.13 mit npm, falls auch die lokale Codex-Laufzeit fehlt. Meldet das Startskript, dass Port <code>3010</code> belegt ist, prüfe, welches Programm ihn verwendet.</p>
+        </details>
+        <details>
+          <summary>Der lokale Server startet nicht.</summary>
+          <p>Die Servermeldungen stehen im Projektordner in <code>work\server-error.log</code> und <code>work\server.log</code>.</p>
         </details>
         <details open>
           <summary>Live-Aufrufe schlagen fehl oder melden HTTP 401.</summary>
