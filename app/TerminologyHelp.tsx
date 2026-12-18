@@ -55,11 +55,20 @@ const vaultOccurrences = {
   title: "Autodesk · Instance Properties and Vault",
   url: "https://help.autodesk.com/cloudhelp/2026/ENU/Vault-General/files/GUID-26DB79EC-957B-4A11-A260-5D3359662904.htm",
 };
+const experienceDashboard = {
+  title: "Dassault Systèmes · 3DDashboard",
+  url: "https://3dswym.3dexperience.3ds.com/wiki/3dexperience-platform-user-s-community/3ddashboard_173",
+};
+const experienceNumbering = {
+  title: "Dassault Systèmes · Part Number Definition in ENOVIA",
+  url: "https://www.3ds.com/products/enovia/blog/part-number-definition-enovia",
+};
 
-function ArticleMappingHelp({ profileId }: { profileId: "plm" | "vault" }) {
+function ArticleMappingHelp({ profileId }: { profileId: Exclude<ProfileId, "erp"> }) {
   const { t, language } = useLanguage();
   const profile: ErpProfile = erpProfiles[profileId];
-  const standardFields = profileId === "vault" ? ["description", "longDescription"] : ["description"];
+  const standardFields = profileId === "plm" ? ["description"] : ["description", "longDescription"];
+  const references = profileId === "experience" ? [experienceNumbering] : profileId === "vault" ? [vaultDe, vaultEn] : [windchillStructure, windchillPart];
   const number = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
   return <article className="panel import-section">
     <h3>{t("Feldzuordnung für den SQLite-Erstimport")} · {profile.label}</h3>
@@ -77,8 +86,7 @@ function ArticleMappingHelp({ profileId }: { profileId: "plm" | "vault" }) {
         </tr>)}
       </tbody>
     </table></div>
-    <p>{t("Quellen")} · {profileId === "vault" ? <><a href={vaultDe.url}>{vaultDe.title}</a> · <a href={vaultEn.url}>{vaultEn.title}</a></>
-      : <><a href={windchillStructure.url}>{windchillStructure.title}</a> · <a href={windchillPart.url}>{windchillPart.title}</a></>}</p>
+    <p>{t("Quellen")} · {references.map((source, index) => <span key={source.url}>{index > 0 && " · "}<a href={source.url}>{source.title}</a></span>)}</p>
   </article>;
 }
 
@@ -115,9 +123,19 @@ const erpTerms: Term[] = [
     note: ["Bezeichnungen dieser Simulation für die Artikelliste und den Namen im ERP.", "Labels used by this simulation for the article list and the ERP article name."], references: [] },
 ];
 
+const experienceTerms: Term[] = [
+  { concept: ["Arbeitsoberfläche", "Workspace"], wording: ["3DDashboard · Widget", "3DDashboard · Widget"],
+    note: ["Das 3DDashboard enthält Registerkarten mit Widgets. Im Mockup zeigen die Widgets die Artikelliste und die Eigenschaften der Auswahl.", "A 3DDashboard contains tabs with widgets. The mockup uses widgets for the item list and the selected item's properties."], references: [experienceDashboard] },
+  { concept: ["Objekt und Kennung", "Object and identifier"], wording: ["Engineering Item · Enterprise Item Number", "Engineering Item · Enterprise Item Number"],
+    note: ["Die Enterprise Item Number (EIN) ist eine konfigurierbare Kennung. Im Mockup dient die vorhandene sechsstellige ERP-Nummer als EIN.", "The Enterprise Item Number (EIN) is a configurable identifier. The mockup displays its existing six-digit ERP number as the EIN."], references: [experienceNumbering] },
+  { concept: ["Objekttitel", "Object title"], wording: ["Titel", "Title"],
+    note: ["Titel ist ein eigenes Feld. Im Mockup enthält es die übernommene Bezeichnung des Artikels.", "Title is a separate field. The mockup displays the imported item name in this field."], references: [experienceNumbering] },
+];
+
 const groups = {
   plm: { title: "PTC Windchill", terms: windchillTerms },
   vault: { title: "Autodesk Vault Professional", terms: vaultTerms },
+  experience: { title: "3DEXPERIENCE", terms: experienceTerms },
   erp: { title: "ERP · Listenansicht", terms: erpTerms },
 };
 
@@ -168,7 +186,7 @@ export default function TerminologyHelp({ activeProfile }: { activeProfile: Prof
         {!results.length && <p>{t("Keine passenden Begriffe gefunden.")}</p>}
       </article>
       {selected !== "erp" && <ArticleMappingHelp profileId={selected} />}
-      {selected !== "erp" && <article className="panel import-section">
+      {(selected === "plm" || selected === "vault") && <article className="panel import-section">
         <h3>{t("Geplante Übernahme von Verbauungsdaten")}</h3>
         <p>{t("AOK, Referenzkennzeichen und Symboltexte gehören zur konkreten Verwendung eines Artikels im Projekt. Eine Stücklistenposition kann mehrere Verbauungen desselben Artikels enthalten.")}</p>
         <p>{t(selected === "plm"

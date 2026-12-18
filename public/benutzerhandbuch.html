@@ -45,22 +45,24 @@
         </ol>
         <p>Nach dem Start schließt sich das Startfenster. Der lokale Server läuft im Hintergrund, auch wenn der Browsertab geschlossen wird. Mit einem Doppelklick auf <code>ERP-Artikel-Mockup-beenden.cmd</code> lässt er sich beenden.</p>
         <p>Das Mockup läuft lokal und erfordert keine ChatGPT-Anmeldung. Es unterstützt lokale ELECTRIX-Adressen unter <code>localhost</code>, <code>127.0.0.1</code> und <code>::1</code>. Der Mockup-Port und der ELECTRIX-API-Port sind getrennt.</p>
-        <p class="note">Artikelimporte, Projektstücklisten und ihre Historie liegen im Browserspeicher. Demo und Live haben eigene Bestände. Für den gewohnten Bestand denselben Browser, dasselbe Browserprofil und dieselbe App-Adresse verwenden. Die Profile simulieren die Bedienung von Windchill und Vault. Die Übernahme speichert im Mockup.</p>
+        <p class="note">Artikelimporte, Projektstücklisten und ihre Historie liegen im Browserspeicher. Demo und Live haben eigene Bestände. Für den gewohnten Bestand denselben Browser, dasselbe Browserprofil und dieselbe App-Adresse verwenden. Die Profile simulieren die Bedienung von Windchill, Vault und 3DEXPERIENCE. Die Übernahme speichert im Mockup.</p>
       </section>
 
       <section id="oberflaeche">
         <h2>Oberfläche und Begriffshilfe</h2>
-        <p>Über <strong>Oberfläche</strong> wechselst du zwischen drei Profilen. <strong>Sprache</strong> schaltet die App unabhängig davon zwischen Deutsch und Englisch um.</p>
+        <p>Über <strong>Oberfläche</strong> wechselst du zwischen vier Profilen. <strong>Sprache</strong> schaltet die App unabhängig davon zwischen Deutsch und Englisch um.</p>
         <div class="table"><table>
           <thead><tr><th scope="col">Profil</th><th scope="col">Artikel öffnen</th><th scope="col">ERP-Nummer und Bezeichnung</th></tr></thead>
           <tbody>
             <tr><th scope="row">PTC Windchill</th><td>Im <strong>Navigator</strong> den <strong>Ordnerinhalt</strong> öffnen, links einen Ordner wählen und in der Tabelle auf die <strong>Nummer</strong> klicken. <strong>Zurück zum Ordnerinhalt</strong> führt von der Teile-Informationsseite zur Liste zurück. Ein Klick auf das PTC-Logo öffnet die <strong>Startseite</strong>.</td><td>Nummer, Name</td></tr>
             <tr><th scope="row">Autodesk Vault Professional</th><td>In den <strong>Stammdaten</strong> eine Artikelzeile auswählen. Das <strong>Vorschaufenster</strong> unter der Tabelle zeigt den Artikel. <strong>Eigenschaften</strong> zeigt seine ERP-Felder und ELECTRIX-Herkunft rechts, bei schmalen Fenstern unter der Liste. <strong>Navigationsfenster</strong>, <strong>Vorschaufenster</strong> und <strong>Eigenschaften</strong> lassen sich in der Befehlsleiste ein- und ausblenden. Ein Klick auf das Vault-Logo öffnet die <strong>Übersicht</strong>.</td><td>Artikelnummer, Titel, Beschreibung</td></tr>
             <tr><th scope="row">ERP · Listenansicht</th><td><strong>Artikelstamm</strong>, dann die TeileID für die Artikeldetails wählen.</td><td>TeileID, Bezeichnung</td></tr>
+            <tr><th scope="row">3DEXPERIENCE</th><td>Den Reiter <strong>Engineering Items</strong> öffnen oder die Suche oben verwenden. Eine Artikelzeile auswählen, um <strong>Eigenschaften</strong> im zweiten Widget zu sehen. <strong>Projektstücklisten</strong> hat einen eigenen Reiter. Die ELECTRIX-Funktionen findest du im Menü <strong>WSCAD / ELECTRIX</strong>.</td><td>Enterprise Item Number, Titel</td></tr>
           </tbody>
         </table></div>
         <p>Dokumentation zu den Vorbildern für die Bedienung: <a href="https://support.ptc.com/help/windchill/plus/r13.1.2.0/en/Windchill_Help_Center/navigation/OviewFolderRefNGUI.html">PTC · Ordnerseite</a> und <a href="https://help.autodesk.com/cloudhelp/2025/DEU/Vault-General/files/GUID-7659AEA4-65F9-470C-A298-620AB2FB40B6.htm">Autodesk · Ansichten und Fenster</a>.</p>
-        <p>Unter <strong>Begriffshilfe</strong> findest du die deutschen und englischen Begriffe samt Quellen und je eine Mapping-Tabelle für Windchill und Vault. Dort sind dokumentierte Standardfelder und konfigurierbare Zielfelder gekennzeichnet. Die Navigation <strong>WSCAD / ELECTRIX</strong> enthält die Importquellen, Aufrufe und Verbindungseinstellungen. <strong>Projektstücklisten</strong> liegt im jeweiligen ERP-Bereich.</p>
+        <p>Unter <strong>Begriffshilfe</strong> findest du die deutschen und englischen Begriffe samt Quellen und je eine Mapping-Tabelle für Windchill, Vault und 3DEXPERIENCE. Dort sind dokumentierte Standardfelder und konfigurierbare Zielfelder gekennzeichnet. Die Navigation <strong>WSCAD / ELECTRIX</strong> enthält die Importquellen, Aufrufe und Verbindungseinstellungen. <strong>Projektstücklisten</strong> liegt im jeweiligen ERP-Bereich.</p>
+        <p>Die Struktur des 3DEXPERIENCE-Profils orientiert sich am <a href="https://3dswym.3dexperience.3ds.com/wiki/3dexperience-platform-user-s-community/3ddashboard_173">3DDashboard</a>. Die <a href="https://www.3ds.com/products/enovia/blog/part-number-definition-enovia">Enterprise Item Number</a> zeigt die vorhandene ERP-Nummer aus dem Mockup.</p>
       </section>
 
       <section id="erstimport">
@@ -120,7 +122,7 @@
         <div class="table"><table>
           <thead><tr><th scope="col">Profil</th><th scope="col">Beispiel beim Wiederholungsimport</th><th scope="col">Frühere Stände öffnen</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Windchill und ERP-Listenansicht</th><td><strong>Als neue Iteration übernehmen</strong> erhöht die Iteration von <code>A.1</code> auf <code>A.2</code>.</td><td>Versionsverlauf</td></tr>
+            <tr><th scope="row">Windchill, 3DEXPERIENCE und ERP-Listenansicht</th><td><strong>Als neue Iteration übernehmen</strong> erhöht die Iteration im Mockup von <code>A.1</code> auf <code>A.2</code>.</td><td>Versionsverlauf</td></tr>
             <tr><th scope="row">Vault</th><td><strong>Als neue Revision übernehmen</strong> erhöht die Revision von <code>A</code> auf <code>B</code>.</td><td>Revisionsverlauf</td></tr>
           </tbody>
         </table></div>

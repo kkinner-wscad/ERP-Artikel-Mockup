@@ -284,6 +284,22 @@ function Settings({ environment, setEnvironment, baseUrl, setBaseUrl, tokenName,
 
 function ProfileHome({ profile, go }: { profile: typeof erpProfiles[ProfileId]; go: (view: View) => void }) {
   const { t } = useLanguage();
+  if (profile.id === "experience") return <div className="experience-dashboard">
+    <section className="experience-widget">
+      <header className="experience-widget-heading"><span aria-hidden="true" /><h2>ENOVIA</h2></header>
+      <div className="experience-launchers">
+        {profile.navigation.filter(item => item.view === "parts" || item.view === "erp-bom").map(item =>
+          <button type="button" key={item.view} onClick={() => go(item.view)}>{t(item.label)} <span aria-hidden="true">›</span></button>)}
+      </div>
+    </section>
+    <section className="experience-widget">
+      <header className="experience-widget-heading"><span aria-hidden="true" /><h2>WSCAD / ELECTRIX</h2></header>
+      <div className="experience-launchers">
+        <button type="button" onClick={() => go("import")}>{t("Erstimport aus ELECTRIX")} <span aria-hidden="true">›</span></button>
+        <button type="button" onClick={() => go("settings")}>{t("Verbindung")} <span aria-hidden="true">›</span></button>
+      </div>
+    </section>
+  </div>;
   return <section className="panel">
     <div className="quick-grid">
       {profile.navigation.filter(item => item.view !== "dashboard").map(item => (

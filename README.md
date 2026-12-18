@@ -22,7 +22,7 @@ Die HTML-Anleitung gibt es auf [Deutsch](public/benutzerhandbuch.html) und [Engl
 
 ## Erstimport und Oberflächenprofile
 
-Über **Oberfläche** zwischen **PTC Windchill**, **Autodesk Vault Professional** und der generischen **ERP-Listenansicht** wechseln. **Sprache** schaltet unabhängig zwischen Deutsch und Englisch um. **Begriffshilfe** enthält das zweisprachige Glossar mit den Quellen zum jeweiligen Systemprofil.
+Über **Oberfläche** zwischen **PTC Windchill**, **Autodesk Vault Professional**, **3DEXPERIENCE** und der generischen **ERP-Listenansicht** wechseln. **Sprache** schaltet unabhängig zwischen Deutsch und Englisch um. **Begriffshilfe** enthält das zweisprachige Glossar mit den Quellen zum jeweiligen Systemprofil.
 
 1. **Erstimport aus ELECTRIX** bzw. **Erstimport** öffnen.
 2. **Quelle laden**, Felder zuordnen und die Vorschau erstellen.

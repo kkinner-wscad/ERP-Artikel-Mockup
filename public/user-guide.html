@@ -45,22 +45,24 @@
         </ol>
         <p>The startup window closes when the app is ready. The local server keeps running in the background when you close the browser tab. Double-click <code>ERP-Artikel-Mockup-beenden.cmd</code> to stop it.</p>
         <p>The mockup runs locally without a ChatGPT sign-in. It supports local ELECTRIX addresses on <code>localhost</code>, <code>127.0.0.1</code>, and <code>::1</code>. The mockup and the ELECTRIX API run on separate ports.</p>
-        <p class="note">Imported articles, project bills of materials, and their history are stored in the browser. Demo and live mode have separate inventories. Use the same browser, browser profile, and app address to access your saved data. The Windchill and Vault profiles simulate their respective interfaces. Importing saves data in the mockup.</p>
+        <p class="note">Imported articles, project bills of materials, and their history are stored in the browser. Demo and live mode have separate inventories. Use the same browser, browser profile, and app address to access your saved data. The Windchill, Vault, and 3DEXPERIENCE profiles simulate their respective interfaces. Importing saves data in the mockup.</p>
       </section>
 
       <section id="oberflaeche">
         <h2>Interface and terminology help</h2>
-        <p>Use <strong>Interface</strong> to switch among the three profiles. Use <strong>Language</strong> to switch the app between German and English independently of the profile.</p>
+        <p>Use <strong>Interface</strong> to switch among the four profiles. Use <strong>Language</strong> to switch the app between German and English independently of the profile.</p>
         <div class="table"><table>
           <thead><tr><th scope="col">Profile</th><th scope="col">Open an article</th><th scope="col">ERP number and description</th></tr></thead>
           <tbody>
             <tr><th scope="row">PTC Windchill</th><td>Open <strong>Folder Contents</strong> from the <strong>Navigator</strong>, select a folder on the left, and click the <strong>Number</strong> in the table. On the Part Information Page, use <strong>Back to Folder Contents</strong> to return to the list. Click the PTC logo to open the <strong>Home page</strong>.</td><td>Number, Name</td></tr>
             <tr><th scope="row">Autodesk Vault Professional</th><td>Select an item row in <strong>Item Master</strong>. The <strong>Preview Pane</strong> below the table shows the item. <strong>Properties</strong> shows its ERP fields and ELECTRIX source on the right, or below the list in narrow windows. Use the command bar to show or hide the <strong>Navigation Pane</strong>, <strong>Preview Pane</strong>, and <strong>Properties</strong>. Click the Vault logo to open the <strong>Overview</strong>.</td><td>Item Number, Title, Description</td></tr>
             <tr><th scope="row">ERP · List view</th><td>Open <strong>Article master</strong>, then select the item ID to see the article details.</td><td>Item ID, Description</td></tr>
+            <tr><th scope="row">3DEXPERIENCE</th><td>Open the <strong>Engineering Items</strong> tab or use the search at the top. Select an item row to see its <strong>Properties</strong> in the second widget. <strong>Project bills of materials</strong> has its own tab. ELECTRIX commands are in the <strong>WSCAD / ELECTRIX</strong> menu.</td><td>Enterprise Item Number, Title</td></tr>
           </tbody>
         </table></div>
         <p>Vendor documentation for the interface patterns: <a href="https://support.ptc.com/help/windchill/plus/r13.1.2.0/en/Windchill_Help_Center/navigation/OviewFolderRefNGUI.html">PTC · Folders page</a> and <a href="https://help.autodesk.com/cloudhelp/2025/ENU/Vault-General/files/GUID-7659AEA4-65F9-470C-A298-620AB2FB40B6.htm">Autodesk · Views and panes</a>.</p>
-        <p><strong>Terminology help</strong> lists the German and English terms and their sources. It also provides separate mapping tables for Windchill and Vault, with documented standard fields and configurable target fields identified. The <strong>WSCAD / ELECTRIX</strong> navigation contains import sources, requests, and connection settings. <strong>Project bills of materials</strong> is in each ERP profile’s own navigation.</p>
+        <p><strong>Terminology help</strong> lists the German and English terms and their sources. It also provides separate mapping tables for Windchill, Vault, and 3DEXPERIENCE, with documented standard fields and configurable target fields identified. The <strong>WSCAD / ELECTRIX</strong> navigation contains import sources, requests, and connection settings. <strong>Project bills of materials</strong> is in each ERP profile’s own navigation.</p>
+        <p>The 3DEXPERIENCE profile follows the <a href="https://3dswym.3dexperience.3ds.com/wiki/3dexperience-platform-user-s-community/3ddashboard_173">3DDashboard</a> pattern. The <a href="https://www.3ds.com/products/enovia/blog/part-number-definition-enovia">Enterprise Item Number</a> displays the mockup’s existing ERP number.</p>
       </section>
 
       <section id="erstimport">
@@ -120,7 +122,7 @@
         <div class="table"><table>
           <thead><tr><th scope="col">Profile</th><th scope="col">Example reimport</th><th scope="col">Open earlier versions</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Windchill and ERP list view</th><td><strong>Import as a new iteration</strong> advances the iteration from <code>A.1</code> to <code>A.2</code>.</td><td>Version history</td></tr>
+            <tr><th scope="row">Windchill, 3DEXPERIENCE, and ERP list view</th><td><strong>Import as a new iteration</strong> advances the mockup iteration from <code>A.1</code> to <code>A.2</code>.</td><td>Version history</td></tr>
             <tr><th scope="row">Vault</th><td><strong>Import as a new revision</strong> advances the revision from <code>A</code> to <code>B</code>.</td><td>Revision history</td></tr>
           </tbody>
         </table></div>

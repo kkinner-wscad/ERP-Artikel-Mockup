@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useLanguage, type Language } from "./i18n";
 import "./erp-profiles.css";
 
@@ -18,9 +18,10 @@ type Profile = {
   itemNumber: string;
   itemNumberEnglish?: string;
   fieldLabels: Partial<Record<string, string>>;
-  catalog: { presentation: "information" | "preview" | "inline"; details: string; panelTitle: string; recordAction: string };
+  catalog: { presentation: "information" | "preview" | "widgets" | "inline"; details: string; panelTitle: string; recordAction: string };
 };
 export type ErpProfile = Profile;
+export const ExperienceSearchContext = createContext("");
 
 function Tabs({ items, current, onNavigate }: NavProps) {
   const { t } = useLanguage();
@@ -67,6 +68,15 @@ export const erpProfiles = {
     catalog: { presentation: "preview", details: "Allgemein", panelTitle: "Vorschaufenster", recordAction: "Artikel auswählen" },
     navigation: [
       { view: "parts", label: "Stammdaten" }, { view: "dashboard", label: "Übersicht" },
+      { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
+    ],
+  },
+  experience: {
+    id: "experience", label: "3DEXPERIENCE", brand: "3DEXPERIENCE · Mockup", Shell: ExperienceShell,
+    itemNumber: "Enterprise Item Number", fieldLabels: { description: "Titel" },
+    catalog: { presentation: "widgets", details: "Details", panelTitle: "Eigenschaften", recordAction: "Artikel auswählen" },
+    navigation: [
+      { view: "dashboard", label: "3DDashboard" }, { view: "parts", label: "Engineering Items" },
       { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
     ],
   },
@@ -192,6 +202,62 @@ function VaultShell(props: ShellProps) {
         {area !== profile.label && <span className="vault-view-area">{area}</span>}
       </div>
       {children}
+    </main>
+  </div>;
+}
+
+function ExperienceShell(props: ShellProps) {
+  const { profile, view, onNavigate, children } = props;
+  const { t } = useLanguage();
+  const { area, page } = locationFor(profile, view);
+  const [searchText, setSearchText] = useState("");
+  const [query, setQuery] = useState("");
+  const integrationMenu = useRef<HTMLDetailsElement>(null);
+
+  return <div className="profile-shell profile-experience">
+    <header className="profile-header experience-header">
+      <button type="button" className="profile-brand experience-brand" aria-label={`${profile.brand} · 3DDashboard`} onClick={() => onNavigate("dashboard")}>
+        <span className="experience-compass" aria-hidden="true">3D</span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- Bundled, fixed-size branding asset. */}
+        <img src="/3dexperience-logo.png" alt="" width={677} height={110} />
+      </button>
+      <form className="experience-search" role="search" onSubmit={event => {
+        event.preventDefault();
+        setQuery(searchText.trim());
+        onNavigate("parts");
+      }}>
+        <input type="search" aria-label={t("Engineering Items suchen")} placeholder={t("Engineering Items suchen")} value={searchText}
+          onChange={event => {
+            setSearchText(event.target.value);
+            if (!event.target.value) setQuery("");
+          }} />
+        <button type="submit" aria-label={t("Suchen")}><span className="experience-search-icon" aria-hidden="true" /></button>
+      </form>
+      <ProfileTools {...props} />
+    </header>
+    <div className="experience-tabbar">
+      <nav className="experience-tabs" aria-label="3DDashboard"><Tabs {...navigationProps(props)} /></nav>
+      <details className="experience-menu" ref={integrationMenu}>
+        <summary className={area === "WSCAD / ELECTRIX" ? "active" : undefined}>WSCAD / ELECTRIX</summary>
+        <nav className="experience-menu-items" aria-label="WSCAD / ELECTRIX">
+          <Tabs items={integrationNavigation} current={view} onNavigate={next => {
+            if (integrationMenu.current) integrationMenu.current.open = false;
+            onNavigate(next);
+          }} />
+        </nav>
+      </details>
+    </div>
+    <main className="workspace profile-content experience-content">
+      <div className="experience-workspace-heading">
+        <span className="experience-location">{area === profile.label ? "3DDashboard" : area}</span>
+        <h1 className="profile-page-title">{t(page)}</h1>
+      </div>
+      <ExperienceSearchContext.Provider value={query}>
+        {view === "parts" || view === "dashboard" ? children : <section className="experience-widget experience-route-widget" aria-label={t(page)}>
+          <div className="experience-widget-heading"><span aria-hidden="true" /><strong>{t(page)}</strong></div>
+          <div className="experience-widget-body">{children}</div>
+        </section>}
+      </ExperienceSearchContext.Provider>
     </main>
   </div>;
 }

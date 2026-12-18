@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "./i18n";
-import type { ErpProfile } from "./erp-profiles";
+import { ExperienceSearchContext, type ErpProfile } from "./erp-profiles";
 import type { Part } from "./mock-data";
 import "./article-import.css";
 import {
@@ -433,6 +433,9 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
   const catalog = profile.catalog;
   const windchill = workspace && catalog.presentation === "information";
   const vault = workspace && catalog.presentation === "preview";
+  const experience = workspace && catalog.presentation === "widgets";
+  const selectableRow = vault || experience;
+  const experienceQuery = useContext(ExperienceSearchContext);
   const columnStorageKey = `erp-article-columns:${profile.id}:${workspace ? "catalog" : "import"}`;
   useEffect(() => {
     let order: CatalogColumn[] = [];
@@ -443,6 +446,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
     setColumnOrder(order);
   }, [columnStorageKey]);
   const term = query.trim().toLowerCase();
+  const dashboardTerm = experience ? experienceQuery.toLowerCase() : "";
   const demoRecords = demoParts.map(part => ({
     erpNumber: part.erpNumber, sourceNumber: part.partNumber, source: null,
     values: { description: part.name, manufacturer: part.manufacturer, listPrice: part.price, currency: part.currency },
@@ -464,16 +468,19 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
     source: { label: t("Quelldatenbank"), value: sourceName },
   };
   const visibleColumns = catalogColumnKeys.filter(key => {
-    if (key === "revision") return vault;
-    if (key === "source" || key === "sourceNumber") return !windchill && !vault;
+    if (key === "revision") return selectableRow;
+    if (key === "source" || key === "sourceNumber") return !windchill && !selectableRow;
     return true;
   });
   const orderedColumns = [...new Set([...columnOrder, ...visibleColumns])].filter(key => visibleColumns.includes(key));
   const folders = Array.from(new Map(records.map(article => [sourceKey(article), sourceName(article)])));
-  const filtered = records.filter(article =>
-    (!windchill || !folder || sourceKey(article) === folder) &&
-    (!term || [article.erpNumber, article.sourceNumber, ...Object.values(article.values)]
-      .some(value => String(value ?? "").toLowerCase().includes(term))));
+  const filtered = records.filter(article => {
+    if (windchill && folder && sourceKey(article) !== folder) return false;
+    const searchable = [article.erpNumber, article.sourceNumber, ...Object.values(article.values)]
+      .map(value => String(value ?? "").toLowerCase());
+    return (!term || searchable.some(value => value.includes(term))) &&
+      (!dashboardTerm || searchable.some(value => value.includes(dashboardTerm)));
+  });
   const sortBy = visibleColumns.includes(sort.by) ? sort.by : "erpNumber";
   const collator = new Intl.Collator(language, { numeric: true, sensitivity: "base" });
   filtered.sort((a, b) => {
@@ -523,14 +530,14 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
       {catalog.presentation === "information" && <button type="button" className="secondary"
         onClick={() => { setSelected(null); requestAnimationFrame(() => search.current?.focus()); }}>{t("Zurück zum Ordnerinhalt")}</button>}
     </div>
-    {(windchill || vault) && <div className="catalog-detail-tabs" role="group" aria-label={t(catalog.panelTitle)}>
+    {(windchill || selectableRow) && <div className="catalog-detail-tabs" role="group" aria-label={t(catalog.panelTitle)}>
       <button type="button" aria-pressed={detailTab === "details"} onClick={() => setDetailTab("details")}>{t(catalog.details)}</button>
       {windchill && <button type="button" aria-pressed={detailTab === "structure"} onClick={() => setDetailTab("structure")}>{t("Struktur")}</button>}
       <button type="button" aria-pressed={detailTab === "source"} onClick={() => setDetailTab("source")}>ELECTRIX</button>
     </div>}
     <div className="catalog-detail-section">
       {detailTab === "structure" && windchill ? <p>{t("Für dieses Teil sind im Mockup keine Strukturdaten hinterlegt.")}</p>
-        : detailTab === "source" && (windchill || vault) ? <>
+        : detailTab === "source" && (windchill || selectableRow) ? <>
           <dl className="import-values">
             <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
             <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
@@ -539,34 +546,35 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
           {demoPart && onEditDemo && <button type="button" className="secondary"
             onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
         </> : <>
-          {!(windchill || vault) && <h4>{t(catalog.details)}</h4>}
+          {!(windchill || selectableRow) && <h4>{t(catalog.details)}</h4>}
           <dl className="import-values">
             <div><dt>{itemNumber}</dt><dd>{record.erpNumber}</dd></div>
-            {vault && demoPart && <div><dt>{t("Revision")}</dt><dd>{demoPart.revision}</dd></div>}
-            {!(windchill || vault) && <>
+            {selectableRow && demoPart && <div><dt>{t("Revision")}</dt><dd>{demoPart.revision}</dd></div>}
+            {!(windchill || selectableRow) && <>
               <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
               <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
             </>}
           </dl>
           <MappedValues article={record} label={label} t={t} />
-          {!(windchill || vault) && record.sourceDetails && <SourceData details={record.sourceDetails} t={t} />}
-          {!(windchill || vault) && demoPart && onEditDemo && <button type="button" className="secondary"
+          {!(windchill || selectableRow) && record.sourceDetails && <SourceData details={record.sourceDetails} t={t} />}
+          {!(windchill || selectableRow) && demoPart && onEditDemo && <button type="button" className="secondary"
             onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
         </>}
     </div>
   </section>;
   if (record && catalog.presentation === "information") return recordDetail;
-  const grid = <div className={"catalog-grid" + (windchill || vault ? " catalog-grid-compact" : "")}>
-    <div className={windchill || vault ? "catalog-toolbar" : undefined}>
+  const grid = <div className={"catalog-grid" + (windchill || selectableRow ? " catalog-grid-compact" : "")}>
+    <div className={windchill || selectableRow ? "catalog-toolbar" : undefined}>
       {windchill && <strong>{folders.find(([key]) => key === folder)?.[1] ?? t("Alle Teile")}</strong>}
       {toolbarAction}
-      <label className="import-search">{t(vault ? "Stammdaten durchsuchen" : "Artikelbestand durchsuchen")}
+      {!experience && <label className="import-search">{t(vault ? "Stammdaten durchsuchen" : "Artikelbestand durchsuchen")}
         <input ref={search} type="search" value={query} onChange={event => {
           setQuery(event.target.value);
           setSelected(null);
           setLimit(20);
         }} />
-      </label>
+      </label>}
+      {experience && dashboardTerm && <p className="experience-search-summary">{t("Suchbegriff: {query}", { query: experienceQuery })}</p>}
     </div>
     <div className="import-table-scroll catalog-table-scroll"><table>
       <thead><tr>
@@ -607,12 +615,12 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
         </th>)}
       </tr></thead>
       <tbody>{filtered.slice(0, limit).map(article => <tr key={article.erpNumber} className={article.erpNumber === selected ? "catalog-selected" : undefined}
-        onClick={vault ? () => chooseRecord(article.erpNumber) : undefined}>
+        onClick={selectableRow ? () => chooseRecord(article.erpNumber) : undefined}>
         {orderedColumns.map(key => key === "erpNumber"
           ? <th key={key} scope="row"><button type="button" className="import-record" aria-pressed={article.erpNumber === selected}
             aria-label={t(catalog.recordAction) + " " + article.erpNumber}
-            onClick={vault ? undefined : () => chooseRecord(article.erpNumber)}>
-              {(windchill || vault) && <span className="catalog-part-icon" aria-hidden="true" />}{article.erpNumber}
+            onClick={selectableRow ? undefined : () => chooseRecord(article.erpNumber)}>
+              {(windchill || selectableRow) && <span className="catalog-part-icon" aria-hidden="true" />}{article.erpNumber}
             </button></th>
           : <td key={key}>{key === "revision" ? columns.revision.value(article) ?? "—" : formatValue(columns[key].value(article), t)}</td>)}
       </tr>)}</tbody>
@@ -635,6 +643,16 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
       {grid}
     </div>;
   }
+  if (experience) return <div className="experience-catalog">
+    <section className="experience-widget" aria-labelledby="experience-items-heading">
+      <header className="experience-widget-heading"><span aria-hidden="true" /><h3 id="experience-items-heading">ENOVIA · Engineering Items</h3></header>
+      {grid}
+    </section>
+    <section className="experience-widget" aria-labelledby="experience-properties-heading">
+      <header className="experience-widget-heading"><span aria-hidden="true" /><h3 id="experience-properties-heading">{t(catalog.panelTitle)}</h3></header>
+      {recordDetail ?? <p className="experience-widget-hint">{t("Wähle einen Artikel aus, um seine Eigenschaften anzuzeigen.")}</p>}
+    </section>
+  </div>;
   if (vault) return <div className="vault-inventory">
     <div className="item-catalog catalog-preview vault-item-master">
       {grid}
