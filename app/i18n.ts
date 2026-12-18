@@ -190,6 +190,7 @@ const english: Record<string, string> = {
   "Der Status der Demo-Artikeldaten konnte nicht gelesen werden.": "Could not read the status of the demo article data.",
   "Die Demo-Artikeldaten konnten nicht gelöscht werden.": "Could not delete the demo article data.",
   "Ordner": "Folders",
+  "Ansicht": "View",
   "Alle Teile": "All parts",
   "Struktur": "Structure",
   "Revision": "Revision",

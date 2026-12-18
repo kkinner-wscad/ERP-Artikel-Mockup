@@ -46,10 +46,12 @@ export default function Home() {
   const [language, setLanguage] = useState<Language>("de");
   const t = (text: string, params?: Record<string, string | number>) => translate(language, text, params);
   const [profileId, setProfileId] = useState<ProfileId>("plm");
+  const [view, setView] = useState<View>("parts");
   useEffect(() => {
     try {
       const savedProfile = localStorage.getItem("erp-interface-profile");
       if (isProfileId(savedProfile)) setProfileId(savedProfile);
+      if (savedProfile === "erp") setView("dashboard");
       if (localStorage.getItem("erp-interface-language") === "en") setLanguage("en");
     } catch { /* The selected profile can still be used in this session. */ }
   }, []);
@@ -64,7 +66,7 @@ export default function Home() {
     setLanguage(value);
     try { localStorage.setItem("erp-interface-language", value); } catch { /* Optional preference storage. */ }
   }
-  const [view, setView] = useState<View>("dashboard"); const [environment, setEnvironmentState] = useState<Environment>("mock"); const [query, setQuery] = useState(""); const [statusFilter, setStatusFilter] = useState("Alle Status"); const [notice, setNotice] = useState<Notice>(null);
+  const [environment, setEnvironmentState] = useState<Environment>("mock"); const [query, setQuery] = useState(""); const [statusFilter, setStatusFilter] = useState("Alle Status"); const [notice, setNotice] = useState<Notice>(null);
   const [parts, setParts] = useState<Part[]>([]);
   const [demoReady, setDemoReady] = useState(false);
   const [directMode, setDirectMode] = useState<DirectMode>("check"); const [directForm, setDirectForm] = useState<DirectForm>(initialDirectForm); const [directBusy, setDirectBusy] = useState(false); const [directResponse, setDirectResponse] = useState("Noch kein direkter Aufruf ausgeführt.");

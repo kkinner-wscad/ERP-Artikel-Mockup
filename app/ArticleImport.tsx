@@ -107,14 +107,19 @@ export function ImportedArticleMaster({ mode, profile, onImport, demoParts = [],
     return () => { active = false; };
   }, [mode]);
 
+  const isWorkspace = profile.catalog.presentation !== "inline";
+  const importAction = <button type="button" className={isWorkspace ? "secondary catalog-import-action" : "primary"} onClick={onImport}>
+    {t(isWorkspace ? "Erstimport aus ELECTRIX" : "Artikelbestand aus ELECTRIX übernehmen")}
+  </button>;
   return <section className="page-stack article-import">
-    <article className={"panel import-section" + (profile.catalog.presentation !== "inline" ? " catalog-workspace" : "")}>
-      <div className="section-intro">
+    <article className={isWorkspace ? "import-section catalog-workspace" : "panel import-section"}>
+      {!isWorkspace && <div className="section-intro">
         <h2>{t("Lokaler ERP-Testbestand")} ({articles.length + demoParts.length})</h2>
-        <button type="button" className="primary" onClick={onImport}>{t("Artikelbestand aus ELECTRIX übernehmen")}</button>
-      </div>
+        {importAction}
+      </div>}
       {error && <p role="alert">{t(error)}</p>}
-      <InventoryTable articles={articles} profile={profile} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace />
+      <InventoryTable articles={articles} profile={profile} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
+        toolbarAction={isWorkspace ? importAction : undefined} />
     </article>
   </section>;
 }
@@ -403,13 +408,14 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
   );
 }
 
-function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, workspace = false }: {
+function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, workspace = false, toolbarAction }: {
   articles: ErpArticle[];
   profile: ErpProfile;
   mode: ImportMode;
   demoParts?: Part[];
   onEditDemo?: (part: Part) => void;
   workspace?: boolean;
+  toolbarAction?: React.ReactNode;
 }) {
   const { language, t } = useLanguage();
   const itemNumber = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
@@ -486,7 +492,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
     if (windchill && selected) detailHeading.current?.focus();
   }, [windchill, selected]);
 
-  if (!records.length) return <p>{t("Noch keine Artikel übernommen.")}</p>;
+  if (!records.length && !toolbarAction) return <p>{t("Noch keine Artikel übernommen.")}</p>;
   function chooseRecord(number: string) {
     setSelected(number);
     setDetailTab("details");
@@ -509,6 +515,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
 
   const recordDetail = record && <section className={"import-record-detail" + (windchill ? " windchill-information" : "")} aria-label={t(catalog.panelTitle)}>
     <div className="catalog-detail-header">
+      {windchill && <span className="catalog-part-icon catalog-part-large" aria-hidden="true" />}
       <div>
         <p>{t(catalog.panelTitle)}</p>
         <h3 ref={detailHeading} tabIndex={windchill ? -1 : undefined}>{record.erpNumber}{record.values.description ? " · " + record.values.description : ""}</h3>
@@ -551,7 +558,8 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
   if (record && catalog.presentation === "information") return recordDetail;
   const grid = <div className={"catalog-grid" + (windchill || vault ? " catalog-grid-compact" : "")}>
     <div className={windchill || vault ? "catalog-toolbar" : undefined}>
-      {windchill && <strong>{folders.find(([key]) => key === folder)?.[1] ?? t("Ordnerinhalt")}</strong>}
+      {windchill && <strong>{folders.find(([key]) => key === folder)?.[1] ?? t("Alle Teile")}</strong>}
+      {toolbarAction}
       <label className="import-search">{t(vault ? "Stammdaten durchsuchen" : "Artikelbestand durchsuchen")}
         <input ref={search} type="search" value={query} onChange={event => {
           setQuery(event.target.value);
@@ -598,15 +606,19 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
             }}>{columns[key].label}</button>
         </th>)}
       </tr></thead>
-      <tbody>{filtered.slice(0, limit).map(article => <tr key={article.erpNumber} className={article.erpNumber === selected ? "catalog-selected" : undefined}>
+      <tbody>{filtered.slice(0, limit).map(article => <tr key={article.erpNumber} className={article.erpNumber === selected ? "catalog-selected" : undefined}
+        onClick={vault ? () => chooseRecord(article.erpNumber) : undefined}>
         {orderedColumns.map(key => key === "erpNumber"
           ? <th key={key} scope="row"><button type="button" className="import-record" aria-pressed={article.erpNumber === selected}
             aria-label={t(catalog.recordAction) + " " + article.erpNumber}
-            onClick={() => chooseRecord(article.erpNumber)}>{article.erpNumber}</button></th>
+            onClick={vault ? undefined : () => chooseRecord(article.erpNumber)}>
+              {(windchill || vault) && <span className="catalog-part-icon" aria-hidden="true" />}{article.erpNumber}
+            </button></th>
           : <td key={key}>{key === "revision" ? columns.revision.value(article) ?? "—" : formatValue(columns[key].value(article), t)}</td>)}
       </tr>)}</tbody>
     </table></div>
-    {!filtered.length && <p>{t("Keine Artikel gefunden")}</p>}
+    {!filtered.length && <p>{t(records.length ? "Keine Artikel gefunden" : "Noch keine Artikel übernommen.")}</p>}
+    {toolbarAction && <div className="catalog-list-status" aria-live="polite">{Math.min(limit, filtered.length)} / {filtered.length} {t("Artikel in dieser Ansicht")}</div>}
     {filtered.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 20)}>{t("Weitere gespeicherte Artikel anzeigen")}</button>}
   </div>;
   if (windchill) {
@@ -614,10 +626,10 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
       <nav className="windchill-folder-pane" aria-label={t("Ordner")}>
         <h3>{t("Ordner")}</h3>
         <button type="button" className="catalog-folder" aria-pressed={!folder}
-          onClick={() => { setFolder(""); setLimit(20); }}>{t("Alle Teile")}</button>
+          onClick={() => { setFolder(""); setLimit(20); }}><span className="catalog-folder-icon" aria-hidden="true" />{t("Alle Teile")}</button>
         <ul>{folders.map(([key, name]) => <li key={key}>
           <button type="button" className="catalog-folder" aria-pressed={folder === key}
-            onClick={() => { setFolder(key); setLimit(20); }}>{name}</button>
+            onClick={() => { setFolder(key); setLimit(20); }}><span className="catalog-folder-icon" aria-hidden="true" />{name}</button>
         </li>)}</ul>
       </nav>
       {grid}
