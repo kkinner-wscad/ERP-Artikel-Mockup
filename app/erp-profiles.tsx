@@ -160,7 +160,8 @@ function VaultShell(props: ShellProps) {
   const { area, page } = locationFor(profile, view);
   const [navigatorVisible, setNavigatorVisible] = useState(true);
   const [previewVisible, setPreviewVisible] = useState(true);
-  return <div className="profile-shell profile-vault" data-navigator={navigatorVisible} data-preview={previewVisible}>
+  const [propertiesVisible, setPropertiesVisible] = useState(true);
+  return <div className="profile-shell profile-vault" data-navigator={navigatorVisible} data-preview={previewVisible} data-properties={propertiesVisible}>
     <header className="profile-header vault-titlebar">
       <button type="button" className="profile-brand vault-brand" aria-label={`${profile.brand} — ${t("Übersicht")}`} onClick={() => onNavigate("dashboard")}>
         <span className="vault-wordmark">
@@ -177,6 +178,10 @@ function VaultShell(props: ShellProps) {
       </button>
       <button type="button" aria-pressed={previewVisible} disabled={view !== "parts"} onClick={() => setPreviewVisible(!previewVisible)}>
         <span className="vault-pane-icon vault-pane-bottom" aria-hidden="true" />{t("Vorschaufenster")}
+      </button>
+      <button type="button" aria-pressed={propertiesVisible} aria-controls={view === "parts" ? "vault-item-properties" : undefined}
+        disabled={view !== "parts"} onClick={() => setPropertiesVisible(visible => !visible)}>
+        <span className="vault-pane-icon vault-pane-right" aria-hidden="true" />{t("Eigenschaften")}
       </button>
     </div>
     {navigatorVisible && <aside className="profile-navigator vault-navigator" aria-label={t("Navigationsfenster")}>

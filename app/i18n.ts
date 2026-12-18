@@ -205,6 +205,8 @@ const english: Record<string, string> = {
   "Allgemein": "General",
   "Vorschaufenster": "Preview Pane",
   "Wähle einen Artikel für die Vorschau aus.": "Select an item to preview its details.",
+  "Wähle einen Artikel aus, um seine Eigenschaften anzuzeigen.": "Select an item to view its properties.",
+  "Klassifikation": "Classification",
   "Teile-Informationsseite": "Part Information Page",
   "Informationen anzeigen": "View Information",
   "Zurück zum Ordnerinhalt": "Back to Folder Contents",

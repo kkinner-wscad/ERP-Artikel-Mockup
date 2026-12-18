@@ -635,24 +635,54 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
       {grid}
     </div>;
   }
-  return <div className={"item-catalog catalog-" + catalog.presentation + (vault ? " vault-item-master" : "")}>
-    {grid}
-    {vault ? <div className="vault-item-preview">
-      {recordDetail ?? <div className="catalog-preview-hint">
-        <h3>{t(catalog.panelTitle)}</h3><p>{t("Wähle einen Artikel für die Vorschau aus.")}</p>
-      </div>}
-    </div> : <>{recordDetail}
-      {!record && catalog.presentation === "preview" && <p className="catalog-preview-hint">{t("Wähle einen Artikel für die Vorschau aus.")}</p>}
-    </>}
+  if (vault) return <div className="vault-inventory">
+    <div className="item-catalog catalog-preview vault-item-master">
+      {grid}
+      <div className="vault-item-preview">
+        {recordDetail ?? <div className="catalog-preview-hint">
+          <h3>{t(catalog.panelTitle)}</h3><p>{t("Wähle einen Artikel für die Vorschau aus.")}</p>
+        </div>}
+      </div>
+    </div>
+    <aside id="vault-item-properties" className="vault-item-properties" aria-labelledby="vault-item-properties-heading">
+      <h3 id="vault-item-properties-heading">{t("Eigenschaften")}</h3>
+      {!record ? <p className="vault-properties-hint">{t("Wähle einen Artikel aus, um seine Eigenschaften anzuzeigen.")}</p> : <>
+        <h4>{t("Allgemein")}</h4>
+        <dl className="vault-property-values">
+          <div><dt>{itemNumber}</dt><dd>{record.erpNumber}</dd></div>
+          {demoPart && <>
+            <div><dt>{t("Revision")}</dt><dd>{demoPart.revision}</dd></div>
+            <div><dt>{t("Status")}</dt><dd>{t(demoPart.status)}</dd></div>
+            <div><dt>{t("Klassifikation")}</dt><dd>{demoPart.category}</dd></div>
+            <div><dt>{t("Geändert")}</dt><dd>{t(demoPart.changedAt)}</dd></div>
+          </>}
+          <MappedFields article={record} label={label} t={t} />
+        </dl>
+        <h4>ELECTRIX</h4>
+        <dl className="vault-property-values">
+          <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
+          <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
+        </dl>
+      </>}
+    </aside>
+  </div>;
+  return <div className={"item-catalog catalog-" + catalog.presentation}>
+    {grid}{recordDetail}
+    {!record && catalog.presentation === "preview" && <p className="catalog-preview-hint">{t("Wähle einen Artikel für die Vorschau aus.")}</p>}
   </div>;
 }
 
-function MappedValues({ article, label, t }: { article: Pick<ErpArticle, "values">; label: (key: string) => string; t: (text: string) => string }) {
-  const mapped = targetFields.filter(field => Object.hasOwn(article.values, field.key));
-  if (!mapped.length) return t("Keine weiteren Felder zugeordnet");
-  return <dl className="import-values">{mapped.map(field => <div key={field.key}>
+type MappedValuesProps = { article: Pick<ErpArticle, "values">; label: (key: string) => string; t: Translate };
+
+function MappedFields({ article, label, t }: MappedValuesProps) {
+  return targetFields.filter(field => Object.hasOwn(article.values, field.key)).map(field => <div key={field.key}>
     <dt>{label(field.key)}</dt><dd>{formatValue(article.values[field.key], t)}</dd>
-  </div>)}</dl>;
+  </div>);
+}
+
+function MappedValues(props: MappedValuesProps) {
+  const fields = MappedFields(props);
+  return fields.length ? <dl className="import-values">{fields}</dl> : props.t("Keine weiteren Felder zugeordnet");
 }
 
 function SourceData({ details, t }: { details: NonNullable<ErpArticle["sourceDetails"]>; t: Translate }) {
