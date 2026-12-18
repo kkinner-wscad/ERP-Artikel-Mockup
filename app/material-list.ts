@@ -217,6 +217,15 @@ export function bomVersion(list: SavedMaterialList) {
   return list.version ?? initialVersion;
 }
 
+export function currentBomVersion(list: SavedMaterialList, history: SavedMaterialList[]) {
+  if (list.archived) return undefined;
+  return list.rejected ? history.find(version => !version.rejected) : list;
+}
+
+export function materialListServer(mode: ImportMode, address: string) {
+  return mode === "live" ? address.trim().replace(/\/+$/, "") : "";
+}
+
 export function bomVersionLabel(list: SavedMaterialList, profileId: string) {
   const { revision, iteration } = bomVersion(list);
   let letters = "";

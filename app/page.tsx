@@ -4,9 +4,10 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { initialParts, Part, projects as demoProjects } from "./mock-data";
 import ArticleImport, { ImportedArticleMaster } from "./ArticleImport";
 import MaterialList from "./MaterialList";
+import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import type { ApiCall } from "./article-import";
-import { projectText, reportDataPath } from "./material-list";
+import { materialListServer, projectText, reportDataPath } from "./material-list";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
 import { clearDemoArticleData, databasePath, wereDemoArticlesCleared } from "./article-import";
@@ -192,6 +193,10 @@ export default function Home() {
 
   const profile = erpProfiles[profileId];
   const Shell = profile.Shell;
+  const experienceDashboard = profileId === "experience" && (view === "dashboard" || view === "parts");
+  const bomServer = materialListServer(environment, baseUrl);
+  const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} onImport={() => go("import")}
+    demoParts={environment === "mock" && profile.id !== "erp" ? parts : undefined} onEditDemo={openUpdate} />;
   return (
     <LanguageContext.Provider value={language}>
     <Shell profile={profile} view={view} onNavigate={go} onProfileChange={changeProfile} onLanguageChange={changeLanguage}
@@ -202,15 +207,17 @@ export default function Home() {
         else go("settings");
       }}>
       {notice && <div className={`notice ${notice.tone}`} role="status"><span>{notice.tone === "success" ? "✓" : notice.tone === "warning" ? "!" : notice.tone === "error" ? "×" : "i"}</span><p>{t(notice.text)}</p><button aria-label={t("Meldung schließen")} onClick={() => setNotice(null)}>×</button></div>}
-      {view === "dashboard" && <ProfileHome profile={profile} go={go} />}
+      {view === "dashboard" && !experienceDashboard && <ProfileHome profile={profile} go={go} />}
       {view === "integration" && <Dashboard go={go} parts={parts}
         endpointCount={apiEndpoints.filter(endpoint => endpoint.contract === "Vorhanden").length} />}
       {view === "import" && <ArticleImport key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl}
         callApi={callWscad} profile={profile} onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
         demoCleanupDisabled={!demoReady || directBusy} />}
-      {view === "parts" && <>
-        <ImportedArticleMaster key={environment} mode={environment} profile={profile} onImport={() => go("import")}
-          demoParts={environment === "mock" && profile.id !== "erp" ? parts : undefined} onEditDemo={openUpdate} />
+      {experienceDashboard ? <div className="experience-dashboard-stack">
+        {articleMaster}
+        <ProductStructureWidget key={`${environment}:${bomServer}`} mode={environment} server={bomServer} onManage={() => go("erp-bom")} />
+      </div> : view === "parts" && <>
+        {articleMaster}
         {environment === "mock" && profile.id === "erp" && <PartsView numberLabel={profile.itemNumber} parts={filteredParts} query={query} setQuery={setQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} onEdit={openUpdate} onCreate={openCreate} />}
       </>}
       {view === "help" && <TerminologyHelp activeProfile={profileId} />}
@@ -284,22 +291,6 @@ function Settings({ environment, setEnvironment, baseUrl, setBaseUrl, tokenName,
 
 function ProfileHome({ profile, go }: { profile: typeof erpProfiles[ProfileId]; go: (view: View) => void }) {
   const { t } = useLanguage();
-  if (profile.id === "experience") return <div className="experience-dashboard">
-    <section className="experience-widget">
-      <header className="experience-widget-heading"><span aria-hidden="true" /><h2>ENOVIA</h2></header>
-      <div className="experience-launchers">
-        {profile.navigation.filter(item => item.view === "parts" || item.view === "erp-bom").map(item =>
-          <button type="button" key={item.view} onClick={() => go(item.view)}>{t(item.label)} <span aria-hidden="true">›</span></button>)}
-      </div>
-    </section>
-    <section className="experience-widget">
-      <header className="experience-widget-heading"><span aria-hidden="true" /><h2>WSCAD / ELECTRIX</h2></header>
-      <div className="experience-launchers">
-        <button type="button" onClick={() => go("import")}>{t("Erstimport aus ELECTRIX")} <span aria-hidden="true">›</span></button>
-        <button type="button" onClick={() => go("settings")}>{t("Verbindung")} <span aria-hidden="true">›</span></button>
-      </div>
-    </section>
-  </div>;
   return <section className="panel">
     <div className="quick-grid">
       {profile.navigation.filter(item => item.view !== "dashboard").map(item => (

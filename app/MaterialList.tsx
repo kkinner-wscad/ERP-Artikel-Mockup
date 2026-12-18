@@ -7,8 +7,8 @@ import { useLanguage } from "./i18n";
 import { bomItems } from "./mock-data";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import {
-  activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, defaultReportMapping, erpBomNumber, erpProjectNumber,
-  listElectrixProjects, listMaterialReports, mapMaterialRows, openElectrixProject, readBomHistory,
+  activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, currentBomVersion, defaultReportMapping, erpBomNumber, erpProjectNumber,
+  listElectrixProjects, listMaterialReports, mapMaterialRows, materialListServer, openElectrixProject, readBomHistory,
   readActiveProject, readMaterialReport, readSavedLists, reportDataPath,
   reportFields, reportKey, saveMaterialList, setBomStatus, type BomStatusEntry, type MaterialReport, type ReportMapping, type ReportProject,
   type ReportRef, type SavedMaterialList,
@@ -73,7 +73,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [limit, setLimit] = useState(25);
-  const server = mode === "live" ? address.trim().replace(/\/+$/, "") : "";
+  const server = materialListServer(mode, address);
   const hasWorkspace = Boolean(workspace);
   const activeElectrixProjectId = activeElectrixProject?.id;
 
@@ -130,7 +130,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const versionLabel = profileId === "vault" ? "Revision" : "Version";
   const increment = profileId === "vault" ? "revision" : "iteration";
   const versions = savedPreview ? [savedPreview, ...history] : [];
-  const currentVersion = savedPreview?.archived ? undefined : versions.find(item => !item.rejected);
+  const currentVersion = savedPreview && currentBomVersion(savedPreview, history);
   const savedVersion = versions.find(item => bomVersion(item).sequence === selectedVersion) ?? currentVersion ?? savedPreview;
   const addStatusReason = statusTarget === "list" ? !savedPreview?.archived : !savedVersion?.rejected;
   const statusPrompt = statusTarget === "list"
