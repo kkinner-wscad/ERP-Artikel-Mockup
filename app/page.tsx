@@ -12,7 +12,7 @@ import type { ApiCall } from "./article-import";
 import { materialListServer, projectText, reportDataPath } from "./material-list";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
-import { clearDemoArticleData, databasePath, wereDemoArticlesCleared } from "./article-import";
+import { clearDemoArticleData, wereDemoArticlesCleared } from "./article-import";
 import { articleRequest, blankDirectForm, demoManufacturers, type DirectForm, type DirectMode } from "./part-database-actions";
 import { LanguageContext, translate, useLanguage, type Language } from "./i18n";
 import { erpProfiles, isProfileId, type ProfileId, type View } from "./erp-profiles";
