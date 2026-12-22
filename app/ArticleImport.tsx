@@ -26,11 +26,11 @@ function isCatalogColumn(value: unknown): value is CatalogColumn {
 
 function demoApi(source: DemoSource): ApiCall {
   const parts = [{
-    number: "002397", manufacturerId: 7, typeName: "DILE-13", orderNumber: "DILE-13-230",
+    number: "002397", manufacturerId: 7, categoryId: 8, subCategoryId: 1, typeName: "DILE-13", orderNumber: "DILE-13-230",
     description1: "Leistungsschütz", pricing: { price: source === "a" ? 12.5 : 14.2, currency: "EUR" },
     userFields: { ErpStatus: "Freigegeben" }, attributes: [{ id: 15, value: "10 A" }],
   }, {
-    number: source === "a" ? "A/002" : "B/003", manufacturerId: 7, typeName: "X1",
+    number: source === "a" ? "A/002" : "B/003", manufacturerId: 7, categoryId: 2, subCategoryId: 0, typeName: "X1",
     orderNumber: "X1-03", description1: "Reihenklemme", pricing: { price: 3.2, currency: "EUR" },
     userFields: { ErpStatus: "Entwurf" }, attributes: [{ id: 15, value: "6 A" }],
   }];
@@ -368,8 +368,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
       const activeMapping = Object.fromEntries([...targetFields, ...customFields]
         .map(({ key }) => [key, mappedSource(key)]));
       const inventory = fileSource
-        ? mapSqliteInventory(fileSource, activeMapping)
-        : await readInventory(call, source.database, activeMapping, (text, params) => setBusy({ text, params }));
+        ? mapSqliteInventory(fileSource, activeMapping, language)
+        : await readInventory(call, source.database, activeMapping, (text, params) => setBusy({ text, params }), language);
       const existing = await readErpArticles(mode);
       setArticles(existing);
       setRows(previewImport(inventory, existing));

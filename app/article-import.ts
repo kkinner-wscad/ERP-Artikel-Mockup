@@ -1,4 +1,5 @@
 import { formatErpNumber, importNumberStart } from "./erp-number";
+import { categoryNameFields, electrixCategoryName, isCategoryNameField } from "./electrix-categories";
 import partDatabaseSpec from "../public/wscad-part-database.openapi.json";
 
 export const databasePath = "/api/v1/part-database";
@@ -66,6 +67,9 @@ const staticFields: SourceField[] = [
   { key: "orderNumber", label: "Bestellnummer" },
   { key: "manufacturerName", label: "Herstellername (über manufacturerId)" },
   { key: "manufacturerId", label: "Hersteller-ID in der Quelldatenbank" },
+  { key: "categoryId", label: "Kategorie-ID" },
+  { key: "subCategoryId", label: "Unterkategorie-ID" },
+  ...categoryNameFields,
   { key: "series", label: "Serie" },
   { key: "deliveryStatus", label: "Lieferstatus" },
   { key: "pricing.price", label: "Preis" },
@@ -150,6 +154,8 @@ export async function loadSource(call: ApiCall): Promise<Source> {
     .map(key => key.toLowerCase()));
   const fields = apiFields.filter(({ key }) =>
     !unavailable.has(key.toLowerCase()) && !unavailable.has(key.split(".")[0].toLowerCase()) &&
+    (!isCategoryNameField(key) || (!unavailable.has("categoryid") &&
+      (key !== "subCategoryName" || !unavailable.has("subcategoryid")))) &&
     (key !== "manufacturerName" || !unavailable.has("manufacturerid")));
   for (const entry of structure.userFields) {
     const { name } = object(entry);
@@ -187,7 +193,8 @@ async function readPages(call: ApiCall, route: string) {
   return items;
 }
 
-function readValue(part: JsonObject, key: string, manufacturers: Map<number, string>): ImportValue {
+function readValue(part: JsonObject, key: string, manufacturers: Map<number, string>, language: "de" | "en"): ImportValue {
+  if (isCategoryNameField(key)) return electrixCategoryName(key, part.categoryId, part.subCategoryId, language);
   let value: unknown;
   if (key === "manufacturerName") {
     const id = part.manufacturerId;
@@ -213,7 +220,7 @@ function readValue(part: JsonObject, key: string, manufacturers: Map<number, str
 }
 
 export async function readInventory(call: ApiCall, source: SourceDatabase, mapping: Mapping,
-  progress: (message: string, params?: Record<string, number>) => void) {
+  progress: (message: string, params?: Record<string, number>) => void, language: "de" | "en" = "de") {
   await assertSource(call, source);
   progress("Artikelnummern werden geladen …");
   const items = await readPages(call, "/parts");
@@ -255,7 +262,7 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
       try {
         if (!part) throw new Error("ELECTRIX hat zu dieser Nummer keine Artikeldetails geliefert.");
         for (const [target, key] of mappedFields) {
-          const value = readValue(part, key, manufacturers);
+          const value = readValue(part, key, manufacturers, language);
           if (target === "listPrice" && value !== null && typeof value !== "number") {
             throw new Error("Der zugeordnete Wert für Listenpreis ist keine Zahl.");
           }
