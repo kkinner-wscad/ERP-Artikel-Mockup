@@ -14,6 +14,7 @@ import { mapSqliteInventory, sqliteDetailLabels, sqliteMapping, type SqliteSourc
 import { CreateErpArticle, EditErpArticle, type ErpArticleConnection } from "./ErpArticleEditor";
 import { articleMapping } from "./erp-article-fields";
 import { categoryNameForSource, electrixCategoryName } from "./electrix-categories";
+import ArticleColumnSettings from "./ArticleColumnSettings";
 import VaultArticlePanels from "./VaultArticlePanels";
 
 const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
@@ -22,10 +23,13 @@ type Translate = ReturnType<typeof useLanguage>["t"];
 const sourceNumberLabel = "ELECTRIX-Artikelnummer";
 const standardTargetKeys = ["erpNumber", "sourceNumber", ...targetFields.map(field => field.key)] as const;
 const catalogColumnKeys = ["erpNumber", "sourceNumber", "description", "revision", "manufacturer", "source"] as const;
-type CatalogColumn = typeof catalogColumnKeys[number] | CustomTargetField["key"];
+const optionalArticleColumns = targetFields.map(field => field.key)
+  .filter(key => key !== "description" && key !== "manufacturer");
+type CatalogColumn = typeof catalogColumnKeys[number] | typeof optionalArticleColumns[number] | CustomTargetField["key"];
 
 function isCatalogColumn(value: unknown): value is CatalogColumn {
-  return typeof value === "string" && (catalogColumnKeys.some(key => key === value) || isCustomTargetKey(value));
+  return typeof value === "string" && (catalogColumnKeys.some(key => key === value) ||
+    optionalArticleColumns.some(key => key === value) || isCustomTargetKey(value));
 }
 
 function demoApi(source: DemoSource): ApiCall {
@@ -623,6 +627,9 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   const [detailTab, setDetailTab] = useState<"details" | "structure" | "source">("details");
   const [sort, setSort] = useState<{ by: CatalogColumn; ascending: boolean }>({ by: "erpNumber", ascending: true });
   const [columnOrder, setColumnOrder] = useState<CatalogColumn[]>([]);
+  const [hiddenColumns, setHiddenColumns] = useState<CatalogColumn[]>([]);
+  const [shownColumns, setShownColumns] = useState<CatalogColumn[]>([]);
+  const [configuringColumns, setConfiguringColumns] = useState(false);
   const [dragOverColumn, setDragOverColumn] = useState<CatalogColumn | null>(null);
   const draggedColumn = useRef<CatalogColumn | null>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
@@ -637,11 +644,22 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   const columnStorageKey = `erp-article-columns:${profile.id}:${workspace ? "catalog" : "import"}`;
   useEffect(() => {
     let order: CatalogColumn[] = [];
+    let hidden: CatalogColumn[] = [];
+    let shown: CatalogColumn[] = [];
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(columnStorageKey) ?? "null");
       if (Array.isArray(saved)) order = [...new Set(saved.filter(isCatalogColumn))];
+      else if (saved && typeof saved === "object") {
+        const settings = saved as { order?: unknown; hidden?: unknown; shown?: unknown };
+        if (Array.isArray(settings.order)) order = settings.order.filter(isCatalogColumn);
+        if (Array.isArray(settings.hidden)) hidden = settings.hidden.filter(isCatalogColumn);
+        if (Array.isArray(settings.shown)) shown = settings.shown.filter(isCatalogColumn);
+      }
     } catch { /* Use the profile's default order. */ }
     setColumnOrder(order);
+    setHiddenColumns(hidden);
+    setShownColumns(shown);
+    setConfiguringColumns(false);
   }, [columnStorageKey]);
   const term = query.trim().toLowerCase();
   const dashboardTerm = experience ? experienceQuery.toLowerCase() : "";
@@ -683,17 +701,27 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
     revision: { label: t("Revision"), value: (article: typeof records[number]) => demoRevision.get(article.erpNumber) },
     manufacturer: { label: label("manufacturer"), value: (article: typeof records[number]) => displayValue(article, "manufacturer") },
     source: { label: t("Quelldatenbank"), value: sourceName },
+    typeName: { label: label("typeName"), value: article => displayValue(article, "typeName") },
+    longDescription: { label: label("longDescription"), value: article => displayValue(article, "longDescription") },
+    orderNumber: { label: label("orderNumber"), value: article => displayValue(article, "orderNumber") },
+    listPrice: { label: label("listPrice"), value: article => displayValue(article, "listPrice") },
+    currency: { label: label("currency"), value: article => displayValue(article, "currency") },
+    note: { label: label("note"), value: article => displayValue(article, "note") },
   };
   for (const field of customFields) {
     columns[field.key] = { label: field.name, value: article => displayValue(article, field.key) };
   }
-  const visibleColumns: CatalogColumn[] = catalogColumnKeys.filter(key => {
+  const defaultColumns: CatalogColumn[] = catalogColumnKeys.filter(key => {
     if (key === "revision") return selectableRow;
     if (key === "source" || key === "sourceNumber") return !windchill && !selectableRow;
     return true;
   });
-  visibleColumns.push(...customFields.map(field => field.key));
-  const orderedColumns = [...new Set([...columnOrder, ...visibleColumns])].filter(key => visibleColumns.includes(key));
+  defaultColumns.push(...customFields.map(field => field.key));
+  const availableColumns = [...new Set<CatalogColumn>([...defaultColumns,
+    ...catalogColumnKeys.filter(key => key !== "revision" || selectableRow), ...optionalArticleColumns])];
+  const configuredOrder = [...new Set([...columnOrder, ...availableColumns])].filter(key => availableColumns.includes(key));
+  const orderedColumns = configuredOrder.filter(key => key === "erpNumber" ||
+    (!hiddenColumns.includes(key) && (defaultColumns.includes(key) || shownColumns.includes(key))));
   const folders = Array.from(new Map(records.map(article => [sourceKey(article), sourceName(article)])));
   const filtered = records.filter(article => {
     if (windchill && folder && sourceKey(article) !== folder) return false;
@@ -703,7 +731,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
     return (!term || searchable.some(value => value.includes(term))) &&
       (!dashboardTerm || searchable.some(value => value.includes(dashboardTerm)));
   });
-  const sortBy = visibleColumns.includes(sort.by) ? sort.by : "erpNumber";
+  const sortBy = orderedColumns.includes(sort.by) ? sort.by : "erpNumber";
   const collator = new Intl.Collator(language, { numeric: true, sensitivity: "base" });
   filtered.sort((a, b) => {
     const first = String(columns[sortBy].value(a) ?? "");
@@ -756,11 +784,19 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   function moveColumn(column: CatalogColumn, targetIndex: number) {
     const index = orderedColumns.indexOf(column);
     if (index === targetIndex || targetIndex < 0 || targetIndex >= orderedColumns.length) return;
-    const next = orderedColumns.slice();
-    next.splice(index, 1);
-    next.splice(targetIndex, 0, column);
-    setColumnOrder(next);
-    try { localStorage.setItem(columnStorageKey, JSON.stringify(next)); } catch { /* Keep the order for this view. */ }
+    const anchor = orderedColumns[targetIndex];
+    const next = configuredOrder.filter(key => key !== column);
+    next.splice(next.indexOf(anchor) + (targetIndex > index ? 1 : 0), 0, column);
+    saveColumnSettings(next, orderedColumns);
+  }
+
+  function saveColumnSettings(order: CatalogColumn[], visible: CatalogColumn[]) {
+    const hidden = defaultColumns.filter(key => key !== "erpNumber" && !visible.includes(key));
+    const shown = visible.filter(key => !defaultColumns.includes(key));
+    setColumnOrder(order);
+    setHiddenColumns(hidden);
+    setShownColumns(shown);
+    try { localStorage.setItem(columnStorageKey, JSON.stringify({ order, hidden, shown })); } catch { /* Keep the settings for this view. */ }
   }
 
   const recordDetail = record && <section className={"import-record-detail" + (windchill ? " windchill-information" : "")} aria-label={t(catalog.panelTitle)}>
@@ -810,9 +846,14 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   </section>;
   if (record && catalog.presentation === "information") return recordDetail;
   const grid = <div className={"catalog-grid" + (windchill || selectableRow ? " catalog-grid-compact" : "")}>
-    <div className={windchill || selectableRow ? "catalog-toolbar" : undefined}>
+    <div className="catalog-toolbar">
       {windchill && <strong>{folders.find(([key]) => key === folder)?.[1] ?? t("Alle Teile")}</strong>}
-      {toolbarAction}
+      <div className="erp-master-actions">
+        {toolbarAction}
+        <button type="button" className="secondary catalog-columns-action" onClick={() => setConfiguringColumns(true)}>
+          {t("Spalten anpassen")}
+        </button>
+      </div>
       {!experience && <label className="import-search">{t(vault ? "Stammdaten durchsuchen" : "Artikelbestand durchsuchen")}
         <input ref={search} type="search" value={query} onChange={event => {
           setQuery(event.target.value);
@@ -878,6 +919,9 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
     {!filtered.length && <p>{t(records.length ? "Keine Artikel gefunden" : "Noch keine Artikel übernommen.")}</p>}
     {toolbarAction && <div className="catalog-list-status" aria-live="polite">{Math.min(limit, filtered.length)} / {filtered.length} {t("Artikel in dieser Ansicht")}</div>}
     {filtered.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 20)}>{t("Weitere gespeicherte Artikel anzeigen")}</button>}
+    {configuringColumns && <ArticleColumnSettings order={configuredOrder} visible={orderedColumns} defaults={defaultColumns}
+      label={key => columns[key].label} onClose={() => setConfiguringColumns(false)}
+      onSave={(order, visible) => { saveColumnSettings(order, visible); setConfiguringColumns(false); }} />}
   </div>;
   if (windchill) {
     return <div className="windchill-folders">
