@@ -13,6 +13,7 @@ import type { ApiCall, CustomTargetField, ErpArticle, FieldSupplement, ImportMod
 import { mapSqliteInventory, sqliteDetailLabels, sqliteMapping, type SqliteSource } from "./sqlite-article-import";
 import { CreateErpArticle, EditErpArticle, type ErpArticleConnection } from "./ErpArticleEditor";
 import { articleMapping } from "./erp-article-fields";
+import { erpNumberTarget, erpNumberTargetFields, saveErpNumberTarget, transferErpNumbers } from "./erp-number-transfer";
 import { categoryNameForSource, electrixCategoryName } from "./electrix-categories";
 import ArticleColumnSettings from "./ArticleColumnSettings";
 import VaultArticlePanels from "./VaultArticlePanels";
@@ -97,16 +98,17 @@ function targetFieldLabel(profile: ErpProfile, names: TargetFieldNames, key: str
   return names[key as TargetFieldKey] || defaultFieldLabel(profile, key, language, t);
 }
 
-function TargetFieldName({ name, suggestion, disabled, onSave }: {
+function TargetFieldName({ name, suggestion, disabled, onSave, accessibleLabel }: {
   name?: string;
   suggestion: string;
   disabled: boolean;
   onSave: (name: string) => void;
+  accessibleLabel?: string;
 }) {
   const { t } = useLanguage();
   const [draft, setDraft] = useState<string | null>(null);
   return <input type="text" className="import-target-name" value={draft ?? name ?? suggestion} placeholder={suggestion}
-    aria-label={t("ERP-Zielfeldname für {field}", { field: suggestion })} disabled={disabled}
+    aria-label={accessibleLabel ?? t("ERP-Zielfeldname für {field}", { field: suggestion })} disabled={disabled}
     onChange={event => setDraft(event.currentTarget.value)}
     onBlur={() => {
       if (draft !== null) onSave(draft.trim());
@@ -141,6 +143,11 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
   }, [mode]);
 
   const isWorkspace = profile.catalog.presentation !== "inline";
+  const savedDemoNumbers = new Set(demoParts.filter(part => articles.some(article => article.erpNumber === part.erpNumber))
+    .map(part => part.partNumber));
+  const articleConnection = mode === "mock" ? {
+    ...connection, reservedNumbers: connection.reservedNumbers.filter(number => !savedDemoNumbers.has(number)),
+  } : connection;
   const importAction = <button type="button" className="secondary catalog-import-action" onClick={onImport}>
     {t(isWorkspace ? "Erstimport aus ELECTRIX" : "Artikelbestand aus ELECTRIX übernehmen")}
   </button>;
@@ -148,9 +155,11 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
     <button type="button" className="primary" onClick={() => { setNotice(""); setCreating(true); }}>{t("Neuer Artikel")}</button>
     {importAction}
   </div>;
-  function saved(article: ErpArticle, isNew: boolean) {
+  function saved(article: ErpArticle, isNew: boolean, transfer?: "done" | "failed") {
     setArticles(current => [...current.filter(item => item.erpNumber !== article.erpNumber), article]);
-    setNotice(t(isNew ? "Artikel {number} wurde in ERP und ELECTRIX angelegt." : "Artikel {number} wurde in ERP und ELECTRIX gespeichert.", { number: article.erpNumber }));
+    setNotice(t(transfer === "failed" ? "Artikel {number} wurde in beiden Systemen angelegt. Übertrage die ERP-Nummer erneut unter Erstimport aus ELECTRIX."
+      : transfer === "done" ? "Artikel {number} wurde in beiden Systemen angelegt und die ERP-Nummer wurde an ELECTRIX übertragen."
+      : isNew ? "Artikel {number} wurde in ERP und ELECTRIX angelegt." : "Artikel {number} wurde in ERP und ELECTRIX gespeichert.", { number: article.erpNumber }));
     if (isNew) { setCreating(false); setCreated(article.erpNumber); }
   }
   return <section className="page-stack article-import">
@@ -162,10 +171,10 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
       {error && <p role="alert">{t(error)}</p>}
       {notice && <p className="erp-master-status" role="status">{notice}</p>}
       <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} customFields={customFields} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
-        toolbarAction={isWorkspace ? actions : undefined} connection={connection} selectedAfterCreate={created}
+        toolbarAction={isWorkspace ? actions : undefined} connection={articleConnection} selectedAfterCreate={created}
         onMasterSaved={article => saved(article, false)} />
     </article>
-    {creating && <CreateErpArticle connection={connection} onClose={() => setCreating(false)} onSaved={article => saved(article, true)} />}
+    {creating && <CreateErpArticle connection={articleConnection} onClose={() => setCreating(false)} onSaved={(article, transfer) => saved(article, true, transfer)} />}
   </section>;
 }
 
@@ -281,6 +290,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   const [rows, setRows] = useState<ImportRow[] | null>(null);
   const [fieldPreview, setFieldPreview] = useState<FieldSupplement | null>(null);
   const [confirmedCopy, setConfirmedCopy] = useState(false);
+  const [numberTarget, setNumberTarget] = useState("");
+  const [numberTransfer, setNumberTransfer] = useState<Awaited<ReturnType<typeof transferErpNumbers>> | null>(null);
   const [filter, setFilter] = useState<RowFilter>("all");
   const [limit, setLimit] = useState(20);
   const [articles, setArticles] = useState<ErpArticle[]>([]);
@@ -308,6 +319,10 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   const fieldUpdates = (rows ?? []).filter(row => row.additionalValues && Object.keys(row.additionalValues).length);
   const canConfirmCopy = Boolean(source && mode === "live" && !fileSource &&
     articles.some(article => isUnlinkedSqliteCopy(article, source.database)));
+  const numberTargetFields = erpNumberTargetFields(source?.userFields);
+  const validNumberTarget = numberTargetFields.some(field => field.name === numberTarget);
+  const eligibleNumbers = source && mode === "live" && !fileSource
+    ? articles.filter(article => canSupplementArticle(article, source.database, { key: "erpNumber", allowSqliteCopy: confirmedCopy })) : [];
 
   function clearPreview() {
     setRows(null);
@@ -362,6 +377,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     setSource(null);
     setFileSource(null);
     setConfirmedCopy(false);
+    setNumberTarget("");
+    setNumberTransfer(null);
     setMessage(null);
     setFieldNameError("");
     setBusy({ text: "Quelldatenbank und Artikelstruktur werden geladen …" });
@@ -372,8 +389,37 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
         applySource(loaded, sqliteMapping);
         setFileSource(loaded);
       } else {
-        applySource(await loadSource(call), defaultMapping);
+        const loaded = await loadSource(call);
+        applySource(loaded, defaultMapping);
+        if (mode === "live") setNumberTarget(erpNumberTarget(address, loaded.database));
       }
+    } catch (error) {
+      setMessage({ text: errorMessage(error), error: true });
+    } finally { setBusy(null); }
+  }
+
+  function changeNumberTarget(field: string) {
+    if (!source) return;
+    setMessage(null);
+    setNumberTransfer(null);
+    try {
+      saveErpNumberTarget(address, source.database, field);
+      setNumberTarget(field);
+    } catch (error) {
+      setMessage({ text: errorMessage(error), error: true });
+    }
+  }
+
+  async function sendNumbers() {
+    if (!source || busy || !validNumberTarget || !eligibleNumbers.length) return;
+    setMessage(null);
+    setNumberTransfer(null);
+    setBusy({ text: "ELECTRIX-Zielfeld wird geprüft …" });
+    try {
+      const current = await readErpArticles("live");
+      setNumberTransfer(await transferErpNumbers(call, source.database, numberTarget,
+        current.filter(article => canSupplementArticle(article, source.database, { key: "erpNumber", allowSqliteCopy: confirmedCopy })),
+        (text, params) => setBusy({ text, params })));
     } catch (error) {
       setMessage({ text: errorMessage(error), error: true });
     } finally { setBusy(null); }
@@ -511,18 +557,58 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
       </article>
 
       {source && <article className="panel import-section">
+        <h3>{t("ERP-Nummer an ELECTRIX übergeben")}</h3>
+        <p>{t("Die ERP-Nummer identifiziert den Artikel unternehmensweit. Sie wird vom ERP vergeben.")}</p>
+        <table className="import-mapping">
+          <thead><tr><th scope="col">{t("ERP-Quelle")}</th><th scope="col">{t("ELECTRIX-Zielfeld")}</th></tr></thead>
+          <tbody><tr>
+            <td><TargetFieldName name={fieldNames.erpNumber} suggestion={suggestion("erpNumber")} disabled={Boolean(busy)}
+              accessibleLabel={t("Anzeigename der ERP-Nummer")} onSave={name => onRenameField("erpNumber", name)} /></td>
+            <td>{mode === "live" && !fileSource ? <>
+              <select aria-label={t("ELECTRIX-Zielfeld")} value={numberTarget} disabled={Boolean(busy)}
+                onChange={event => changeNumberTarget(event.target.value)}>
+                <option value="">{t("Text-Benutzerfeld auswählen")}</option>
+                {numberTarget && !validNumberTarget && <option value={numberTarget} disabled>{numberTarget} · {t("Feld nicht verfügbar")}</option>}
+                {numberTargetFields.map(field => <option key={field.name} value={field.name}>{field.name}</option>)}
+              </select>
+              {numberTargetFields.length === 0 && <p>{t("ELECTRIX meldet keine Text-Benutzerfelder.")}</p>}
+            </> : t("Lade die Quelle über die Live-API, um das Zielfeld auszuwählen.")}</td>
+          </tr></tbody>
+        </table>
+        {canConfirmCopy && <label className="import-confirm-copy"><input type="checkbox" checked={confirmedCopy} disabled={Boolean(busy)}
+          onChange={event => { setConfirmedCopy(event.currentTarget.checked); setNumberTransfer(null); clearPreview(); }} />
+          {t("Die aktive Datenbank {source} gehört zu meiner importierten SQLite-Kopie.", { source: source.database.name })}
+        </label>}
+        {mode === "live" && !fileSource && <button type="button" className="secondary"
+          disabled={Boolean(busy) || !validNumberTarget || !eligibleNumbers.length} onClick={sendNumbers}>
+          {t("ERP-Nummern an ELECTRIX übertragen ({count})", { count: eligibleNumbers.length })}
+        </button>}
+        {numberTransfer && <div role="status">
+          <p>{t("{written} übertragen · {unchanged} bereits vorhanden · {conflicts} Konflikte · {failed} fehlgeschlagen", {
+            written: numberTransfer.written, unchanged: numberTransfer.unchanged,
+            conflicts: numberTransfer.conflicts.length, failed: numberTransfer.failed.length,
+          })}</p>
+          {numberTransfer.conflicts.length > 0 && <p>{t("ELECTRIX-Artikelnummern mit abweichender oder mehrfach verwendeter ERP-Nummer: {numbers}",
+            { numbers: numberTransfer.conflicts.join(", ") })}</p>}
+          {numberTransfer.failed.length > 0 && <details><summary>{t("Fehlgeschlagene Übertragungen")}</summary><ul>
+            {numberTransfer.failed.map(({ number, detail }) => <li key={number}>{number}{detail && " · " + t(detail)}</li>)}
+          </ul></details>}
+        </div>}
+      </article>}
+
+      {source && <article className="panel import-section">
         <h3>{t("Felder zuordnen")}</h3>
         <p>{t("Das ERP vergibt bei der Übernahme eine sechsstellige Nummer. Die ELECTRIX-Artikelnummer bleibt separat erhalten.")}</p>
         <p>{t("Ändere die ERP-Zielfeldnamen links. Leere den Namen eines Standardfelds, um den Vorschlag wiederherzustellen.")}</p>
         <table className="import-mapping">
           <thead><tr><th scope="col">{t("ERP-Zielfeld")}</th><th scope="col">{t("ELECTRIX-Quellfeld")}</th></tr></thead>
           <tbody>
-            {[...standardTargetKeys, ...customFields.map(field => field.key)].map(key => (
+            {[...standardTargetKeys.filter(key => key !== "erpNumber"), ...customFields.map(field => field.key)].map(key => (
               <tr key={key}><td>{isCustomTargetKey(key)
                 ? <TargetFieldName suggestion={label(key)} disabled={Boolean(busy)} onSave={name => { if (name) renameCustomField(name, key); }} />
                 : <TargetFieldName name={fieldNames[key]} suggestion={suggestion(key)} disabled={Boolean(busy)}
                   onSave={name => onRenameField(key, name)} />}</td>
-                <td>{key === "erpNumber" ? t("Automatisch vergeben") : key === "sourceNumber" ? <code>{fileSource ? "artNumber" : "number"}</code>
+                <td>{key === "sourceNumber" ? <code>{fileSource ? "artNumber" : "number"}</code>
                   : <div className="import-mapping-actions"><SourceFieldPicker targetName={label(key)} value={mappedSource(key)} disabled={Boolean(busy)}
                     fields={source.fields.filter(field => isCompatibleField(key, field))}
                     onSelect={value => changeMapping(key, value)} />
@@ -543,10 +629,6 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
         </form>
         {fieldNameError && <p role="alert">{t(fieldNameError)}</p>}
         {fileSource && <p>{t("Zusätzliche ELECTRIX-Felder und verknüpfte Artikelinformationen werden in den Artikeldetails unter ELECTRIX gespeichert.")}</p>}
-        {canConfirmCopy && <label className="import-confirm-copy"><input type="checkbox" checked={confirmedCopy} disabled={Boolean(busy)}
-          onChange={event => { setConfirmedCopy(event.currentTarget.checked); clearPreview(); }} />
-          {t("Die aktive Datenbank {source} gehört zu meiner importierten SQLite-Kopie.", { source: source.database.name })}
-        </label>}
         <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => showPreview()}>{t("Importvorschau erstellen")}</button>
       </article>}
 

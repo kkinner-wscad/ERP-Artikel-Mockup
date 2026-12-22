@@ -14,7 +14,7 @@ export type ApiCall = (path: string, method?: string, body?: unknown) => Promise
 }>;
 export type SourceField = { key: string; label: string };
 export type SourceDatabase = { name: string; databaseType: string; isAvailable: true };
-type Source = { database: SourceDatabase; fields: SourceField[] };
+type Source = { database: SourceDatabase; fields: SourceField[]; userFields?: unknown };
 export type Mapping = Record<string, string>;
 export type SourceDetails = Record<string, Record<string, ImportValue>[]>;
 export type SourceArticle = {
@@ -190,7 +190,7 @@ export async function loadSource(call: ApiCall): Promise<Source> {
     if (typeof name !== "string" || !name || typeof id !== "number") continue;
     fields.push({ key: id === -1 ? "custom:" + name : "attribute:" + id, label: "Attribut · " + name });
   }
-  return { database, fields: Array.from(new Map(fields.map(field => [field.key, field])).values()) };
+  return { database, fields: Array.from(new Map(fields.map(field => [field.key, field])).values()), userFields: structure.userFields };
 }
 
 async function readPages(call: ApiCall, route: string) {
@@ -456,7 +456,7 @@ export async function saveNewArticles(mode: ImportMode, articles: SourceArticle[
 }
 
 export async function saveArticleChanges(mode: ImportMode, article: ErpArticle, values: ErpArticle["values"], mapping: Mapping,
-  electrixTarget?: SourceDatabase, demoElectrix?: ErpArticle["demoElectrix"]) {
+  electrixTarget?: SourceDatabase, demoElectrix?: ErpArticle["demoElectrix"], demoNumber = article.sourceNumber) {
   const db = await openStore();
   try {
     return await new Promise<ErpArticle>((resolve, reject) => {
@@ -464,21 +464,37 @@ export async function saveArticleChanges(mode: ImportMode, article: ErpArticle, 
       const store = transaction.objectStore(mode);
       const request = store.get(article.sourceNumber);
       let updated: ErpArticle | undefined;
+      let changeError: Error | undefined;
       transaction.oncomplete = () => {
         if (updated) resolve(updated);
         else reject(new Error("Der Artikel hat sich im lokalen ERP-Bestand geändert. Bitte öffne ihn erneut."));
       };
-      transaction.onabort = () => reject(new Error("Der Artikel konnte im lokalen ERP-Bestand nicht gespeichert werden."));
+      transaction.onabort = () => reject(changeError ?? new Error("Der Artikel konnte im lokalen ERP-Bestand nicht gespeichert werden."));
       request.onsuccess = () => {
         const stored = request.result as StoredArticle | undefined;
         if (stored && (stored.erpNumber !== article.erpNumber || !sameSource(stored.source, article.source))) return;
         if (!stored && (mode !== "mock" || Number(article.erpNumber) >= importNumberStart)) return;
         const current = stored ? fromStorage(stored) : article;
-        updated = { ...current, values: { ...current.values, ...values },
-          sourceMapping: { ...current.sourceMapping, ...mapping }, electrixTarget: electrixTarget ?? current.electrixTarget,
-          demoElectrix: demoElectrix ?? current.demoElectrix };
-        const { sourceNumber, ...saved } = updated;
-        store.put({ ...saved, number: sourceNumber } satisfies StoredArticle);
+        const sourceNumber = mode === "mock" ? demoNumber : current.sourceNumber;
+        const save = () => {
+          updated = { ...current, sourceNumber, values: { ...current.values, ...values },
+            sourceMapping: { ...current.sourceMapping, ...mapping }, electrixTarget: electrixTarget ?? current.electrixTarget,
+            demoElectrix: demoElectrix ?? current.demoElectrix };
+          const { sourceNumber: number, ...saved } = updated;
+          store.put({ ...saved, number } satisfies StoredArticle);
+        };
+        if (sourceNumber === current.sourceNumber) { save(); return; }
+        const numbers = store.getAllKeys();
+        numbers.onsuccess = () => {
+          if (numbers.result.some(key => key !== current.sourceNumber && typeof key === "string" &&
+            key.toLowerCase() === sourceNumber.toLowerCase())) {
+            changeError = new Error("Die Artikelnummer ist bereits vorhanden.");
+            transaction.abort();
+            return;
+          }
+          if (stored) store.delete(current.sourceNumber);
+          save();
+        };
       };
     });
   } finally { db.close(); }

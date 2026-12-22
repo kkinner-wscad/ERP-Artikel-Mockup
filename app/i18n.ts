@@ -657,7 +657,32 @@ const english: Record<string, string> = {
   "Artikelnummern auflisten": "List article numbers",
   "Artikeldetails gesammelt lesen": "Read article details in batches",
   "Hersteller auflisten": "List manufacturers",
-  "Gerade eben": "Just now"
+  "Gerade eben": "Just now",
+  "ERP-Nummer an ELECTRIX übergeben": "Send the ERP number to ELECTRIX",
+  "Die ERP-Nummer identifiziert den Artikel unternehmensweit. Sie wird vom ERP vergeben.": "The ERP assigns this number. It identifies the item across the company.",
+  "ERP-Quelle": "ERP source",
+  "Anzeigename der ERP-Nummer": "ERP number display name",
+  "ELECTRIX-Zielfeld": "ELECTRIX target field",
+  "Text-Benutzerfeld auswählen": "Select a text user field",
+  "Feld nicht verfügbar": "Field unavailable",
+  "ELECTRIX meldet keine Text-Benutzerfelder.": "ELECTRIX reports no text user fields.",
+  "Lade die Quelle über die Live-API, um das Zielfeld auszuwählen.": "Load the source via the live API to select the target field.",
+  "ERP-Nummern an ELECTRIX übertragen ({count})": "Send ERP numbers to ELECTRIX ({count})",
+  "ELECTRIX-Zielfeld wird geprüft …": "Checking the ELECTRIX target field …",
+  "ERP-Nummern werden übertragen ({done} / {total}) …": "Sending ERP numbers ({done} / {total}) …",
+  "{written} übertragen · {unchanged} bereits vorhanden · {conflicts} Konflikte · {failed} fehlgeschlagen": "{written} transferred · {unchanged} already present · {conflicts} conflicts · {failed} failed",
+  "ELECTRIX-Artikelnummern mit abweichender oder mehrfach verwendeter ERP-Nummer: {numbers}": "ELECTRIX article numbers with a different or duplicate ERP number: {numbers}",
+  "Fehlgeschlagene Übertragungen": "Failed transfers",
+  "Das gewählte ELECTRIX-Textfeld ist nicht mehr verfügbar. Lade die Quelle und wähle das Zielfeld erneut.": "The selected ELECTRIX text field is unavailable. Reload the source and select the target field again.",
+  "Das ELECTRIX-Zielfeld konnte nicht für alle Artikel geprüft werden.": "The ELECTRIX target field could not be checked for all articles.",
+  "Der Artikel wurde in der aktiven ELECTRIX-Datenbank nicht gefunden.": "The article was not found in the active ELECTRIX database.",
+  "Das ELECTRIX-Zielfeld ist für die ERP-Nummer zu kurz.": "The ELECTRIX target field is too short for the ERP number.",
+  "ELECTRIX hat die Übertragung nicht bestätigt.": "ELECTRIX did not confirm the transfer.",
+  "Die ERP-Nummer wird in das ELECTRIX-Benutzerfeld {field} übertragen.": "The ERP number will be sent to the ELECTRIX user field {field}.",
+  "Dieses ELECTRIX-Benutzerfeld ist für die feste ERP-Nummer reserviert.": "This ELECTRIX user field is reserved for the fixed ERP number.",
+  "Dieser ELECTRIX-Build bietet über die API keine Änderung der ELECTRIX-Artikelnummer an.": "This ELECTRIX build does not expose article renumbering through the API.",
+  "Artikel {number} wurde in beiden Systemen angelegt. Übertrage die ERP-Nummer erneut unter Erstimport aus ELECTRIX.": "Article {number} was created in both systems. Retry the ERP number transfer under Initial import from ELECTRIX.",
+  "Artikel {number} wurde in beiden Systemen angelegt und die ERP-Nummer wurde an ELECTRIX übertragen.": "Article {number} was created in both systems and the ERP number was sent to ELECTRIX."
 };
 
 type Parameters = Record<string, string | number>;

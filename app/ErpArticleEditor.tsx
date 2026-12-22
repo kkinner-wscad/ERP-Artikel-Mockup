@@ -6,6 +6,7 @@ import { articleApi, articleFields, articleMapping, buildArticlePatch, demoArtic
 import { assertSource, databasePath, defaultMapping, readDatabase, readErpArticles, saveArticleChanges, saveNewArticles,
   type ApiCall, type ErpArticle, type ImportMode, type Mapping, type SourceDatabase } from "./article-import";
 import { articleRequest, articleRoute, blankDirectForm, demoManufacturers, type DirectForm } from "./part-database-actions";
+import { erpNumberTarget, transferErpNumbers } from "./erp-number-transfer";
 import { useLanguage } from "./i18n";
 
 export type ErpArticleConnection = {
@@ -24,7 +25,7 @@ function message(error: unknown) {
 export function CreateErpArticle({ connection, onClose, onSaved }: {
   connection: ErpArticleConnection;
   onClose: () => void;
-  onSaved: (article: ErpArticle) => void;
+  onSaved: (article: ErpArticle, transfer?: "done" | "failed") => void;
 }) {
   const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -33,11 +34,12 @@ export function CreateErpArticle({ connection, onClose, onSaved }: {
   const [typeName, setTypeName] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
   const [source, setSource] = useState<SourceDatabase | null>(null);
+  const [numberTarget, setNumberTarget] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Parameters<typeof saveNewArticles>[1][number] | null>(null);
   const [pendingUnverified, setPendingUnverified] = useState(false);
-  const { mode, callApi, reservedNumbers } = connection;
+  const { mode, address, callApi, reservedNumbers } = connection;
   const setField = (key: keyof DirectForm, value: string) => setForm(current => ({ ...current, [key]: value }));
 
   useEffect(() => {
@@ -47,10 +49,12 @@ export function CreateErpArticle({ connection, onClose, onSaved }: {
   useEffect(() => {
     let active = true;
     (mode === "mock" ? Promise.resolve(demoDatabase) : readDatabase(callApi)).then(value => {
-      if (active) setSource(value);
+      if (!active) return;
+      if (mode === "live") setNumberTarget(erpNumberTarget(address, value));
+      setSource(value);
     }).catch(reason => { if (active) setError(message(reason)); });
     return () => { active = false; };
-  }, [mode, callApi]);
+  }, [mode, address, callApi]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -97,7 +101,14 @@ export function CreateErpArticle({ connection, onClose, onSaved }: {
         }
       }
       const [saved] = await saveNewArticles(mode, [candidate]);
-      onSaved(saved);
+      let transfer: "done" | "failed" | undefined;
+      if (numberTarget) {
+        try {
+          const result = await transferErpNumbers(callApi, source, numberTarget, [saved], () => {});
+          transfer = result.written + result.unchanged === 1 ? "done" : "failed";
+        } catch { transfer = "failed"; }
+      }
+      onSaved(saved, transfer);
     } catch (reason) { setError(message(reason)); }
     finally { saving.current = false; setBusy(false); }
   }
@@ -109,6 +120,7 @@ export function CreateErpArticle({ connection, onClose, onSaved }: {
       <header><h2>{t("Neuer Artikel in ERP und ELECTRIX")}</h2></header>
       <p>{t(mode === "mock" ? "Simulation · Anlage in beiden Testbeständen." : "Der Artikel wird in der angezeigten ELECTRIX-Datenbank angelegt. Das ERP vergibt seine eigene Nummer.")}</p>
       {source && <p><strong>{t("Quelldatenbank")}</strong> {source.name}</p>}
+      {numberTarget && <p>{t("Die ERP-Nummer wird in das ELECTRIX-Benutzerfeld {field} übertragen.", { field: numberTarget })}</p>}
       {pending && <p role="status">{t("ELECTRIX hat die Anlage bestätigt. Du kannst die ERP-Speicherung wiederholen.")}</p>}
       {error && <p role="alert">{t(error)}</p>}
       <label>{t("ELECTRIX-Artikelnummer")}<input value={form.partNumber} onChange={event => setField("partNumber", event.target.value)} required disabled={disabled} /></label>
@@ -148,6 +160,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   const [loaded, setLoaded] = useState<{ fields: EditField[]; mapping: Mapping; part: Record<string, unknown>;
     target: SourceDatabase; requiresConfirmation: boolean } | null>(null);
   const [pending, setPending] = useState<{ values: ErpArticle["values"]; mapping: Mapping } | null>(null);
+  const [electrixNumber, setElectrixNumber] = useState(article.sourceNumber);
   const path = articleRoute("update", article.sourceNumber);
 
   useEffect(() => {
@@ -171,6 +184,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
       if (mode === "live") await assertSource(callApi, target);
       if (part.number !== article.sourceNumber) throw new Error("Die Artikelnummer in der ELECTRIX-Antwort stimmt nicht überein.");
       const userFields = writableUserFields(structure.userFields);
+      if (mode === "live") userFields.delete(erpNumberTarget(address, target));
       const unavailable = new Set<string>(Array.isArray(structure.unavailableProperties) ? structure.unavailableProperties
         .filter((key): key is string => typeof key === "string").map(key => key.toLowerCase()) : []);
       if (active) setLoaded({ fields: articleFields(article, mapping, part, mode, userFields, unavailable), mapping, part, target, requiresConfirmation });
@@ -198,7 +212,18 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
         if (part.number !== article.sourceNumber) throw new Error("Die Artikelnummer in der ELECTRIX-Antwort stimmt nicht überein.");
       }
       const { patch, changed } = buildArticlePatch(loaded.fields, draft, part);
-      if (!changed.length) return;
+      const newNumber = electrixNumber.trim();
+      const renumber = mode === "mock" && newNumber !== article.sourceNumber;
+      if (renumber) {
+        if (!newNumber) throw new Error("Die Artikelnummer ist erforderlich.");
+        if (connection.reservedNumbers.some(number => number !== article.sourceNumber && number.toLowerCase() === newNumber.toLowerCase())) {
+          throw new Error("Die Artikelnummer ist bereits vorhanden.");
+        }
+      }
+      if (!changed.length && !renumber) return;
+      if (mode === "live" && changed.some(({ field }) => field.path === "user:" + erpNumberTarget(address, loaded.target))) {
+        throw new Error("Dieses ELECTRIX-Benutzerfeld ist für die feste ERP-Nummer reserviert.");
+      }
       const values: ErpArticle["values"] = {};
       const mapping: Mapping = {};
       for (const { field, value } of changed) {
@@ -214,15 +239,19 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
         await assertSource(callApi, loaded.target);
       }
       onSaved(await saveArticleChanges(mode, article, values, mapping, mode === "live" ? loaded.target : undefined,
-        mode === "mock" ? updateDemoArticle(part, patch) : undefined));
+        mode === "mock" ? updateDemoArticle(part, { ...patch, number: newNumber }) : undefined, newNumber));
     } catch (reason) { setError(message(reason)); }
     finally { saving.current = false; setBusy(false); }
   }
 
-  const changed = loaded?.fields.some(field => draft[field.key] !== undefined && draft[field.key] !== field.value);
+  const changed = loaded && ((mode === "mock" && electrixNumber.trim() !== article.sourceNumber) ||
+    loaded.fields.some(field => draft[field.key] !== undefined && draft[field.key] !== field.value));
   const disabled = busy || Boolean(pending);
   return <form className="erp-article-form erp-properties-editor" onSubmit={submit}>
-    <p>{article.erpNumber} · {article.sourceNumber}</p>
+    <label>{label("erpNumber")}<input value={article.erpNumber} readOnly /></label>
+    <label>{label("sourceNumber")}<input value={electrixNumber} readOnly={mode === "live"} required
+      disabled={disabled || !loaded} onChange={event => setElectrixNumber(event.target.value)} /></label>
+    {mode === "live" && <p>{t("Dieser ELECTRIX-Build bietet über die API keine Änderung der ELECTRIX-Artikelnummer an.")}</p>}
     {mode === "mock" && <p>{t("Simulation · Änderungen bleiben im lokalen Testbestand.")}</p>}
     <p><strong>{t("Quelldatenbank")}</strong> {article.source.name}</p>
     {loading && <p role="status">{t("Eigenschaften werden geladen …")}</p>}
