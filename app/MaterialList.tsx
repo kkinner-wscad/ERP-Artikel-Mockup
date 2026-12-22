@@ -6,6 +6,7 @@ import type { ErpProfile } from "./erp-profiles";
 import { useLanguage } from "./i18n";
 import { bomItems } from "./mock-data";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
+import ResponseNotice from "./ResponseNotice";
 import {
   activeProjectPath, assertActiveReportProject, bomVersion, bomVersionLabel, currentBomVersion, defaultReportMapping, erpBomNumber, erpProjectNumber,
   listElectrixProjects, listMaterialReports, mapMaterialRows, materialListServer, openElectrixProject, readBomHistory,
@@ -54,6 +55,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   const [selected, setSelected] = useState("");
   const [report, setReport] = useState<MaterialReport | null>(null);
   const [comment, setComment] = useState("");
+  const [updateLocalReport, setUpdateLocalReport] = useState(true);
   const [mapping, setMapping] = useState<ReportMapping>(() => defaultReportMapping([]));
   const [articles, setArticles] = useState<ErpArticle[]>([]);
   const [savedLists, setSavedLists] = useState<SavedMaterialList[]>([]);
@@ -237,6 +239,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       setReportsLoaded(true);
       setProjectPickerOpen(false);
       if (source.reports.length === 1) setSelected(reportKey(source.reports[0]));
+      if (source.reports.length) setMessage(source.reports.length === 1 ? "Eine Materialliste gefunden." : "{count} Materiallisten gefunden.");
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
   }
@@ -245,8 +248,9 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
     if (!project || !selectedRef) return;
     resetResult();
     setBusy(true);
+    const updateInElectrix = mode === "live" && updateLocalReport;
     try {
-      const loaded = mode === "mock" ? demoReport : await readMaterialReport(callApi, language, project, selectedRef);
+      const loaded = mode === "mock" ? demoReport : await readMaterialReport(callApi, language, project, selectedRef, updateInElectrix);
       const existing = await readErpArticles(mode);
       const previous = savedLists.find(list => list.project.id === project.id && reportKey(list.report) === reportKey(loaded));
       const defaults = defaultReportMapping(loaded.columns);
@@ -257,6 +261,7 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       setArticles(existing);
       setMapping(defaults);
       setReport(loaded);
+      setMessage(updateInElectrix ? "Materialliste geladen und Report in ELECTRIX aktualisiert." : "Materialliste geladen. Die Vorschau ist verfügbar.");
     } catch (reason) { setError(errorText(reason)); }
     finally { setBusy(false); }
   }
@@ -458,6 +463,11 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
           <button type="button" className="primary" disabled={busy || !selectedRef} onClick={loadReport}>
             {t("Materialliste als JSON laden")}
           </button>
+          {mode === "live" && <label className="material-report-update">
+            <input type="checkbox" checked={updateLocalReport} disabled={busy || !selectedRef}
+              onChange={event => setUpdateLocalReport(event.currentTarget.checked)} />
+            {t("Report in ELECTRIX aktualisieren")}
+          </label>}
           <label className="material-import-comment">{t("Importkommentar (optional)")}
             <input type="text" value={comment} disabled={busy || !selectedRef} maxLength={500}
               onChange={event => setComment(event.target.value)} />
@@ -467,8 +477,9 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       {!workspace && mode === "live" && <p><code>GET {activeProjectPath}</code> · <code>POST {reportDataPath}</code></p>}
     </article>}
     {busy && <p role="status">{t("Vorgang läuft …")}</p>}
-    {(error || (!workspace && listsError)) && <p role="alert" className="notice error material-feedback">{t(error || listsError)}</p>}
-    {message && <p role="status" className="notice success material-feedback">{t(message)}</p>}
+    {(error || (!workspace && listsError)) && <ResponseNotice tone="error" text={t(error || listsError)}
+      onDismiss={() => { setError(""); setListsError(""); }} />}
+    {message && <ResponseNotice tone="success" text={t(message, { count: reports.length })} onDismiss={() => setMessage("")} />}
     {displayedReport && <article className="panel import-section">
       <h3>{t(savedPreview ? "Gespeicherte Stückliste" : "ERP-Stückliste · Vorschau")} · {displayedReport.name}</h3>
       <p>{t("Strukturkennzeichen")} <strong>{displayedReport.structureIdentifier || t("Hauptprojekt")}</strong></p>

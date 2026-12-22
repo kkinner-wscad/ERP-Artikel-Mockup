@@ -174,10 +174,12 @@ export async function listMaterialReports(call: ApiCall, language: string) {
   return { project, reports: [...reports.values()] };
 }
 
-export async function readMaterialReport(call: ApiCall, language: string, project: ReportProject, report: ReportRef): Promise<MaterialReport> {
+export async function readMaterialReport(call: ApiCall, language: string, project: ReportProject, report: ReportRef,
+  updateLocalReport: boolean): Promise<MaterialReport> {
   await assertActiveReportProject(call, language, project.id);
   const parameters = new URLSearchParams({
-    reporttype: "MaterialList", structureidentifier: report.structureIdentifier, name: report.name, updatelocalreport: "false",
+    reporttype: "MaterialList", structureidentifier: report.structureIdentifier, name: report.name,
+    updatelocalreport: String(updateLocalReport),
   });
   const data = await request(call, `${reportDataPath}?${parameters}`, "POST");
   await assertActiveReportProject(call, language, project.id);

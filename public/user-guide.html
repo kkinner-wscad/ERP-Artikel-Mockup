@@ -51,6 +51,7 @@
       <section id="oberflaeche">
         <h2>Interface and terminology help</h2>
         <p>Use <strong>Interface</strong> to switch among the four profiles. Use <strong>Language</strong> to switch the app between German and English independently of the profile.</p>
+        <p>Action results appear in a color-coded notification at the lower right. The heading identifies success, warning, or error. The notification stays visible until you dismiss it or start another action. In an open dialog, the message appears beside the action buttons.</p>
         <div class="table"><table>
           <thead><tr><th scope="col">Profile</th><th scope="col">Open an article</th><th scope="col">ERP number and description</th></tr></thead>
           <tbody>
@@ -97,7 +98,7 @@
         <p>In Vault, drag the divider to the left of <strong>Properties</strong> to resize the pane. You can also focus the divider and use the arrow keys. The mockup remembers the width in this browser.</p>
         <p>Select an article in the ERP article master and click <strong>Edit properties</strong>. <strong>Save in ERP and ELECTRIX</strong> sends the changed writable mapped fields to ELECTRIX and updates the local ERP inventory after confirmation. In live mode, the original article database must be active. For an imported SQLite copy, confirm the displayed active database with the same filename before the first write.</p>
         <p>The editor uses mappings saved after the initial import and shows the current ELECTRIX values in live mode, including empty fields. Fields without a writable target remain visible with an explanation. For <strong>Height</strong>, <strong>Width</strong>, and <strong>Length</strong>, map an ERP field to the corresponding ELECTRIX cabinet field. Edit field groups as JSON. For a mapped field with multiple rows, enter one value per existing row in the same order.</p>
-        <p>After a successful update, the article master shows the ERP number and the HTTP status from ELECTRIX. Use <strong>Show ELECTRIX response</strong> to view the returned article data as JSON. If the save fails, the form stays open and displays the error. In Simulation, the confirmation refers to the local demo inventory.</p>
+        <p>After a successful update, the notification shows the ERP number and the HTTP status from ELECTRIX. Use <strong>Show ELECTRIX response</strong> in Properties to view the returned article data as JSON, even after dismissing the notification. If the save fails, the form stays open. In Simulation, the confirmation refers to the local demo inventory.</p>
         <p>The fixed ERP number is read-only in Properties. In Simulation, you can change the ELECTRIX article number for the same article. The tested live build has no API operation for renumbering an article.</p>
         <p>Click <strong>New article</strong>, enter the ELECTRIX article number and the desired master data, then select <strong>Create in ERP and ELECTRIX</strong>. The ERP assigns its number after creation succeeds and sends it to the configured ELECTRIX target field. If only the number transfer fails, retry under <strong>Initial import from ELECTRIX</strong>. A duplicate number results in an error. In Simulation, article operations use the browser's test inventory.</p>
         <ul>
@@ -123,7 +124,7 @@
         <ol>
           <li>Open a project that has a material list report in ELECTRIX or use the project picker. If the project is already open, choose <strong>Import from ELECTRIX</strong> under <strong>Project bills of materials</strong>.</li>
           <li>After using the project picker, click <strong>Load reports from the open project</strong>. Under <strong>Available material lists</strong>, choose the report by its name and structure identifier. <strong>Main project</strong> represents an empty structure identifier. A subproject might use <code>=A1+ST</code>.</li>
-          <li>Enter an optional <strong>Import comment</strong> and click <strong>Load material list as JSON</strong>. This fetches the selected report on demand using the project’s report configuration. The local ELECTRIX report stays as it is.</li>
+          <li>Enter an optional <strong>Import comment</strong> and click <strong>Load material list as JSON</strong>. In live mode, <strong>Update report in ELECTRIX</strong> starts checked. ELECTRIX updates the selected report using the same data it returns as JSON. Clear the checkbox to fetch JSON only. The request uses the project’s report configuration.</li>
           <li>In the preview, open <strong>Map report columns</strong>. Check the article number and quantity and, where needed, the unit, reference designation, AOK, symbol name, and symbol text. The preview flags rows with missing article numbers or no matching ERP article. Use <strong>Original columns from ELECTRIX</strong> to review the supplied values.</li>
           <li>Click <strong>Import as ERP BOM</strong>. The import saves the original rows and their ERP mappings. You can filter saved bills of materials by ERP project and open them by number.</li>
         </ol>

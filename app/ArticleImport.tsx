@@ -17,6 +17,7 @@ import { erpNumberTarget, erpNumberTargetFields, saveErpNumberTarget, transferEr
 import { categoryNameForSource, electrixCategoryName } from "./electrix-categories";
 import ArticleColumnSettings from "./ArticleColumnSettings";
 import VaultArticlePanels from "./VaultArticlePanels";
+import ResponseNotice from "./ResponseNotice";
 
 const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
 type DemoSource = keyof typeof demoSources;
@@ -130,7 +131,7 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
   const { t } = useLanguage();
   const [articles, setArticles] = useState<ErpArticle[]>([]);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "warning" } | null>(null);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState("");
 
@@ -152,18 +153,18 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
     {t(isWorkspace ? "Erstimport aus ELECTRIX" : "Artikelbestand aus ELECTRIX übernehmen")}
   </button>;
   const actions = <div className="erp-master-actions">
-    <button type="button" className="primary" onClick={() => { setNotice(""); setCreating(true); }}>{t("Neuer Artikel")}</button>
+    <button type="button" className="primary" onClick={() => { setNotice(null); setCreating(true); }}>{t("Neuer Artikel")}</button>
     {importAction}
   </div>;
   function updateArticle(article: ErpArticle) {
     setArticles(current => [...current.filter(item => item.erpNumber !== article.erpNumber), article]);
-    setNotice("");
+    setNotice(null);
   }
   function createdArticle(article: ErpArticle, transfer?: "done" | "failed") {
     updateArticle(article);
-    setNotice(t(transfer === "failed" ? "Artikel {number} wurde in beiden Systemen angelegt. Übertrage die ERP-Nummer erneut unter Erstimport aus ELECTRIX."
+    setNotice({ text: t(transfer === "failed" ? "Artikel {number} wurde in beiden Systemen angelegt. Übertrage die ERP-Nummer erneut unter Erstimport aus ELECTRIX."
       : transfer === "done" ? "Artikel {number} wurde in beiden Systemen angelegt und die ERP-Nummer wurde an ELECTRIX übertragen."
-      : "Artikel {number} wurde in ERP und ELECTRIX angelegt.", { number: article.erpNumber }));
+      : "Artikel {number} wurde in ERP und ELECTRIX angelegt.", { number: article.erpNumber }), tone: transfer === "failed" ? "warning" : "success" });
     setCreating(false);
     setCreated(article.erpNumber);
   }
@@ -173,8 +174,8 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
         <h2>{t("Lokaler ERP-Testbestand")} ({articles.length + demoParts.length})</h2>
         {actions}
       </div>}
-      {error && <p role="alert">{t(error)}</p>}
-      {notice && <p className="erp-master-status" role="status">{notice}</p>}
+      {error && <ResponseNotice tone="error" text={t(error)} />}
+      {notice && <ResponseNotice tone={notice.tone} text={notice.text} onDismiss={() => setNotice(null)} />}
       <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} customFields={customFields} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
         toolbarAction={isWorkspace ? actions : undefined} connection={articleConnection} selectedAfterCreate={created}
         onMasterSaved={updateArticle} />
@@ -558,7 +559,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
         </button>}
         {source && <p className="import-source"><strong>{mode === "mock" ? displaySource(source.database.name, t) : source.database.name}</strong> · {source.database.databaseType} · {t("verfügbar")}</p>}
         {busy && <p role="status">{t(busy.text, busy.params)}</p>}
-        {message && <div className={"notice " + (message.error ? "error" : "success")} role={message.error ? "alert" : "status"}><p>{t(message.text, message.params)}</p></div>}
+        {message && <ResponseNotice tone={message.error ? "error" : "success"} text={t(message.text, message.params)}
+          onDismiss={() => setMessage(null)} />}
       </article>
 
       {source && <article className="panel import-section">
@@ -588,11 +590,12 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
           disabled={Boolean(busy) || !validNumberTarget || !eligibleNumbers.length} onClick={sendNumbers}>
           {t("ERP-Nummern an ELECTRIX übertragen ({count})", { count: eligibleNumbers.length })}
         </button>}
-        {numberTransfer && <div role="status">
-          <p>{t("{written} übertragen · {unchanged} bereits vorhanden · {conflicts} Konflikte · {failed} fehlgeschlagen", {
+        {numberTransfer && <div>
+          <ResponseNotice tone={numberTransfer.failed.length || numberTransfer.conflicts.length ? "warning" : "success"}
+            text={t("{written} übertragen · {unchanged} bereits vorhanden · {conflicts} Konflikte · {failed} fehlgeschlagen", {
             written: numberTransfer.written, unchanged: numberTransfer.unchanged,
             conflicts: numberTransfer.conflicts.length, failed: numberTransfer.failed.length,
-          })}</p>
+          })} />
           {numberTransfer.conflicts.length > 0 && <p>{t("ELECTRIX-Artikelnummern mit abweichender oder mehrfach verwendeter ERP-Nummer: {numbers}",
             { numbers: numberTransfer.conflicts.join(", ") })}</p>}
           {numberTransfer.failed.length > 0 && <details><summary>{t("Fehlgeschlagene Übertragungen")}</summary><ul>
@@ -707,8 +710,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
           setCleanupMessage(null);
           setConfirmDemoCleanup(true);
         }}>{t("Demo-Artikeldaten löschen")}</button>}
-        {cleanupMessage && <div className={"notice " + (cleanupMessage.error ? "error" : "success")}
-          role={cleanupMessage.error ? "alert" : "status"}><p>{t(cleanupMessage.text)}</p></div>}
+        {cleanupMessage && <ResponseNotice tone={cleanupMessage.error ? "error" : "success"} text={t(cleanupMessage.text)}
+          onDismiss={() => setCleanupMessage(null)} />}
       </article>
     </section>
   );
@@ -874,11 +877,11 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   const confirmation = saveResult?.erpNumber === record?.erpNumber ? saveResult : null;
   const response = confirmation?.response;
   const saveFeedback = <>
-    <div role="status">{confirmation && <p className="erp-master-status">{response
+    {confirmation && <ResponseNotice tone="success" text={response
       ? t("Artikel {number} wurde im ERP gespeichert. ELECTRIX hat die Änderung bestätigt (HTTP {status}).", {
         number: confirmation.erpNumber, status: response.httpStatus === 200 ? "200 OK" : response.httpStatus,
       })
-      : t("Artikel {number} wurde im Demo-Bestand gespeichert.", { number: confirmation.erpNumber })}</p>}</div>
+      : t("Artikel {number} wurde im Demo-Bestand gespeichert.", { number: confirmation.erpNumber })} />}
     {response && <details className="erp-save-response">
       <summary>{t("ELECTRIX-Antwort anzeigen")}</summary>
       <pre>{JSON.stringify(response.data, null, 2)}</pre>

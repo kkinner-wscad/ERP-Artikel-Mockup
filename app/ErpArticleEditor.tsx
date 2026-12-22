@@ -9,6 +9,7 @@ import { assertSource, databasePath, defaultMapping, readDatabase, readErpArticl
 import { articleRequest, articleRoute, blankDirectForm, demoManufacturers, type DirectForm } from "./part-database-actions";
 import { erpNumberTarget, transferErpNumbers } from "./erp-number-transfer";
 import { electrixCategoryName, isCategoryNameField } from "./electrix-categories";
+import ResponseNotice from "./ResponseNotice";
 import { useLanguage } from "./i18n";
 
 export type ErpArticleConnection = {
@@ -123,8 +124,6 @@ export function CreateErpArticle({ connection, onClose, onSaved }: {
       <p>{t(mode === "mock" ? "Simulation · Anlage in beiden Testbeständen." : "Der Artikel wird in der angezeigten ELECTRIX-Datenbank angelegt. Das ERP vergibt seine eigene Nummer.")}</p>
       {source && <p><strong>{t("Quelldatenbank")}</strong> {source.name}</p>}
       {numberTarget && <p>{t("Die ERP-Nummer wird in das ELECTRIX-Benutzerfeld {field} übertragen.", { field: numberTarget })}</p>}
-      {pending && <p role="status">{t("ELECTRIX hat die Anlage bestätigt. Du kannst die ERP-Speicherung wiederholen.")}</p>}
-      {error && <p role="alert">{t(error)}</p>}
       <label>{t("ELECTRIX-Artikelnummer")}<input value={form.partNumber} onChange={event => setField("partNumber", event.target.value)} required disabled={disabled} /></label>
       <label>{t("Beschreibung 1")}<input value={form.name} onChange={event => setField("name", event.target.value)} disabled={disabled} /></label>
       <label>{t("Beschreibung 2")}<input value={form.description} onChange={event => setField("description", event.target.value)} disabled={disabled} /></label>
@@ -137,6 +136,9 @@ export function CreateErpArticle({ connection, onClose, onSaved }: {
         <label>{t("Währung")}<input value={form.currency} onChange={event => setField("currency", event.target.value)} disabled={disabled} /></label>
       </div>
       <footer>
+        {pending && !busy && <ResponseNotice inline tone="warning"
+          text={t("ELECTRIX hat die Anlage bestätigt. Du kannst die ERP-Speicherung wiederholen.")} />}
+        {error && <ResponseNotice inline tone="error" text={t(error)} onDismiss={() => setError("")} />}
         <button type="button" className="secondary" disabled={busy} onClick={onClose}>{t(pending ? "Schließen" : "Abbrechen")}</button>
         <button type="submit" className="primary" disabled={busy || !source}>{t(pending ? "Im ERP speichern" : "In ERP und ELECTRIX anlegen")}</button>
       </footer>
@@ -271,8 +273,12 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
     {mode === "mock" && <p>{t("Simulation · Änderungen bleiben im lokalen Testbestand.")}</p>}
     <p><strong>{t("Quelldatenbank")}</strong> {article.source.name}</p>
     {loading && <p role="status">{t("Eigenschaften werden geladen …")}</p>}
-    {pending && !busy && <p role="status">{t("ELECTRIX hat die Änderung bestätigt (HTTP {status}). Du kannst die ERP-Speicherung wiederholen.", { status: pending.response.httpStatus })}</p>}
-    {error && <p role="alert">{t(error)}</p>}
+    {(error || (pending && !busy)) && <ResponseNotice tone={error && !pending ? "error" : "warning"} text={[
+      error && t(error),
+      pending && !busy && t("ELECTRIX hat die Änderung bestätigt (HTTP {status}). Du kannst die ERP-Speicherung wiederholen.", {
+        status: pending.response.httpStatus,
+      }),
+    ].filter(Boolean).join(" ")} onDismiss={error ? () => setError("") : undefined} />}
     {loaded?.requiresConfirmation && <>
       <p><strong>{t("Aktive ELECTRIX-Datenbank")}</strong> {loaded.target.name}</p>
       <label className="erp-confirm-target"><input type="checkbox" checked={confirmed} disabled={disabled}

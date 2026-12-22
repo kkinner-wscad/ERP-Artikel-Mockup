@@ -14,10 +14,17 @@
 .material-report-option input { margin: 0; accent-color: var(--profile-accent); }
 .material-report-selected { background: #eef4f7; }
 .material-import-comment { flex: 1 1 18rem; max-width: 34rem; }
+.import-controls .material-report-update {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  padding: .5rem .3rem;
+  gap: .45rem;
+}
+.material-report-update input { margin: 0; accent-color: var(--profile-accent); }
 .material-import-comment input { min-width: 0; padding: .55rem .65rem; border: 1px solid var(--line); border-radius: 6px; color: inherit; background: #fff; font: inherit; }
 .material-archive-filter, .import-controls .material-archive-filter { display: flex; align-items: center; gap: .4rem; width: fit-content; }
 .material-active-project { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: .75rem; }
-.notice.material-feedback { display: block; overflow-wrap: anywhere; }
 .article-import .material-active-project p { margin-top: .2rem; overflow-wrap: anywhere; }
 .project-summary-details { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .project-details-dialog { width: min(46rem, calc(100vw - 2rem)); max-height: min(44rem, calc(100dvh - 2rem)); padding: 0; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: #fff; box-shadow: 0 16px 55px #10213140; }
@@ -100,7 +107,7 @@
 }
 .article-import .import-section > button { justify-self: start; }
 .erp-master-actions, .erp-article-form footer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.article-import .erp-master-status { padding: .55rem .75rem; border-inline-start: 3px solid var(--profile-accent); }
+.erp-article-form footer .response-notice-inline { flex: 1 1 100%; }
 .erp-save-response { padding: .35rem .75rem .65rem; }
 .erp-save-response summary { cursor: pointer; }
 .erp-save-response pre {

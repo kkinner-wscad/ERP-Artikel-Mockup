@@ -8,6 +8,7 @@ import { endpointRequest, readApiCatalog, type ApiEndpoint } from "./api-catalog
 import MaterialList from "./MaterialList";
 import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
+import ResponseNotice from "./ResponseNotice";
 import type { ApiCall, CustomTargetField, TargetFieldKey, TargetFieldNames } from "./article-import";
 import { materialListServer, openElectrixProject, projectText, reportDataPath } from "./material-list";
 import TerminologyHelp from "./TerminologyHelp";
@@ -311,6 +312,7 @@ export default function Home() {
 
   async function runApi() {
     setApiBusy(true);
+    setNotice(null);
     setApiResponse("Request läuft …");
     try {
       if (/\{[^}]+\}/.test(apiPath)) throw new Error(t("Ersetze die Platzhalter im Anfragepfad."));
@@ -320,12 +322,17 @@ export default function Home() {
       const request = { method, path: apiPath, body: parsedBody };
       if (environment === "mock") {
         setApiResponse(JSON.stringify({ mock: true, request, httpStatus: 200, contract, data: { accepted: true } }, null, 2));
+        setNotice({ tone: "success", text: "Demo-Request abgeschlossen (HTTP 200)." });
       } else {
         const result = await callWscad(apiPath, method, parsedBody);
         setApiResponse(JSON.stringify({ request, response: result }, null, 2));
+        setNotice({ tone: result.httpStatus >= 200 && result.httpStatus < 300 ? "success" : "error",
+          text: t("ELECTRIX antwortet mit HTTP {status}.", { status: result.httpStatus }) });
       }
     } catch (error) {
-      setApiResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Request fehlgeschlagen" }, null, 2));
+      const message = error instanceof Error ? error.message : "Request fehlgeschlagen";
+      setApiResponse(JSON.stringify({ error: message }, null, 2));
+      setNotice({ tone: "error", text: message });
     } finally { setApiBusy(false); }
   }
   async function testConnection() { if (!baseUrl.trim()) { setConnectionStatus("error"); setNotice({ tone: "error", text: "Die Serveradresse ist erforderlich." }); return; } setConnectionStatus("testing"); setNotice({ tone: "info", text: "Die Verbindung wird geprüft …" }); try { const result = await callWscad("/api/v1/projects?pagenumber=1&pagesize=1"); if (result.httpStatus >= 400) { setConnectionStatus("error"); setNotice({ tone: "error", text: t("Verbindung fehlgeschlagen (HTTP {status}).", { status: result.httpStatus }) }); return; } const normalizedToken = token.trim().replace(/^Bearer\s+/i, "").trim(); localStorage.setItem("erp-electrix-base-url", baseUrl.trim()); localStorage.setItem("erp-electrix-token-name", tokenName.trim()); if (normalizedToken) sessionStorage.setItem("erp-electrix-token", normalizedToken); else sessionStorage.removeItem("erp-electrix-token"); setToken(normalizedToken); setEnvironment("live"); setConnectionStatus("connected"); setNotice({ tone: "success", text: normalizedToken ? "Die ELECTRIX API ist mit Token verbunden." : "Die ELECTRIX API ist ohne Token verbunden." }); } catch (error) { setConnectionStatus("error"); setNotice({ tone: "error", text: error instanceof Error ? error.message : "Die lokale ELECTRIX API ist nicht erreichbar." }); } }
@@ -361,7 +368,7 @@ export default function Home() {
         else if (connectionStatus === "connected") setEnvironment("live");
         else go("settings");
       }}>
-      {notice && <div className={`notice ${notice.tone}`} role="status"><span>{notice.tone === "success" ? "✓" : notice.tone === "warning" ? "!" : notice.tone === "error" ? "×" : "i"}</span><p>{t(notice.text)}</p><button aria-label={t("Meldung schließen")} onClick={() => setNotice(null)}>×</button></div>}
+      {notice && <ResponseNotice tone={notice.tone} text={t(notice.text)} onDismiss={() => setNotice(null)} />}
       {view === "dashboard" && !experienceDashboard && <ProfileHome profile={profile} go={go} />}
       {view === "integration" && <Dashboard go={go} parts={parts}
         endpointCount={apiEndpoints.filter(endpoint => endpoint.contract === "Vorhanden").length} />}
