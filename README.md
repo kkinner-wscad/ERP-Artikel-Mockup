@@ -10,7 +10,7 @@ Die HTML-Anleitung gibt es auf [Deutsch](public/benutzerhandbuch.html) und [Engl
 
 - Artikel über die bestehende Parts API suchen und filtern
 - Artikelnummer prüfen sowie Artikel direkt anlegen oder ändern
-- Konfliktfall `409 PART_ALREADY_EXISTS` reproduzierbar testen
+- Konfliktfall `409 PartNumberAlreadyExists` reproduzierbar testen
 - echte ELECTRIX-Projekte laden und öffnen
 - Artikelstamm per SQLite-Datei oder über die Artikeldatenbank-API übernehmen
 - vorhandene Materiallisten als JSON abrufen und als lokale ERP-Projektstücklisten mit Historie verwalten
@@ -34,6 +34,8 @@ Für den Konflikttest zuerst Projekt A importieren und dann Projekt B laden. Die
 
 Live verwendet die Artikeldatenbank-API unter `/api/v1/part-database` und benötigt einen ELECTRIX-Build mit diesen Endpoints. Die Importfunktion liest aus ELECTRIX und speichert nur im lokalen ERP-Testbestand.
 
+Die direkten Artikelaktionen adressieren die aktive ELECTRIX-Artikeldatenbank über `number`. `GET` und `PATCH /api/v1/part-database/parts/item?number=…` lesen und ändern anhand der Artikelnummer. `POST /api/v1/part-database/parts` übergibt die neue Nummer im JSON-Body. Im Änderungsformular werden nur ausgefüllte Felder übertragen.
+
 Neue Profile werden in `app/erp-profiles.tsx` registriert. Sie können einen eigenen Rahmen, eine eigene Navigation und eigene Feldbezeichnungen definieren. Die Texte der Oberfläche stehen in `app/i18n.ts`.
 
 ## Sicherheit
@@ -43,6 +45,7 @@ Die lokale Proxy-Route akzeptiert ausschließlich `localhost`, `127.0.0.1` oder 
 ## Verträge und Quellen
 
 - `contracts/wscad-existing.openapi.json`: vorhandene WSCAD-OpenAPI
+- `public/wscad-part-database.openapi.json`: 20 PartDatabase-Operationen mit ihren Schemas aus ELECTRIX `2027_DEV1`
 - `contracts/electrix-parts-overlay.openapi.yaml`: für das ERP-Szenario geplante Endpoints
 - `docs/quellen/ERP-Parts-API-Userstory.txt`: bereitgestellte API-User-Story
 - `docs/Direkte-Artikelaufrufe.md`: Direktaufrufe, Statuscodes und MVP-Abgrenzung

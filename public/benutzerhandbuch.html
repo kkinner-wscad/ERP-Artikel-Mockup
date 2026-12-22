@@ -138,18 +138,19 @@
       <section id="direkt">
         <h2>Direkte Artikelaktionen testen</h2>
         <ol>
-          <li><strong>WSCAD / ELECTRIX → ELECTRIX-Aufrufe → Existenz prüfen</strong> wählen, ELECTRIX-Artikelnummer eintragen und <strong>Jetzt prüfen</strong> klicken. Die Existenzprüfung ist optional.</li>
-          <li>Unter <strong>Neu anlegen</strong> Artikelnummer, Bezeichnung, Hersteller und die weiteren gewünschten Felder eintragen. <strong>Jetzt direkt anlegen</strong> führt den Aufruf sofort aus.</li>
-          <li>Unter <strong>Ändern</strong> die angezeigten Angaben ergänzen und <strong>Jetzt direkt ändern</strong> wählen. Das Formular verlangt derzeit eine <strong>Part-ID</strong> für den geplanten Änderungsaufruf.</li>
+          <li><strong>WSCAD / ELECTRIX → ELECTRIX-Aufrufe → Existenz prüfen</strong> wählen, ELECTRIX-Artikelnummer eintragen und <strong>Jetzt prüfen</strong> klicken. Der optionale Aufruf <code>GET /api/v1/part-database/parts/item?number=…</code> liefert bei Erfolg den Artikel.</li>
+          <li>Unter <strong>Neu anlegen</strong> die Artikelnummer und die gewünschten Daten wie <strong>Beschreibung 1</strong> eintragen. Im Live-Modus unter <strong>Herstellername suchen</strong> einen Hersteller aus der aktiven Artikeldatenbank auswählen oder dessen ID direkt eingeben. <strong>Jetzt direkt anlegen</strong> sendet <code>POST /api/v1/part-database/parts</code>.</li>
+          <li>Unter <strong>Ändern</strong> die vorhandene Artikelnummer und die zu ändernden Werte eintragen. <strong>Jetzt direkt ändern</strong> sendet nur ausgefüllte Felder an <code>PATCH /api/v1/part-database/parts/item?number=…</code>.</li>
         </ol>
-        <p>Die HTTP-Antwort steht neben dem Formular. In der Simulation bedeutet <code>201 Created</code> angelegt, <code>200 OK</code> gefunden oder geändert, <code>404</code> nicht gefunden und <code>409 Conflict</code> Artikelnummer bereits vorhanden. Für einen Dublettentest nach dem Löschen der Beispieldaten zuerst einen Demoartikel anlegen und dann dieselbe Nummer erneut verwenden.</p>
-        <p class="note">Live-Aufrufe gehen an den eingestellten ELECTRIX-Build. Geplante Schreib-Endpunkte sind vom Build abhängig. Die Prüfung in diesem Formular ruft <code>GET /api/v1/parts</code> auf. Für den Bestand der aktiven Artikeldatenbank ist der <a href="#erstimport">Artikel-Erstimport</a> der passende Einstieg.</p>
+        <p>Die HTTP-Antwort steht neben dem Formular. <code>201 Created</code> bestätigt das Anlegen, <code>200 OK</code> das Lesen oder Ändern. <code>404 PartNotFound</code> meldet eine fehlende Nummer, <code>409 PartNumberAlreadyExists</code> eine Dublette. Für einen Dublettentest in der Simulation zuerst einen Demoartikel anlegen und dieselbe Nummer erneut verwenden.</p>
+        <p class="note">Live-Aufrufe lesen und schreiben in der aktuell von ELECTRIX verwendeten Artikeldatenbank. Ein Projektwechsel kann diese Datenbank ändern. Die Artikelnummer identifiziert den Artikel innerhalb dieser Datenbank.</p>
       </section>
 
       <section id="konsole">
         <h2>API-Konsole verwenden</h2>
         <p>Unter <strong>WSCAD / ELECTRIX → API-Konsole</strong> kannst du nach Endpoint, HTTP-Methode oder Bereich filtern. Wähle eine Operation, ergänze Platzhalter und Query-Parameter im Pfad und trage bei Bedarf den JSON-Body ein. <strong>Request direkt ausführen</strong> zeigt die Antwort an. Über <strong>Kopieren</strong> lässt sie sich übernehmen.</p>
-        <p><strong>Vorhanden</strong> bezeichnet Einträge im mitgelieferten OpenAPI-Katalog. <strong>Geplant</strong> kennzeichnet die vorgesehenen Erweiterungen. Die Simulation liefert Testantworten. Im Live-Modus hängt die Verfügbarkeit vom gestarteten Build ab.</p>
+        <p>Filtere nach <strong>PartDatabase</strong>, um die 20 Operationen für Artikeldatenbank, Artikel, Hersteller und Benutzerfelder zu sehen. Bei diesen Operationen sind passende Query-Parameter oder JSON-Beispiele vorausgefüllt. Ersetze Platzhalter wie <code>{number}</code> durch den gewünschten Wert.</p>
+        <p><strong>Vorhanden</strong> bezeichnet Einträge in den mitgelieferten OpenAPI-Katalogen. <strong>Geplant</strong> kennzeichnet die vorgesehenen Erweiterungen. Die API-Konsole zeigt in der Simulation eine allgemeine Testantwort. Im Live-Modus hängt die Verfügbarkeit vom gestarteten Build ab.</p>
       </section>
 
       <section id="hilfe">

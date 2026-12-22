@@ -138,18 +138,19 @@
       <section id="direkt">
         <h2>Test direct article operations</h2>
         <ol>
-          <li>Go to <strong>WSCAD / ELECTRIX → ELECTRIX requests → 1 · Check existence</strong>, enter the ELECTRIX article number, and click <strong>Check now</strong>. The existence check is optional.</li>
-          <li>Under <strong>2 · Create</strong>, enter the article number, description, manufacturer, and any other required values. Click <strong>Create now</strong> to send the request immediately.</li>
-          <li>Under <strong>3 · Update</strong>, provide the values shown in the form and click <strong>Update now</strong>. The form currently requires a <strong>Part-ID</strong> for the planned update request.</li>
+          <li>Go to <strong>WSCAD / ELECTRIX → ELECTRIX requests → 1 · Check existence</strong>, enter the ELECTRIX article number, and select <strong>Check now</strong>. The optional call to <code>GET /api/v1/part-database/parts/item?number=…</code> returns the article when found.</li>
+          <li>Under <strong>2 · Create</strong>, enter the article number and any values you want to set, such as <strong>Description line 1</strong>. In live mode, use <strong>Search manufacturer names</strong> to select a manufacturer from the active database or enter its ID directly. <strong>Create now</strong> sends <code>POST /api/v1/part-database/parts</code>.</li>
+          <li>Under <strong>3 · Update</strong>, enter the existing article number and the fields to change. <strong>Update now</strong> sends only the filled fields to <code>PATCH /api/v1/part-database/parts/item?number=…</code>.</li>
         </ol>
-        <p>The HTTP response appears next to the form. In Simulation, <code>201 Created</code> means the article was created, <code>200 OK</code> means it was found or updated, <code>404</code> means it was not found, and <code>409 Conflict</code> means the article number already exists. To test a duplicate after clearing the sample data, create a demo article and then use the same number again.</p>
-        <p class="note">Live requests go to the configured ELECTRIX build. Availability of planned write endpoints depends on that build. The check in this form calls <code>GET /api/v1/parts</code>. Use the <a href="#erstimport">initial article import</a> to inspect the inventory of the active article database.</p>
+        <p>The HTTP response appears next to the form. <code>201 Created</code> confirms creation, and <code>200 OK</code> confirms a read or update. <code>404 PartNotFound</code> indicates a missing number, and <code>409 PartNumberAlreadyExists</code> indicates a duplicate. To test a duplicate in Simulation, create a demo article and use the same number again.</p>
+        <p class="note">Live requests read and write the article database currently used by ELECTRIX. Opening a different project can change that database. The article number identifies the article within that database.</p>
       </section>
 
       <section id="konsole">
         <h2>Use the API console</h2>
         <p>Go to <strong>WSCAD / ELECTRIX → API Console</strong> and filter by endpoint, method, or area. Select an operation, fill in placeholders and query parameters in the path, and enter a JSON body if needed. Click <strong>Run request</strong> to see the response. <strong>Copy</strong> copies it to the clipboard.</p>
-        <p><strong>Available</strong> marks operations in the bundled OpenAPI catalog. <strong>Planned</strong> marks proposed extensions. Simulation returns test responses. In live mode, availability depends on the running build.</p>
+        <p>Filter for <strong>PartDatabase</strong> to see the 20 operations for article databases, articles, manufacturers, and user fields. These operations provide query parameters or sample JSON where applicable. Replace placeholders such as <code>{number}</code> with the value you want to use.</p>
+        <p><strong>Available</strong> marks operations in the bundled OpenAPI catalogs. <strong>Planned</strong> marks proposed extensions. The API console shows a generic test response in Simulation. In live mode, availability depends on the running build.</p>
       </section>
 
       <section id="hilfe">

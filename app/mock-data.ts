@@ -7,6 +7,7 @@ export type Part = {
   partNumber: string;
   erpNumber: string;
   name: string;
+  description2?: string;
   manufacturer: string;
   category: string;
   price: number;

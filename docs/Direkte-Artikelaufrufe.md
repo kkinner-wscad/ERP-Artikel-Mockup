@@ -2,34 +2,32 @@
 
 ## Zielbild
 
-Das ERP ist das führende System. Jede Benutzeraktion wird unmittelbar gegen die ELECTRIX API ausgeführt. Es gibt keine Austauschdatenbank, keinen periodischen Synchronisationslauf und keinen lokalen Warteschlangenprozess im ERP Control MVP.
+Das ERP ist das führende System. Im Live-Modus führt das Mockup jede Aktion unmittelbar gegen die PartDatabase API der aktuell in ELECTRIX verwendeten Artikeldatenbank aus. `number` ist die Artikelnummer und dient innerhalb dieser Datenbank als eindeutiger Schlüssel.
 
 ## Kernabläufe
 
-1. Existenz prüfen: `GET /api/v1/parts?partnumber={articleNumber}`
-2. Neu anlegen: `POST /api/v1/parts`
-3. Selektiv ändern: `PATCH /api/v1/parts/{partNumber}`
-4. Projektliste laden: `GET /api/v1/projects`
-5. Projekt öffnen: `POST /api/v1/projects/{id}/open`
-6. Vorhandene Materiallisten des geöffneten Projekts ermitteln mit `GET /api/v1/projects/active` und `GET /api/v1/projects/{projectid}/reports`.
-7. Ausgewählten Report als JSON lesen mit `POST /api/v1/reports/data`. [Ablauf im Mockup](Materiallisten-Workflow.md)
+1. Datenbank und Feldstruktur prüfen mit `GET /api/v1/part-database` und `GET /api/v1/part-database/parts/structure`.
+2. Existenz prüfen und gespeicherte Werte lesen mit `GET /api/v1/part-database/parts/item?number=…`.
+3. Artikel anlegen mit `POST /api/v1/part-database/parts`. Der Body enthält `number` sowie die gewünschten Werte, etwa `description1`, `description2`, `manufacturerId` oder `pricing`.
+4. Artikel ändern mit `PATCH /api/v1/part-database/parts/item?number=…`. Der Body enthält die zu ändernden Werte. Die Artikelnummer steht im Query-Parameter.
 
 Die vorherige Existenzprüfung ist komfortabel, aber nicht verpflichtend. Der Server muss konkurrierende oder direkte Erstellversuche selbst sicher behandeln.
 
-## Statuscodes für das Anlegen
+## Antworten der PartDatabase API
 
-- `201 Created`: Artikel wurde in einer Transaktion vollständig angelegt.
-- `409 Conflict`: Der Business-Key, zunächst die Artikelnummer, ist bereits vorhanden. Fehlercode `PART_ALREADY_EXISTS`.
-- `401 Unauthorized`: Bearer-Token fehlt oder ist ungültig. Dieser Code darf nicht für Dubletten verwendet werden.
-- `422 Unprocessable Entity`: Der Request ist syntaktisch gültig, verletzt aber fachliche Regeln.
-- `500 Internal Server Error`: Unerwarteter Fehler; die Artikeltransaktion wurde vollständig zurückgerollt.
+- `200 OK` bestätigt das Lesen oder Ändern eines Artikels.
+- `201 Created` bestätigt die Anlage und liefert den angelegten Artikel.
+- `400 Bad Request` meldet ungültige Eingaben.
+- `403 Forbidden` kann bei gesperrtem Schreibzugriff auftreten.
+- `404 PartNotFound` meldet eine Artikelnummer, die die aktive Datenbank nicht enthält.
+- `409 PartNumberAlreadyExists` meldet die Dublette beim Anlegen.
 
 ## Datenhaltung
 
-ELECTRIX löst Hersteller und alle abhängigen Tabellen intern auf. Physische Felder wie `artManufacturer` oder `adrAutoValue` sind keine schreibbaren öffentlichen API-Eigenschaften. `partNumber` ist der eindeutige öffentliche Artikelbezeichner; interne Datenbankschlüssel werden dafür nicht verwendet. Ein Artikel wird nicht physisch gelöscht, sondern über seinen Lifecycle-Status abgekündigt oder gesperrt.
+Eine Herstellersuche über `GET /api/v1/part-database/manufacturers/search?value=…` liefert die `id`, die beim Schreiben als `manufacturerId` verwendet wird. Öffne in der API-Konsole den Filter `PartDatabase`, um auch Kopieren, Löschen, Sammelabruf, Sammeländerungen und Benutzerfelder aufzurufen. Grundlage ist der [OpenAPI-Auszug aus ELECTRIX 2027_DEV1](../public/wscad-part-database.openapi.json).
 
-## MVP-Abgrenzung
+## QA-Ablauf
 
-Die Oberfläche kann alle 95 Operationen der gelieferten ELECTRIX OpenAPI lokal ausführen. Neu benötigte Parts-Operationen sind im Overlay dokumentiert und im Demo-Modus bereits fachlich testbar. Im Live-Modus werden sie bewusst ebenfalls aufgerufen; bis zur Serverimplementierung ist dort eine `404`- oder `405`-Antwort erwartbar.
+Der [ausführliche QA-Test für Artikelanlage und Änderung](QA-Test-Artikelanlage-End-to-End.md) beschreibt den Ablauf über das ERP-Mockup und die erwarteten Antworten.
 
-Der vorhandene Materiallisten-Endpoint liefert laut Vertrag einen Task. Für eine produktive ERP-Stücklistenübernahme fehlt noch ein dokumentiertes strukturiertes JSON-Ergebnis oder ein stabiler Download-Verweis im Task-Ergebnis.
+Der Projekt- und Stücklistenablauf ist im [Materiallisten-Workflow](Materiallisten-Workflow.md) beschrieben.

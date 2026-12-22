@@ -3,6 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { initialParts, Part, projects as demoProjects } from "./mock-data";
 import ArticleImport, { ImportedArticleMaster } from "./ArticleImport";
+import DirectArticleActions from "./DirectArticleActions";
+import { endpointRequest, readApiCatalog, type ApiEndpoint } from "./api-catalog";
 import MaterialList from "./MaterialList";
 import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
@@ -11,27 +13,24 @@ import { materialListServer, projectText, reportDataPath } from "./material-list
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
 import { clearDemoArticleData, databasePath, wereDemoArticlesCleared } from "./article-import";
+import { articleRequest, blankDirectForm, demoManufacturers, type DirectForm, type DirectMode } from "./part-database-actions";
 import { LanguageContext, translate, useLanguage, type Language } from "./i18n";
 import { erpProfiles, isProfileId, type ProfileId, type View } from "./erp-profiles";
 
 type Environment = "mock" | "live";
 type ConnectionStatus = "disconnected" | "testing" | "connected" | "error";
 type Notice = { tone: "success" | "warning" | "error" | "info"; text: string } | null;
-type DirectMode = "check" | "create" | "update";
-type ApiEndpoint = { method: string; path: string; summary: string; tag: string; contract: "Vorhanden" | "Geplant" };
 type Project = { id: string; number: string; name: string; customer: string; state: string; path?: string };
-type DirectForm = { partId: string; partNumber: string; name: string; manufacturer: string; price: string; currency: string; description: string };
 
-const blankDirectForm: DirectForm = { partId: "", partNumber: "", name: "", manufacturer: "", price: "0.00", currency: "EUR", description: "" };
 const initialDirectForm = { ...blankDirectForm, partNumber: "2904602" };
-const plannedEndpoints: ApiEndpoint[] = [
-  ["GET", databasePath, "Aktive Artikeldatenbank lesen"],
-  ["GET", databasePath + "/parts/structure", "Artikelstruktur lesen"],
-  ["GET", databasePath + "/parts?pageNumber=1&pageSize=500", "Artikelnummern auflisten"],
-  ["POST", databasePath + "/parts/details", "Artikeldetails gesammelt lesen"],
-  ["GET", databasePath + "/manufacturers?pageNumber=1&pageSize=500", "Hersteller auflisten"],
-  ["GET", "/api/v1/parts/{partId}", "Vollständigen Artikel lesen"], ["POST", "/api/v1/parts", "Neuen Artikel direkt anlegen"], ["PATCH", "/api/v1/parts/{partId}", "Ausgewählte Artikelbereiche ändern"], ["POST", "/api/v1/parts/validate", "Artikel prüfen, ohne zu speichern"], ["POST", "/api/v1/parts/upsert", "Artikel anhand des Business-Key anlegen oder ändern"], ["POST", "/api/v1/parts/batch/validate", "Mehrere Artikel prüfen"], ["POST", "/api/v1/parts/batch/upsert", "Mehrere Artikel verarbeiten"], ["GET", "/api/v1/parts/batch/{batchId}/results", "Ergebnis einer Stapeloperation lesen"], ["GET", "/api/v1/parts/changes", "Änderungen über Client-Cursor abrufen"], ["POST", "/api/v1/parts/{partId}/approve", "Artikel freigeben"], ["PATCH", "/api/v1/parts/{partId}/lifecycle", "Lifecycle ändern"], ["PUT", "/api/v1/parts/{partId}/substitute", "Ersatzartikel zuweisen"], ["DELETE", "/api/v1/parts/{partId}/substitute", "Ersatzartikel entfernen"], ["POST", "/api/v1/parts/replacements/preview", "Artikelersetzung prüfen"], ["POST", "/api/v1/parts/replacements/execute", "Artikelersetzung ausführen"], ["GET", "/api/v1/business-partners", "Hersteller und Lieferanten suchen"], ["GET", "/api/v1/part-database/status", "Artikeldatenbankstatus lesen"],
-].map(([method, path, summary]) => ({ method, path, summary, tag: "Parts-Erweiterung", contract: "Geplant" }));
+const plannedEndpoints = ([
+  ["POST", "/api/v1/parts/validate", "Artikel prüfen, ohne zu speichern"],
+  ["POST", "/api/v1/parts/batch/validate", "Mehrere Artikel prüfen"],
+  ["GET", "/api/v1/parts/batch/{batchId}/results", "Ergebnis einer Stapeloperation lesen"],
+  ["GET", "/api/v1/parts/changes", "Änderungen über Client-Cursor abrufen"],
+  ["POST", "/api/v1/parts/replacements/preview", "Artikelersetzung prüfen"],
+  ["POST", "/api/v1/parts/replacements/execute", "Artikelersetzung ausführen"],
+] as const).map(([method, path, summary]): ApiEndpoint => ({ method, path, summary, tag: "Parts-Erweiterung", contract: "Geplant" }));
 
 function nextDemoErpNumber(parts: Part[]) {
   const next = parts.reduce((max, part) => Math.max(max, Number(part.erpNumber)), demoNumberStart - 1) + 1;
@@ -76,7 +75,32 @@ export default function Home() {
   const [apiEndpoints, setApiEndpoints] = useState<ApiEndpoint[]>(plannedEndpoints); const [apiEndpoint, setApiEndpoint] = useState(0); const [apiPath, setApiPath] = useState(plannedEndpoints[0].path); const [apiBody, setApiBody] = useState("{}"); const [apiResponse, setApiResponse] = useState("Noch kein Request ausgeführt."); const [apiBusy, setApiBusy] = useState(false); const [apiSearch, setApiSearch] = useState("");
   const [baseUrl, setBaseUrl] = useState("http://localhost:10384"); const [tokenName, setTokenName] = useState(""); const [token, setToken] = useState(""); const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
 
-  useEffect(() => { fetch("/wscad-openapi.json").then((response) => response.json()).then((spec) => { const existing: ApiEndpoint[] = []; for (const [path, item] of Object.entries((spec as { paths?: Record<string, unknown> }).paths ?? {})) { if (!item || typeof item !== "object") continue; for (const [method, operation] of Object.entries(item as Record<string, unknown>)) { if (!["get", "post", "put", "patch", "delete"].includes(method)) continue; const op = operation && typeof operation === "object" ? operation as Record<string, unknown> : {}; existing.push({ method: method.toUpperCase(), path, summary: String(op.summary || "Vorhandener ELECTRIX API-Aufruf"), tag: Array.isArray(op.tags) ? String(op.tags[0] || "Allgemein") : "Allgemein", contract: "Vorhanden" }); } } existing.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method)); setApiEndpoints([...existing, ...plannedEndpoints]); setApiEndpoint(0); setApiPath(existing[0]?.path ?? plannedEndpoints[0].path); }).catch(() => setNotice({ tone: "warning", text: "Der lokale OpenAPI-Katalog konnte nicht geladen werden; die geplanten Artikel-Endpoints bleiben verfügbar." })); }, []);
+  useEffect(() => {
+    let active = true;
+    async function loadCatalog(url: string) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`OpenAPI HTTP ${response.status}`);
+      return readApiCatalog(await response.json());
+    }
+    void Promise.allSettled([loadCatalog("/wscad-openapi.json"), loadCatalog("/wscad-part-database.openapi.json")]).then(results => {
+      if (!active) return;
+      const existing = new Map<string, ApiEndpoint>();
+      for (const result of results) if (result.status === "fulfilled") {
+        for (const endpoint of result.value) existing.set(`${endpoint.method} ${endpoint.path}`, endpoint);
+      }
+      const available = [...existing.values()].sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+      const endpoints = [...available, ...plannedEndpoints.filter(endpoint => !existing.has(`${endpoint.method} ${endpoint.path}`))];
+      const request = endpointRequest(endpoints[0]);
+      setApiEndpoints(endpoints);
+      setApiEndpoint(0);
+      setApiPath(request.path);
+      setApiBody(request.body);
+      if (results.some(result => result.status === "rejected")) {
+        setNotice({ tone: "warning", text: "Mindestens ein mitgelieferter OpenAPI-Katalog konnte nicht geladen werden." });
+      }
+    });
+    return () => { active = false; };
+  }, []);
   useEffect(() => { setBaseUrl(localStorage.getItem("erp-electrix-base-url") || "http://localhost:10384"); setTokenName(localStorage.getItem("erp-electrix-token-name") || ""); setToken(sessionStorage.getItem("erp-electrix-token") || ""); }, []);
 
   useEffect(() => {
@@ -100,6 +124,10 @@ export default function Home() {
   }, []);
 
   function setEnvironment(value: Environment) {
+    if (value !== environment) {
+      setDirectForm({ ...blankDirectForm });
+      setDirectResponse("Noch kein direkter Aufruf ausgeführt.");
+    }
     setEnvironmentState(value);
     try { localStorage.setItem("erp-electrix-environment", value); } catch { /* Optional preference storage. */ }
   }
@@ -114,26 +142,83 @@ export default function Home() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ baseUrl, token, path, method, body }),
     });
-    const payload = await response.json();
+    const payload: unknown = await response.json();
     if (response.status === 401) {
       setConnectionStatus("error");
       throw new Error(token.trim()
         ? "Der ELECTRIX API-Zugriffstoken ist ungültig oder abgelaufen."
         : "Diese ELECTRIX API verlangt einen Zugriffstoken. Bitte einen Token eintragen oder den INI-Schalter prüfen.");
     }
-    return { httpStatus: response.status, payload };
+    const upstreamStatus = payload && typeof payload === "object" && "status" in payload ? payload.status : undefined;
+    return { httpStatus: typeof upstreamStatus === "number" ? upstreamStatus : response.status, payload };
   }, [baseUrl, token]);
   function openCreate() { setDirectMode("create"); setDirectForm(blankDirectForm); setDirectResponse("Artikelnummer und Stammdaten eingeben. Der POST wird unmittelbar ausgeführt."); go("actions"); }
-  function openUpdate(part: Part) { setDirectMode("update"); setDirectForm({ partId: String(part.id), partNumber: part.partNumber, name: part.name, manufacturer: part.manufacturer, price: String(part.price), currency: part.currency, description: part.category }); setDirectResponse("Der PATCH-Aufruf ändert den gewählten Artikel unmittelbar."); go("actions"); }
+  function openUpdate(part: Part) {
+    setDirectMode("update");
+    setDirectForm({ ...blankDirectForm, partNumber: part.partNumber });
+    setDirectResponse("Der PATCH-Aufruf ändert den gewählten Artikel unmittelbar.");
+    go("actions");
+  }
+
+  function changeDirectMode(mode: DirectMode) {
+    setDirectMode(mode);
+    setDirectForm(current => ({ ...blankDirectForm, partNumber: current.partNumber }));
+    setDirectResponse("Noch kein direkter Aufruf ausgeführt.");
+    setNotice(null);
+  }
+
+  function runDemoArticle(request: ReturnType<typeof articleRequest>, mode: DirectMode) {
+    const sameNumber = (part: Part) => part.partNumber.trim().toLowerCase() === request.number.toLowerCase();
+    const existing = parts.find(sameNumber);
+    const responseFor = (httpStatus: number, data: unknown) => ({ httpStatus, payload: { ok: httpStatus < 400, status: httpStatus, data } });
+    if (mode === "create" && existing) return responseFor(409, { code: "PartNumberAlreadyExists", number: request.number });
+    if (mode !== "create" && !existing) return responseFor(404, { code: "PartNotFound", number: request.number });
+
+    const changes = request.changes;
+    const manufacturer = demoManufacturers.find(item => item.id === changes.manufacturerId);
+    const current = existing ?? { id: Date.now(), partNumber: request.number, erpNumber: nextDemoErpNumber(parts), name: "",
+      manufacturer: "", category: "Ohne Klassifikation", price: 0, currency: "EUR", revision: "A", status: "Freigabe ausstehend" as const, changedAt: "Gerade eben" };
+    const saved: Part = mode === "check" ? current : {
+      ...current, name: changes.description1 ?? current.name, description2: changes.description2 ?? current.description2,
+      manufacturer: manufacturer?.name ?? current.manufacturer, price: changes.pricing?.price ?? current.price,
+      currency: changes.pricing?.currency ?? current.currency, changedAt: "Gerade eben",
+    };
+    if (mode === "create") setParts(items => [saved, ...items]);
+    if (mode === "update") setParts(items => items.map(part => sameNumber(part) ? saved : part));
+    return responseFor(mode === "create" ? 201 : 200, {
+      number: saved.partNumber, description1: saved.name, description2: saved.description2,
+      manufacturerId: demoManufacturers.find(item => item.name === saved.manufacturer)?.id ?? null,
+      pricing: { price: saved.price, currency: saved.currency }, revision: saved.revision,
+    });
+  }
 
   async function runDirect(event: FormEvent) {
     event.preventDefault();
-    if (environment === "mock" && !demoReady) return;
-    setDirectBusy(true); const existing = parts.find((part) => part.partNumber.toLowerCase() === directForm.partNumber.trim().toLowerCase());
+    if (directBusy || (environment === "mock" && !demoReady)) return;
+    setDirectBusy(true);
+    setNotice(null);
     try {
-      if (environment === "mock") { await new Promise((resolve) => window.setTimeout(resolve, 350)); if (directMode === "check") { const status = existing ? 200 : 404; setDirectResponse(JSON.stringify({ httpStatus: status, ok: Boolean(existing), data: existing ?? { code: "PART_NOT_FOUND", message: `Artikelnummer ${directForm.partNumber} wurde nicht gefunden.` } }, null, 2)); } else if (directMode === "create" && existing) { setDirectResponse(JSON.stringify({ httpStatus: 409, ok: false, error: { code: "PART_ALREADY_EXISTS", message: `Artikelnummer ${directForm.partNumber} ist bereits vorhanden.`, existingPartId: existing.id } }, null, 2)); setNotice({ tone: "error", text: "409 Conflict: Die Artikelnummer ist bereits vorhanden. Es wurde nichts gespeichert." }); } else if (directMode === "create") { const created: Part = { id: Date.now(), partNumber: directForm.partNumber, erpNumber: nextDemoErpNumber(parts), name: directForm.name, manufacturer: directForm.manufacturer, category: directForm.description || "Ohne Klassifikation", price: Number(directForm.price), currency: directForm.currency, revision: "A", status: "Freigabe ausstehend", changedAt: "Gerade eben" }; setParts((current) => [created, ...current]); setDirectResponse(JSON.stringify({ httpStatus: 201, ok: true, data: created }, null, 2)); setNotice({ tone: "success", text: t("201 Created: Artikel {number} wurde direkt angelegt.", { number: created.partNumber }) }); } else if (!existing) { setDirectResponse(JSON.stringify({ httpStatus: 404, ok: false, error: { code: "PART_NOT_FOUND", message: `Artikelnummer ${directForm.partNumber} wurde nicht gefunden.` } }, null, 2)); } else { const updated = { ...existing, name: directForm.name, manufacturer: directForm.manufacturer, price: Number(directForm.price), category: directForm.description || existing.category, changedAt: "Gerade eben" }; setParts((current) => current.map((part) => part.id === existing.id ? updated : part)); setDirectResponse(JSON.stringify({ httpStatus: 200, ok: true, data: updated }, null, 2)); setNotice({ tone: "success", text: t("200 OK: Artikel {number} wurde direkt geändert.", { number: updated.partNumber }) }); }
-      } else { const payload = { partNumber: directForm.partNumber, descriptions: { de: directForm.name }, manufacturer: { name: directForm.manufacturer }, commercial: { listPrice: Number(directForm.price), currency: directForm.currency }, classification: { description: directForm.description } }; const path = directMode === "check" ? `/api/v1/parts?partnumber=${encodeURIComponent(directForm.partNumber)}&pagenumber=1&pagesize=20` : directMode === "create" ? "/api/v1/parts" : `/api/v1/parts/${encodeURIComponent(directForm.partId)}`; const method = directMode === "check" ? "GET" : directMode === "create" ? "POST" : "PATCH"; const result = await callWscad(path, method, method === "GET" ? undefined : payload); setDirectResponse(JSON.stringify({ requested: { method, path, body: method === "GET" ? undefined : payload }, response: result }, null, 2)); setNotice({ tone: result.httpStatus < 400 ? "success" : "error", text: t("ELECTRIX antwortet mit HTTP {status}.", { status: result.httpStatus }) }); }
-    } catch (error) { setDirectResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Aufruf fehlgeschlagen" }, null, 2)); setNotice({ tone: "error", text: "Der direkte API-Aufruf ist fehlgeschlagen." }); } finally { setDirectBusy(false); }
+      const request = articleRequest(directMode, directForm);
+      const { method, path, body, number } = request;
+      const result = environment === "mock" ? runDemoArticle(request, directMode) : await callWscad(path, method, body);
+      setDirectResponse(JSON.stringify({ requested: { method, path, body }, response: result }, null, 2));
+      const status = result.httpStatus;
+      const problem = (result.payload as { data?: { code?: string } } | null)?.data?.code;
+      const duplicate = status === 409 && directMode === "create" &&
+        (problem === "PartNumberAlreadyExists" || problem === "DuplicatePartNumber");
+      const text = duplicate
+        ? "409 Conflict: Die Artikelnummer ist bereits vorhanden. Es wurde nichts gespeichert."
+        : status === 404 ? t("404: Artikel {number} wurde nicht gefunden.", { number })
+        : status === 201 && directMode === "create" ? t("201 Created: Artikel {number} wurde direkt angelegt.", { number })
+        : status === 200 && directMode === "update" ? t("200 OK: Artikel {number} wurde direkt geändert.", { number })
+        : status === 200 && directMode === "check" ? t("200 OK: Artikel {number} wurde gefunden.", { number })
+        : t("ELECTRIX antwortet mit HTTP {status}.", { status });
+      setNotice({ tone: status >= 200 && status < 300 ? "success" : "error", text });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Der direkte API-Aufruf ist fehlgeschlagen.";
+      setDirectResponse(JSON.stringify({ error: t(message) }, null, 2));
+      setNotice({ tone: "error", text: message });
+    } finally { setDirectBusy(false); }
   }
 
   async function loadProjects() {
@@ -175,7 +260,25 @@ export default function Home() {
   }
   async function openProject(id: string) { setProjectBusy(true); try { const result = environment === "mock" ? { httpStatus: 200, payload: { mock: true, state: "Opened", projectId: id } } : await callWscad(`/api/v1/projects/${encodeURIComponent(id)}/open`, "POST", {}); setProjectResponse(JSON.stringify(result, null, 2)); setNotice({ tone: result.httpStatus < 400 ? "success" : "error", text: result.httpStatus < 400 ? "Projekt wurde in ELECTRIX geöffnet." : t("Projekt konnte nicht geöffnet werden (HTTP {status}).", { status: result.httpStatus }) }); } finally { setProjectBusy(false); } }
 
-  async function runApi() { setApiBusy(true); setApiResponse("Request läuft …"); try { const parsedBody = (["GET", "DELETE"].includes(activeEndpoint.method) || apiPath.split("?", 1)[0] === reportDataPath) ? undefined : JSON.parse(apiBody || "{}"); if (environment === "mock") { await new Promise((resolve) => window.setTimeout(resolve, 300)); setApiResponse(JSON.stringify({ mock: true, request: { method: activeEndpoint.method, path: apiPath, body: parsedBody }, httpStatus: 200, contract: activeEndpoint.contract, data: { accepted: true } }, null, 2)); } else { const result = await callWscad(apiPath, activeEndpoint.method, parsedBody); setApiResponse(JSON.stringify({ request: { method: activeEndpoint.method, path: apiPath, body: parsedBody }, response: result }, null, 2)); } } catch (error) { setApiResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Request fehlgeschlagen" }, null, 2)); } finally { setApiBusy(false); } }
+  async function runApi() {
+    setApiBusy(true);
+    setApiResponse("Request läuft …");
+    try {
+      if (/\{[^}]+\}/.test(apiPath)) throw new Error(t("Ersetze die Platzhalter im Anfragepfad."));
+      const { method, contract } = activeEndpoint;
+      const parsedBody = ["GET", "DELETE"].includes(method) || apiPath.split("?", 1)[0] === reportDataPath
+        ? undefined : JSON.parse(apiBody || "{}");
+      const request = { method, path: apiPath, body: parsedBody };
+      if (environment === "mock") {
+        setApiResponse(JSON.stringify({ mock: true, request, httpStatus: 200, contract, data: { accepted: true } }, null, 2));
+      } else {
+        const result = await callWscad(apiPath, method, parsedBody);
+        setApiResponse(JSON.stringify({ request, response: result }, null, 2));
+      }
+    } catch (error) {
+      setApiResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Request fehlgeschlagen" }, null, 2));
+    } finally { setApiBusy(false); }
+  }
   async function testConnection() { if (!baseUrl.trim()) { setConnectionStatus("error"); setNotice({ tone: "error", text: "Die Serveradresse ist erforderlich." }); return; } setConnectionStatus("testing"); setNotice({ tone: "info", text: "Die Verbindung wird geprüft …" }); try { const result = await callWscad("/api/v1/projects?pagenumber=1&pagesize=1"); if (result.httpStatus >= 400) { setConnectionStatus("error"); setNotice({ tone: "error", text: t("Verbindung fehlgeschlagen (HTTP {status}).", { status: result.httpStatus }) }); return; } const normalizedToken = token.trim().replace(/^Bearer\s+/i, "").trim(); localStorage.setItem("erp-electrix-base-url", baseUrl.trim()); localStorage.setItem("erp-electrix-token-name", tokenName.trim()); if (normalizedToken) sessionStorage.setItem("erp-electrix-token", normalizedToken); else sessionStorage.removeItem("erp-electrix-token"); setToken(normalizedToken); setEnvironment("live"); setConnectionStatus("connected"); setNotice({ tone: "success", text: normalizedToken ? "Die ELECTRIX API ist mit Token verbunden." : "Die ELECTRIX API ist ohne Token verbunden." }); } catch (error) { setConnectionStatus("error"); setNotice({ tone: "error", text: error instanceof Error ? error.message : "Die lokale ELECTRIX API ist nicht erreichbar." }); } }
   function logout() { sessionStorage.removeItem("erp-electrix-token"); setToken(""); setConnectionStatus("disconnected"); setEnvironment("mock"); setNotice({ tone: "info", text: "Die API-Sitzung wurde beendet. Der Token wurde aus dem Browser entfernt." }); }
 
@@ -221,7 +324,9 @@ export default function Home() {
         {environment === "mock" && profile.id === "erp" && <PartsView numberLabel={profile.itemNumber} parts={filteredParts} query={query} setQuery={setQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} onEdit={openUpdate} onCreate={openCreate} />}
       </>}
       {view === "help" && <TerminologyHelp activeProfile={profileId} />}
-      {view === "actions" && <DirectActions mode={directMode} setMode={setDirectMode} form={directForm} setForm={setDirectForm} response={directResponse} busy={directBusy || (environment === "mock" && !demoReady)} run={runDirect} environment={environment} />}
+      {view === "actions" && <DirectArticleActions mode={directMode} setMode={changeDirectMode} form={directForm} setForm={setDirectForm}
+        response={directResponse} busy={directBusy || (environment === "mock" && !demoReady)} run={runDirect} environment={environment}
+        callApi={callWscad} />}
       {view === "projects" && <ProjectsView
         projects={projectListEnvironment === environment ? projects : []}
         selectedId={projectListEnvironment === environment ? projectId : ""}
@@ -232,7 +337,12 @@ export default function Home() {
         profileId={profile.id}
         workspace={view === "erp-bom" ? profile : undefined}
         demoArticles={environment === "mock" ? parts.map(part => ({ sourceNumber: part.partNumber, erpNumber: part.erpNumber })) : []} />}
-      {view === "api" && <ApiView endpoints={apiEndpoints} filtered={filteredEndpoints} selected={apiEndpoint} select={(index) => { setApiEndpoint(index); setApiPath(apiEndpoints[index].path); }} path={apiPath} setPath={setApiPath} search={apiSearch} setSearch={setApiSearch} body={apiBody} setBody={setApiBody} response={apiResponse} run={runApi} busy={apiBusy} />}
+      {view === "api" && <ApiView endpoints={apiEndpoints} filtered={filteredEndpoints} selected={apiEndpoint} select={(index) => {
+        const request = endpointRequest(apiEndpoints[index]);
+        setApiEndpoint(index);
+        setApiPath(request.path);
+        setApiBody(request.body);
+      }} path={apiPath} setPath={setApiPath} search={apiSearch} setSearch={setApiSearch} body={apiBody} setBody={setApiBody} response={apiResponse} run={runApi} busy={apiBusy} />}
       {view === "settings" && <Settings environment={environment} setEnvironment={setEnvironment} baseUrl={baseUrl} setBaseUrl={(value) => { setBaseUrl(value); setConnectionStatus("disconnected"); }} tokenName={tokenName} setTokenName={setTokenName} token={token} setToken={(value) => { setToken(value); setConnectionStatus("disconnected"); }} status={connectionStatus} test={testConnection} logout={logout} />}
     </Shell>
     </LanguageContext.Provider>
@@ -242,8 +352,6 @@ export default function Home() {
 function Dashboard({ go, parts, endpointCount }: { go: (view: View) => void; parts: Part[]; endpointCount: number }) { const { t } = useLanguage(); const metrics = [{ label: t("ERP-Artikel"), value: "12.486", note: t("ERP ist führend"), tone: "blue" }, { label: t("Direkte API-Aktionen"), value: "3", note: t("Prüfen · Anlegen · Ändern"), tone: "green" }, { label: t("Vorhandene Endpoints"), value: String(endpointCount), note: t("Aus ELECTRIX OpenAPI"), tone: "amber" }, { label: t("Offene Konflikte"), value: String(parts.filter((part) => part.status === "Konflikt").length), note: t("HTTP 409 prüfen"), tone: "red" }]; return <><section className="hero-card"><div><span className="pill">{t("POC / MVP · GitHub-Test")}</span><h2>{t("Jede ERP-Aktion wird unmittelbar über die ELECTRIX API ausgeführt.")}</h2><p>{t("Keine Zwischendatenbank und kein Synchronisationslauf: prüfen, anlegen, ändern und die Antwort sofort auswerten.")}</p></div><div className="flow"><div><span>ERP</span><small>{t("führt Aktion aus")}</small></div><b>→</b><div><span>API</span><small>{t("Transaktion")}</small></div><b>→</b><div><span>ELECTRIX</span><small>{t("antwortet direkt")}</small></div></div></section><section className="metric-grid">{metrics.map((metric) => <article className={`metric ${metric.tone}`} key={metric.label}><p>{metric.label}</p><strong>{metric.value}</strong><small>{metric.note}</small></article>)}</section><section className="content-grid"><article className="panel"><PanelHeading eyebrow={t("Arbeitsbereich")} title={t("Schnellaktionen")} tag="MVP" /><div className="quick-grid"><Quick code="GET" title={t("Artikel prüfen")} text={t("Existenz über Artikelnummer abfragen")} onClick={() => go("actions")} /><Quick code="POST" title={t("Artikel direkt anlegen")} text={t("Sofort speichern oder 409 erhalten")} onClick={() => go("actions")} /><Quick code="PRJ" title={t("Echte Projekte")} text={t("ELECTRIX-Projekte laden und öffnen")} onClick={() => go("projects")} /><Quick code="BOM" title={t("Materialliste")} text={t("Report als ERP-Stückliste übernehmen")} onClick={() => go("bom")} /></div></article><article className="panel"><PanelHeading eyebrow={t("Fehlermodell")} title={t("Klare HTTP-Antworten")} /><div className="definition-list"><div><span>201 Created</span><strong>{t("Artikel angelegt")}</strong></div><div><span>200 OK</span><strong>{t("Abfrage oder Änderung erfolgreich")}</strong></div><div><span>409 Conflict</span><strong>{t("Artikelnummer bereits vorhanden")}</strong></div><div><span>401 Unauthorized</span><strong>{t("Anmeldung fehlt oder ist ungültig")}</strong></div><div><span>422 Unprocessable Entity</span><strong>{t("Fachliche Validierung fehlgeschlagen")}</strong></div></div></article></section></>; }
 
 function PartsView({ numberLabel, parts, query, setQuery, statusFilter, setStatusFilter, onEdit, onCreate }: { numberLabel: string; parts: Part[]; query: string; setQuery: (value: string) => void; statusFilter: string; setStatusFilter: (value: string) => void; onEdit: (part: Part) => void; onCreate: () => void }) { const { t, language } = useLanguage(); return <section className="page-stack"><div className="section-intro"><div><h2>{t("Demo-Artikelaktionen")}</h2><p>{t("ERP-Sicht auf Artikel. Änderungen werden als einzelne API-Aktion ausgeführt.")}</p></div><button className="primary" onClick={onCreate}>{t("+ Artikel direkt anlegen")}</button></div><div className="toolbar"><label className="search-field"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("ERP-Nummer, ELECTRIX-Artikelnummer oder Hersteller suchen")} /></label><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="Alle Status">{t("Alle Status")}</option><option value="Aktiv">{t("Aktiv")}</option><option value="Freigabe ausstehend">{t("Freigabe ausstehend")}</option><option value="Abgekündigt">{t("Abgekündigt")}</option><option value="Konflikt">{t("Konflikt")}</option></select></div><div className="table-card"><table><thead><tr><th>{t(numberLabel)}</th><th>{t("ELECTRIX-Artikelnummer")}</th><th>{t("Bezeichnung")}</th><th>{t("Hersteller")}</th><th>{t("Preis")}</th><th>Rev.</th><th>Status</th><th>{t("Geändert")}</th><th /></tr></thead><tbody>{parts.map((part) => <tr key={part.id}><td><strong>{part.erpNumber}</strong></td><td>{part.partNumber}</td><td>{part.name}<small>{part.category}</small></td><td>{part.manufacturer}</td><td>{money(part.price, language)}</td><td>{part.revision}</td><td><span className={statusClass(part.status)}>{t(part.status)}</span></td><td>{t(part.changedAt)}</td><td><button className="row-action" onClick={() => onEdit(part)}>{t("Direkt ändern")}</button></td></tr>)}</tbody></table>{parts.length === 0 && <div className="empty-state"><strong>{t("Keine Artikel gefunden")}</strong></div>}<footer className="table-footer"><span>{parts.length} {t("Artikel in dieser Ansicht")}</span></footer></div></section>; }
-
-function DirectActions({ mode, setMode, form, setForm, response, busy, run, environment }: { mode: DirectMode; setMode: (mode: DirectMode) => void; form: DirectForm; setForm: (form: DirectForm) => void; response: string; busy: boolean; run: (event: FormEvent) => void; environment: Environment }) { const { t, language } = useLanguage(); const set = (key: keyof DirectForm, value: string) => setForm({ ...form, [key]: value }); const request = mode === "check" ? `GET /api/v1/parts?partnumber=${form.partNumber || "…"}` : mode === "create" ? "POST /api/v1/parts" : `PATCH /api/v1/parts/${form.partId || "{partId}"}`; return <section className="page-stack"><div className="section-intro"><div><h2>{t("Direkte Artikelaktionen")}</h2><p>{t("Jeder Klick erzeugt genau einen unmittelbaren fachlichen Aufruf. Es gibt keinen Sync-Lauf.")}</p></div><span className="direction-badge neutral">{environment === "mock" ? t("Demo-Antworten") : "ELECTRIX Live"}</span></div><div className="action-tabs"><button className={mode === "check" ? "active" : ""} onClick={() => setMode("check")}>{t("1 · Existenz prüfen")}</button><button className={mode === "create" ? "active" : ""} onClick={() => setMode("create")}>{t("2 · Neu anlegen")}</button><button className={mode === "update" ? "active" : ""} onClick={() => setMode("update")}>{t("3 · Ändern")}</button></div><div className="workflow-grid direct-grid"><form className="panel direct-form" onSubmit={run}><PanelHeading eyebrow="Request" title={mode === "check" ? t("Artikelnummer prüfen") : mode === "create" ? t("Artikel anlegen") : t("Artikel ändern")} tag={t("Sofort")} />{mode === "update" && <label>Part-ID<input value={form.partId} onChange={(event) => set("partId", event.target.value)} required /></label>}<label>{t("ELECTRIX-Artikelnummer")}<input value={form.partNumber} onChange={(event) => set("partNumber", event.target.value)} required /></label>{mode !== "check" && <><label>{t("Bezeichnung")}<input value={form.name} onChange={(event) => set("name", event.target.value)} required /></label><label>{t("Hersteller")}<input value={form.manufacturer} onChange={(event) => set("manufacturer", event.target.value)} required /></label><div className="form-row"><label>{t("Listenpreis")}<input type="number" step="0.01" value={form.price} onChange={(event) => set("price", event.target.value)} /></label><label>{t("Währung")}<input value={form.currency} onChange={(event) => set("currency", event.target.value)} /></label></div><label>{t("Klassifikation / Beschreibung")}<input value={form.description} onChange={(event) => set("description", event.target.value)} /></label></>}<code className="endpoint-label">{request}</code><button className="primary full" disabled={busy}>{busy ? t("Aufruf läuft …") : mode === "check" ? t("Jetzt prüfen") : mode === "create" ? t("Jetzt direkt anlegen") : t("Jetzt direkt ändern")}</button>{mode === "create" && <p className="security-note">{language === "en" ? <>Article <strong>2904602</strong> returns <strong>409 Conflict</strong> in demo mode.</> : <>Die Artikelnummer <strong>2904602</strong> liefert im Demo-Modus <strong>409 Conflict</strong>.</>}</p>}</form><article className="panel"><PanelHeading eyebrow={t("Unmittelbare Antwort")} title="HTTP Response" /><div className="response-box tall"><div><strong>ELECTRIX / Demo</strong><button onClick={() => navigator.clipboard?.writeText(response)}>{t("Kopieren")}</button></div><pre>{t(response)}</pre></div></article></div></section>; }
 
 function ProjectsView({ projects, selectedId, setSelectedId, response, busy, load, open, environment, callApi }: {
   projects: Project[]; selectedId: string; setSelectedId: (id: string) => void; response: string; busy: boolean;

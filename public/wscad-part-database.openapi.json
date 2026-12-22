@@ -1,0 +1,3591 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "ELECTRIX PartDatabase API",
+    "version": "v1",
+    "description": "PartDatabase operations from ELECTRIX 2027_DEV1 (7.5.2.0-9b9a08)."
+  },
+  "paths": {
+    "/api/v1/part-database": {
+      "get": {
+        "tags": [
+          "PartDatabase"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/manufacturers": {
+      "get": {
+        "tags": [
+          "PartDatabaseManufacturers"
+        ],
+        "parameters": [
+          {
+            "name": "pagenumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pagesize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerDataPagedResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerDataPagedResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerDataPagedResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "PartDatabaseManufacturers"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManufacturerData"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/manufacturers/search": {
+      "get": {
+        "tags": [
+          "PartDatabaseManufacturers"
+        ],
+        "parameters": [
+          {
+            "name": "value",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagenumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pagesize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerDataPagedResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerDataPagedResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerDataPagedResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/manufacturers/{id}": {
+      "get": {
+        "tags": [
+          "PartDatabaseManufacturers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "PartDatabaseManufacturers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManufacturerData"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManufacturerData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "PartDatabaseManufacturers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts/structure": {
+      "get": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartStructureData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartStructureData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartStructureData"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Server Error",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts": {
+      "get": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "parameters": [
+          {
+            "name": "pagenumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pagesize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringPagedResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringPagedResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringPagedResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartData"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts/search": {
+      "get": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "parameters": [
+          {
+            "name": "field",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attributeid",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "attributename",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "value",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pagenumber",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pagesize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringPagedResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringPagedResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StringPagedResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts/item": {
+      "get": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartUpdateData"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts/details": {
+      "post": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartDetailsRequestData"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDetailsResultData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDetailsResultData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDetailsResultData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts/item/copy": {
+      "post": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartCopyData"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts/bulk": {
+      "post": {
+        "tags": [
+          "PartDatabaseParts"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PartBulkItemData"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartBulkResultData"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartBulkResultData"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartBulkResultData"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts/user-fields/{name}": {
+      "get": {
+        "tags": [
+          "PartDatabaseUserFields"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldDefinitionData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldDefinitionData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldDefinitionData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "PartDatabaseUserFields"
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/part-database/parts/user-fields": {
+      "post": {
+        "tags": [
+          "PartDatabaseUserFields"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserFieldCreateData"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldDefinitionData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldDefinitionData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldDefinitionData"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartDatabaseProblemData"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "PartDatabaseData": {
+        "type": "object",
+        "properties": {
+          "DatabaseType": {
+            "$ref": "#/components/schemas/DatabaseConnectionType"
+          },
+          "Name": {
+            "type": "string",
+            "description": "File path (SQLite) or server and database name, without credentials; null when nothing is configured.",
+            "nullable": true
+          },
+          "IsAvailable": {
+            "type": "boolean",
+            "description": "Whether the database can be opened."
+          }
+        },
+        "additionalProperties": false,
+        "description": "The article database configured in the ELECTRIX settings.",
+        "x-refDescriptions": {
+          "DatabaseType": "Database type; null when nothing is configured."
+        }
+      },
+      "DatabaseConnectionType": {
+        "enum": [
+          "UNDEFINED",
+          "ACCESS",
+          "SQL",
+          "OLEDB",
+          "XML",
+          "Excel",
+          "MySQL",
+          "Sqlite",
+          "Json",
+          "ExportedFile"
+        ],
+        "type": "string",
+        "format": ""
+      },
+      "ManufacturerDataPagedResult": {
+        "type": "object",
+        "properties": {
+          "TotalPages": {
+            "type": "integer",
+            "format": "int32",
+            "readOnly": true
+          },
+          "TotalCount": {
+            "type": "integer",
+            "format": "int32",
+            "readOnly": true
+          },
+          "Items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ManufacturerData"
+            },
+            "nullable": true,
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ManufacturerData": {
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "integer",
+            "description": "Manufacturer ID; assigned by the API on create and read-only.",
+            "format": "int32"
+          },
+          "Name": {
+            "type": "string",
+            "description": "Name.",
+            "nullable": true
+          },
+          "ShortName": {
+            "type": "string",
+            "description": "Short name.",
+            "nullable": true
+          },
+          "Abbreviation": {
+            "type": "string",
+            "description": "Internal abbreviation.",
+            "nullable": true
+          },
+          "Type": {
+            "type": "string",
+            "description": "Type.",
+            "nullable": true
+          },
+          "ContactPerson": {
+            "type": "string",
+            "description": "Contact person.",
+            "nullable": true
+          },
+          "Department": {
+            "type": "string",
+            "description": "Department.",
+            "nullable": true
+          },
+          "Comment": {
+            "type": "string",
+            "description": "Comment.",
+            "nullable": true
+          },
+          "Street": {
+            "type": "string",
+            "description": "Street.",
+            "nullable": true
+          },
+          "PostOfficeBox": {
+            "type": "string",
+            "description": "Post office box.",
+            "nullable": true
+          },
+          "PostalCode": {
+            "type": "string",
+            "description": "Postal code.",
+            "nullable": true
+          },
+          "Town": {
+            "type": "string",
+            "description": "Town.",
+            "nullable": true
+          },
+          "State": {
+            "type": "string",
+            "description": "State.",
+            "nullable": true
+          },
+          "Country": {
+            "type": "string",
+            "description": "Country.",
+            "nullable": true
+          },
+          "Phone": {
+            "type": "string",
+            "description": "Phone.",
+            "nullable": true
+          },
+          "Mobile": {
+            "type": "string",
+            "description": "Mobile.",
+            "nullable": true
+          },
+          "Fax": {
+            "type": "string",
+            "description": "Fax.",
+            "nullable": true
+          },
+          "Email": {
+            "type": "string",
+            "description": "Email.",
+            "nullable": true
+          },
+          "Homepage": {
+            "type": "string",
+            "description": "Homepage.",
+            "nullable": true
+          },
+          "MinOrderValue": {
+            "type": "integer",
+            "description": "Minimum order value.",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "A manufacturer or vendor."
+      },
+      "PartDatabaseProblemData": {
+        "type": "object",
+        "properties": {
+          "Type": {
+            "type": "string",
+            "nullable": true
+          },
+          "Title": {
+            "type": "string",
+            "nullable": true
+          },
+          "Status": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "Detail": {
+            "type": "string",
+            "nullable": true
+          },
+          "Instance": {
+            "type": "string",
+            "nullable": true
+          },
+          "Code": {
+            "$ref": "#/components/schemas/PartDatabaseErrorCode"
+          },
+          "Target": {
+            "type": "string",
+            "nullable": true
+          },
+          "Errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiErrorData"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PartDatabaseErrorCode": {
+        "enum": [
+          "ValidationFailed",
+          "EditNotAllowed",
+          "PartNotFound",
+          "ManufacturerNotFound",
+          "UserFieldNotFound",
+          "PartNumberAlreadyExists",
+          "DuplicatePartNumber",
+          "ManufacturerInUse",
+          "NotAUserField",
+          "DatabaseNotConfigured",
+          "InternalError",
+          "DatabaseUnavailable",
+          "InvalidRequest",
+          "UnknownField",
+          "FieldNotEditable",
+          "FieldNotAvailable",
+          "InvalidFieldValue",
+          "InvalidFieldName",
+          "InvalidSymbolAssignment"
+        ],
+        "type": "string",
+        "format": ""
+      },
+      "ApiErrorData": {
+        "type": "object",
+        "properties": {
+          "Code": {
+            "$ref": "#/components/schemas/PartDatabaseErrorCode"
+          },
+          "Message": {
+            "type": "string",
+            "description": "English description for logs and developers.",
+            "nullable": true
+          },
+          "Target": {
+            "type": "string",
+            "description": "Property path in the request or identifier the problem refers to.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "One problem of a request.",
+        "x-refDescriptions": {
+          "Code": "Error code."
+        }
+      },
+      "PartStructureData": {
+        "type": "object",
+        "properties": {
+          "UserFields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FieldDefinitionData"
+            },
+            "description": "User fields.",
+            "nullable": true
+          },
+          "Attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttributeDefinitionData"
+            },
+            "description": "Attributes known in the database.",
+            "nullable": true
+          },
+          "TextLanguages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Language codes of the texts.",
+            "nullable": true
+          },
+          "UnavailableProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paths of the typed properties that have no column in this database.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "The dynamic structure of the article database: user fields, attributes, text languages and unavailable properties."
+      },
+      "FieldDefinitionData": {
+        "type": "object",
+        "properties": {
+          "Name": {
+            "type": "string",
+            "description": "Name of the user field, the key in the user field values.",
+            "nullable": true
+          },
+          "DataType": {
+            "$ref": "#/components/schemas/FieldDataType"
+          },
+          "MaxLength": {
+            "type": "integer",
+            "description": "Maximum length of a text, when the database reports one.",
+            "format": "int32",
+            "nullable": true
+          },
+          "IsNullable": {
+            "type": "boolean",
+            "description": "Whether the user field accepts null."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Definition of a user field.",
+        "x-refDescriptions": {
+          "DataType": "Data type."
+        }
+      },
+      "FieldDataType": {
+        "enum": [
+          "Text",
+          "Integer",
+          "Decimal",
+          "Boolean"
+        ],
+        "type": "string",
+        "format": ""
+      },
+      "AttributeDefinitionData": {
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "integer",
+            "description": "System attribute ID; -1 for a custom attribute.",
+            "format": "int32"
+          },
+          "Name": {
+            "type": "string",
+            "description": "Name used most often for a system attribute; the identity of a custom attribute.",
+            "nullable": true
+          },
+          "Type": {
+            "$ref": "#/components/schemas/AttributeValueType"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An attribute known in the article database.",
+        "x-refDescriptions": {
+          "Type": "Value type used most often for this attribute."
+        }
+      },
+      "AttributeValueType": {
+        "enum": [
+          "Integer",
+          "Decimal",
+          "Text"
+        ],
+        "type": "string",
+        "format": ""
+      },
+      "StringPagedResult": {
+        "type": "object",
+        "properties": {
+          "TotalPages": {
+            "type": "integer",
+            "format": "int32",
+            "readOnly": true
+          },
+          "TotalCount": {
+            "type": "integer",
+            "format": "int32",
+            "readOnly": true
+          },
+          "Items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PartData": {
+        "type": "object",
+        "properties": {
+          "Pricing": {
+            "$ref": "#/components/schemas/PartPricingData"
+          },
+          "Electrical": {
+            "$ref": "#/components/schemas/PartElectricalData"
+          },
+          "Environment": {
+            "$ref": "#/components/schemas/PartEnvironmentData"
+          },
+          "Mechanical": {
+            "$ref": "#/components/schemas/PartMechanicalData"
+          },
+          "Cabinet": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartCabinetData"
+            },
+            "description": "Cabinet engineering rows.",
+            "nullable": true
+          },
+          "Catalog": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartCatalogData"
+            },
+            "description": "Catalog rows.",
+            "nullable": true
+          },
+          "Combi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartCombiData"
+            },
+            "description": "Combination rows.",
+            "nullable": true
+          },
+          "BuildingAutomation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartBuildingAutomationData"
+            },
+            "description": "Building automation rows.",
+            "nullable": true
+          },
+          "ManufacturerId": {
+            "type": "integer",
+            "description": "ID of the manufacturer (see the manufacturer endpoints).",
+            "format": "int32",
+            "nullable": true
+          },
+          "VendorId": {
+            "type": "integer",
+            "description": "ID of the vendor, a manufacturer entry as well.",
+            "format": "int32",
+            "nullable": true
+          },
+          "TypeName": {
+            "type": "string",
+            "description": "Type designation.",
+            "nullable": true
+          },
+          "OrderNumber": {
+            "type": "string",
+            "description": "Order number.",
+            "nullable": true
+          },
+          "CategoryId": {
+            "type": "integer",
+            "description": "Norm category ID.",
+            "format": "int32",
+            "nullable": true
+          },
+          "SubCategoryId": {
+            "type": "integer",
+            "description": "Norm subcategory ID.",
+            "format": "int32",
+            "nullable": true
+          },
+          "Technologies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Technology"
+            },
+            "description": "Technologies the part is meant for.",
+            "nullable": true
+          },
+          "SymbolSelection": {
+            "type": "string",
+            "description": "Symbol selection.",
+            "nullable": true
+          },
+          "DeliveryStatus": {
+            "type": "integer",
+            "description": "Delivery status as stored; ELECTRIX defines no meaning for the values.",
+            "format": "int32",
+            "nullable": true
+          },
+          "CheckState": {
+            "type": "integer",
+            "description": "Check state.",
+            "format": "int32",
+            "nullable": true
+          },
+          "IsCombination": {
+            "type": "boolean",
+            "description": "Whether the part is a combination part (Kombiartikel).",
+            "nullable": true
+          },
+          "Comb": {
+            "type": "string",
+            "description": "Comb.",
+            "nullable": true
+          },
+          "CreatedBy": {
+            "type": "string",
+            "description": "Name of the user who created the part.",
+            "nullable": true
+          },
+          "ChangedBy": {
+            "type": "string",
+            "description": "Name of the user who changed the part last.",
+            "nullable": true
+          },
+          "Number": {
+            "type": "string",
+            "description": "Article number. Required on create; changed only through copy.",
+            "nullable": true
+          },
+          "Description1": {
+            "type": "string",
+            "description": "First description line.",
+            "nullable": true
+          },
+          "Description2": {
+            "type": "string",
+            "description": "Second description line.",
+            "nullable": true
+          },
+          "Series": {
+            "type": "string",
+            "description": "Product series.",
+            "nullable": true
+          },
+          "WscadModule": {
+            "type": "string",
+            "description": "WSCAD module (symbol type).",
+            "nullable": true
+          },
+          "Status": {
+            "type": "string",
+            "description": "Status.",
+            "nullable": true
+          },
+          "ActionFlag": {
+            "type": "string",
+            "description": "Action flag.",
+            "nullable": true
+          },
+          "ConstructionForm": {
+            "type": "string",
+            "description": "Construction form.",
+            "nullable": true
+          },
+          "BaInfo": {
+            "type": "string",
+            "description": "Building automation information.",
+            "nullable": true
+          },
+          "Revision": {
+            "type": "string",
+            "description": "Revision.",
+            "nullable": true
+          },
+          "RevisionSubstitution": {
+            "type": "string",
+            "description": "Revision of the substitution.",
+            "nullable": true
+          },
+          "Substitution": {
+            "type": "string",
+            "description": "Substitution part.",
+            "nullable": true
+          },
+          "CreatedDate": {
+            "type": "string",
+            "description": "Creation time, local server time; set by the API.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "ChangedDate": {
+            "type": "string",
+            "description": "Time of the last change, local server time; set by the API.",
+            "format": "date-time",
+            "nullable": true
+          },
+          "UserFields": {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            },
+            "description": "Values of the user fields, keyed by user field name (see the structure endpoint).",
+            "nullable": true
+          },
+          "Attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartAttributeData"
+            },
+            "description": "Attribute values.",
+            "nullable": true
+          },
+          "Texts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartTextData"
+            },
+            "description": "Texts with their translations.",
+            "nullable": true
+          },
+          "Symbols": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSymbolAssignmentData"
+            },
+            "description": "Symbol assignments per technology and norm.",
+            "nullable": true
+          },
+          "Model3D": {
+            "$ref": "#/components/schemas/PartModel3DData"
+          }
+        },
+        "additionalProperties": false,
+        "description": "All data of a part: the details of one part, the create request and the copy result.",
+        "x-refDescriptions": {
+          "Pricing": "Pricing data.",
+          "Electrical": "Electrical data.",
+          "Environment": "Environment data.",
+          "Mechanical": "Mechanical data.",
+          "Model3D": "The 3D model; null when the part has none."
+        }
+      },
+      "PartPricingData": {
+        "type": "object",
+        "properties": {
+          "Price": {
+            "type": "number",
+            "description": "Price.",
+            "format": "double",
+            "nullable": true
+          },
+          "LaborCost": {
+            "type": "number",
+            "description": "Labor cost.",
+            "format": "double",
+            "nullable": true
+          },
+          "Discount": {
+            "type": "number",
+            "description": "Discount.",
+            "format": "double",
+            "nullable": true
+          },
+          "Currency": {
+            "type": "string",
+            "description": "Currency of the price.",
+            "nullable": true
+          },
+          "InstallationTime": {
+            "type": "string",
+            "description": "Installation time.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Pricing data of a part."
+      },
+      "PartElectricalData": {
+        "type": "object",
+        "properties": {
+          "ActuationVoltage": {
+            "type": "string",
+            "description": "Actuation voltage.",
+            "nullable": true
+          },
+          "VoltageType": {
+            "type": "string",
+            "description": "Voltage type.",
+            "nullable": true
+          },
+          "VoltageMin": {
+            "type": "number",
+            "description": "Voltage min.",
+            "format": "double",
+            "nullable": true
+          },
+          "VoltageMax": {
+            "type": "number",
+            "description": "Voltage max.",
+            "format": "double",
+            "nullable": true
+          },
+          "VoltageOut": {
+            "type": "number",
+            "description": "Voltage out.",
+            "format": "double",
+            "nullable": true
+          },
+          "CurrentMin": {
+            "type": "number",
+            "description": "Current min.",
+            "format": "double",
+            "nullable": true
+          },
+          "CurrentMax": {
+            "type": "number",
+            "description": "Current max.",
+            "format": "double",
+            "nullable": true
+          },
+          "PowerLoss": {
+            "type": "number",
+            "description": "Power loss.",
+            "format": "double",
+            "nullable": true
+          },
+          "PowerConsumptionMax": {
+            "type": "number",
+            "description": "Power consumption max.",
+            "format": "double",
+            "nullable": true
+          },
+          "PowerConsumptionConnected": {
+            "type": "number",
+            "description": "Power consumption connected.",
+            "format": "double",
+            "nullable": true
+          },
+          "OperatingFrequencyMin": {
+            "type": "number",
+            "description": "Operating frequency min.",
+            "format": "double",
+            "nullable": true
+          },
+          "OperatingFrequencyMax": {
+            "type": "number",
+            "description": "Operating frequency max.",
+            "format": "double",
+            "nullable": true
+          },
+          "ContactResistance": {
+            "type": "number",
+            "description": "Contact resistance.",
+            "format": "double",
+            "nullable": true
+          },
+          "KappaValue": {
+            "type": "number",
+            "description": "Kappa value.",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Electrical data of a part."
+      },
+      "PartEnvironmentData": {
+        "type": "object",
+        "properties": {
+          "AmbientTempMin": {
+            "type": "number",
+            "description": "Ambient temp min.",
+            "format": "double",
+            "nullable": true
+          },
+          "AmbientTempMax": {
+            "type": "number",
+            "description": "Ambient temp max.",
+            "format": "double",
+            "nullable": true
+          },
+          "AlphaValue": {
+            "type": "number",
+            "description": "Alpha value.",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Environment data of a part."
+      },
+      "PartMechanicalData": {
+        "type": "object",
+        "properties": {
+          "Weight": {
+            "type": "string",
+            "description": "Weight.",
+            "nullable": true
+          },
+          "OuterDiameter": {
+            "type": "number",
+            "description": "Outer diameter.",
+            "format": "double",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Mechanical data of a part."
+      },
+      "PartCabinetData": {
+        "type": "object",
+        "properties": {
+          "FenceMedium": {
+            "type": "integer",
+            "description": "Fence medium.",
+            "format": "int32",
+            "nullable": true
+          },
+          "Width": {
+            "type": "number",
+            "description": "Width.",
+            "format": "double",
+            "nullable": true
+          },
+          "Height": {
+            "type": "number",
+            "description": "Height.",
+            "format": "double",
+            "nullable": true
+          },
+          "Length": {
+            "type": "number",
+            "description": "Length.",
+            "format": "double",
+            "nullable": true
+          },
+          "PinPosition": {
+            "type": "string",
+            "description": "Pin position.",
+            "nullable": true
+          },
+          "ContactPosition": {
+            "type": "string",
+            "description": "Contact position.",
+            "nullable": true
+          },
+          "SnapCenterPoint": {
+            "type": "string",
+            "description": "Snap center point.",
+            "nullable": true
+          },
+          "RasterCenterPoint": {
+            "type": "string",
+            "description": "Raster center point.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "One cabinet engineering row of a part."
+      },
+      "PartCatalogData": {
+        "type": "object",
+        "properties": {
+          "RelatedNumber": {
+            "type": "string",
+            "description": "Article number of the related part; must exist.",
+            "nullable": true
+          },
+          "Name": {
+            "type": "string",
+            "description": "Name.",
+            "nullable": true
+          },
+          "CatalogId": {
+            "type": "integer",
+            "description": "Catalog ID.",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "One catalog row of a part."
+      },
+      "PartCombiData": {
+        "type": "object",
+        "properties": {
+          "CombiNumber": {
+            "type": "string",
+            "description": "Article number of the combined part; must exist.",
+            "nullable": true
+          },
+          "IsMaster": {
+            "type": "boolean",
+            "description": "Whether this part is the master of the combination.",
+            "nullable": true
+          },
+          "Count": {
+            "type": "integer",
+            "description": "Number of combined parts.",
+            "format": "int32",
+            "nullable": true
+          },
+          "IsCombiPart": {
+            "type": "boolean",
+            "description": "Whether the combined part is itself a combination article.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "One combination row of a part."
+      },
+      "PartBuildingAutomationData": {
+        "type": "object",
+        "properties": {
+          "Ba": {
+            "type": "string",
+            "description": "Building automation type.",
+            "nullable": true
+          },
+          "Valve2Way": {
+            "type": "string",
+            "description": "Valve 2 way.",
+            "nullable": true
+          },
+          "Valve3Way": {
+            "type": "string",
+            "description": "Valve 3 way.",
+            "nullable": true
+          },
+          "ValveConstructionType": {
+            "type": "string",
+            "description": "Valve construction type.",
+            "nullable": true
+          },
+          "ValveBody": {
+            "type": "string",
+            "description": "Valve body.",
+            "nullable": true
+          },
+          "ValveCone": {
+            "type": "string",
+            "description": "Valve cone.",
+            "nullable": true
+          },
+          "ValvePN": {
+            "type": "integer",
+            "description": "Valve PN.",
+            "format": "int32",
+            "nullable": true
+          },
+          "ValveDN": {
+            "type": "integer",
+            "description": "Valve DN.",
+            "format": "int32",
+            "nullable": true
+          },
+          "ValveKvs": {
+            "type": "number",
+            "description": "Valve Kvs.",
+            "format": "double",
+            "nullable": true
+          },
+          "ValveArtValve": {
+            "type": "string",
+            "description": "Valve art valve.",
+            "nullable": true
+          },
+          "ValveArtButterfly": {
+            "type": "string",
+            "description": "Valve art butterfly.",
+            "nullable": true
+          },
+          "Fluid": {
+            "type": "string",
+            "description": "Fluid.",
+            "nullable": true
+          },
+          "ValveMaxTemperature": {
+            "type": "string",
+            "description": "Valve max temperature.",
+            "nullable": true
+          },
+          "ValveMaxReseatingPressure": {
+            "type": "integer",
+            "description": "Valve max reseating pressure.",
+            "format": "int32",
+            "nullable": true
+          },
+          "ValveActuatorElectric": {
+            "type": "string",
+            "description": "Valve actuator electric.",
+            "nullable": true
+          },
+          "ValveActuatorPneumatic": {
+            "type": "string",
+            "description": "Valve actuator pneumatic.",
+            "nullable": true
+          },
+          "ValveActuatorInputSignalContinuously": {
+            "type": "string",
+            "description": "Valve actuator input signal continuously.",
+            "nullable": true
+          },
+          "ValveActuatorThreepointInputSignal": {
+            "type": "string",
+            "description": "Valve actuator threepoint input signal.",
+            "nullable": true
+          },
+          "ValveActuatorPositionFeedback": {
+            "type": "string",
+            "description": "Valve actuator position feedback.",
+            "nullable": true
+          },
+          "ValveActuatorPositionIndicatorSwitch": {
+            "type": "string",
+            "description": "Valve actuator position indicator switch.",
+            "nullable": true
+          },
+          "ValveActuatorSafetyFunctionOpen": {
+            "type": "string",
+            "description": "Valve actuator safety function open.",
+            "nullable": true
+          },
+          "ValveActuatorSafetyFunctionClose": {
+            "type": "string",
+            "description": "Valve actuator safety function close.",
+            "nullable": true
+          },
+          "ValveActuatorSafetyFunction": {
+            "type": "string",
+            "description": "Valve actuator safety function.",
+            "nullable": true
+          },
+          "ValveActuatorHandWheel": {
+            "type": "string",
+            "description": "Valve actuator hand wheel.",
+            "nullable": true
+          },
+          "SensorFittingLength": {
+            "type": "string",
+            "description": "Sensor fitting length.",
+            "nullable": true
+          },
+          "SensorMeasuringMethod": {
+            "type": "string",
+            "description": "Sensor measuring method.",
+            "nullable": true
+          },
+          "SensorOutputSignal": {
+            "type": "string",
+            "description": "Sensor output signal.",
+            "nullable": true
+          },
+          "SensorMeasuringUnit": {
+            "type": "string",
+            "description": "Sensor measuring unit.",
+            "nullable": true
+          },
+          "SensorMeasuringStart": {
+            "type": "string",
+            "description": "Sensor measuring start.",
+            "nullable": true
+          },
+          "SensorMeasuringFinish": {
+            "type": "string",
+            "description": "Sensor measuring finish.",
+            "nullable": true
+          },
+          "MotorMaxTemp": {
+            "type": "string",
+            "description": "Motor max temp.",
+            "nullable": true
+          },
+          "MotorMaxPressure": {
+            "type": "string",
+            "description": "Motor max pressure.",
+            "nullable": true
+          },
+          "MotorFlow": {
+            "type": "string",
+            "description": "Motor flow.",
+            "nullable": true
+          },
+          "MotorDeliveryHeight": {
+            "type": "string",
+            "description": "Motor delivery height.",
+            "nullable": true
+          },
+          "MotorNominalVoltage": {
+            "type": "string",
+            "description": "Motor nominal voltage.",
+            "nullable": true
+          },
+          "MotorNominalCurrentLevelOne": {
+            "type": "string",
+            "description": "Motor nominal current level one.",
+            "nullable": true
+          },
+          "MotorNominalCurrentLevelTwo": {
+            "type": "string",
+            "description": "Motor nominal current level two.",
+            "nullable": true
+          },
+          "MotorNominalCurrentLevelThree": {
+            "type": "string",
+            "description": "Motor nominal current level three.",
+            "nullable": true
+          },
+          "MotorNominalPowerLevelOne": {
+            "type": "string",
+            "description": "Motor nominal power level one.",
+            "nullable": true
+          },
+          "MotorNominalPowerLevelTwo": {
+            "type": "string",
+            "description": "Motor nominal power level two.",
+            "nullable": true
+          },
+          "MotorNominalPowerLevelThree": {
+            "type": "string",
+            "description": "Motor nominal power level three.",
+            "nullable": true
+          },
+          "MotorProtection": {
+            "type": "string",
+            "description": "Motor protection.",
+            "nullable": true
+          },
+          "MotorExcitationWinding": {
+            "type": "string",
+            "description": "Motor excitation winding.",
+            "nullable": true
+          },
+          "MotorNetType": {
+            "type": "string",
+            "description": "Motor net type.",
+            "nullable": true
+          },
+          "PrjWiz": {
+            "type": "string",
+            "description": "Project wizard setting.",
+            "nullable": true
+          },
+          "MotorMaximumFrequency": {
+            "type": "string",
+            "description": "Motor maximum frequency.",
+            "nullable": true
+          },
+          "MotorTopSpeed": {
+            "type": "string",
+            "description": "Motor top speed.",
+            "nullable": true
+          },
+          "MotorCosinePhi": {
+            "type": "string",
+            "description": "Motor cosine phi.",
+            "nullable": true
+          },
+          "MotorActionMonitoring": {
+            "type": "string",
+            "description": "Motor action monitoring.",
+            "nullable": true
+          },
+          "MotorRepairSwitch": {
+            "type": "string",
+            "description": "Motor repair switch.",
+            "nullable": true
+          },
+          "SensorMeasurandPressure": {
+            "type": "string",
+            "description": "Sensor measurand pressure.",
+            "nullable": true
+          },
+          "SensorMeterListUnit": {
+            "type": "string",
+            "description": "Sensor meter list unit.",
+            "nullable": true
+          },
+          "ValveActuatorTorque": {
+            "type": "string",
+            "description": "Valve actuator torque.",
+            "nullable": true
+          },
+          "MeterListPrescribedQuantities": {
+            "type": "string",
+            "description": "Meter list prescribed quantities.",
+            "nullable": true
+          },
+          "MeterListValence": {
+            "type": "string",
+            "description": "Meter list valence.",
+            "nullable": true
+          },
+          "MeterListConnections": {
+            "type": "string",
+            "description": "Meter list connections.",
+            "nullable": true
+          },
+          "MeterListMeasurementDirectly": {
+            "type": "string",
+            "description": "Meter list measurement directly.",
+            "nullable": true
+          },
+          "MeterListMeterMeasuring": {
+            "type": "string",
+            "description": "Meter list meter measuring.",
+            "nullable": true
+          },
+          "CommunicationProfile": {
+            "type": "integer",
+            "description": "ID of the communication profile; must exist.",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "One building automation row of a part."
+      },
+      "Technology": {
+        "enum": [
+          "All",
+          "ElectricalEngineering",
+          "CabinetEngineering",
+          "ElectricalInstallation",
+          "BuildingAutomation",
+          "FluidEngineering",
+          "ElectricalEngineering1Pol",
+          "PipingAndInstrumentationDiagram"
+        ],
+        "type": "string",
+        "format": ""
+      },
+      "PartAttributeData": {
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "integer",
+            "description": "System attribute ID; -1 for a custom attribute. On write, omit it or use -1 for a custom attribute.",
+            "format": "int32",
+            "nullable": true
+          },
+          "Name": {
+            "type": "string",
+            "description": "Name of the attribute; the identity of a custom attribute, a label for a system attribute.",
+            "nullable": true
+          },
+          "Type": {
+            "$ref": "#/components/schemas/AttributeValueType"
+          },
+          "Value": {
+            "description": "Value: a string for text, a number for numeric types, or null.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "One attribute value of a part. A system attribute is identified by its ID, a custom attribute by its name.",
+        "x-refDescriptions": {
+          "Type": "Value type; required on write unless the attribute is removed."
+        }
+      },
+      "PartTextData": {
+        "type": "object",
+        "properties": {
+          "TextId": {
+            "type": "integer",
+            "description": "Text ID.",
+            "format": "int32"
+          },
+          "Translations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Translations keyed by language code (see the structure endpoint).",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "One text of a part with its translations."
+      },
+      "PartSymbolAssignmentData": {
+        "type": "object",
+        "properties": {
+          "Technology": {
+            "$ref": "#/components/schemas/Technology"
+          },
+          "Norm": {
+            "$ref": "#/components/schemas/NormStandardType"
+          },
+          "LibraryPath": {
+            "type": "string",
+            "description": "Library path of the symbol; must point to an existing symbol. In a partial update, null removes the assignment.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "The symbol assigned to a part for one technology and norm.",
+        "x-refDescriptions": {
+          "Technology": "Technology.",
+          "Norm": "Norm."
+        }
+      },
+      "NormStandardType": {
+        "enum": [
+          "IEC",
+          "NFPA"
+        ],
+        "type": "string",
+        "format": ""
+      },
+      "PartModel3DData": {
+        "type": "object",
+        "properties": {
+          "FileName": {
+            "type": "string",
+            "description": "File name of the 3D model.",
+            "nullable": true
+          },
+          "RotateX": {
+            "type": "integer",
+            "description": "Rotation of the 3D model around the X axis.",
+            "format": "int32",
+            "nullable": true
+          },
+          "RotateY": {
+            "type": "integer",
+            "description": "Rotation of the 3D model around the Y axis.",
+            "format": "int32",
+            "nullable": true
+          },
+          "RotateZ": {
+            "type": "integer",
+            "description": "Rotation of the 3D model around the Z axis.",
+            "format": "int32",
+            "nullable": true
+          },
+          "MirrorX": {
+            "type": "boolean",
+            "description": "Whether the 3D model is mirrored on the X axis.",
+            "nullable": true
+          },
+          "MirrorY": {
+            "type": "boolean",
+            "description": "Whether the 3D model is mirrored on the Y axis.",
+            "nullable": true
+          },
+          "MirrorZ": {
+            "type": "boolean",
+            "description": "Whether the 3D model is mirrored on the Z axis.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "The 3D model of a part; a part has at most one."
+      },
+      "PartUpdateData": {
+        "type": "object",
+        "properties": {
+          "ManufacturerId": {
+            "type": "integer",
+            "description": "ID of the manufacturer (see the manufacturer endpoints).",
+            "format": "int32",
+            "nullable": true
+          },
+          "VendorId": {
+            "type": "integer",
+            "description": "ID of the vendor, a manufacturer entry as well.",
+            "format": "int32",
+            "nullable": true
+          },
+          "TypeName": {
+            "type": "string",
+            "description": "Type designation.",
+            "nullable": true
+          },
+          "OrderNumber": {
+            "type": "string",
+            "description": "Order number.",
+            "nullable": true
+          },
+          "Description1": {
+            "type": "string",
+            "description": "First description line.",
+            "nullable": true
+          },
+          "Description2": {
+            "type": "string",
+            "description": "Second description line.",
+            "nullable": true
+          },
+          "Series": {
+            "type": "string",
+            "description": "Product series.",
+            "nullable": true
+          },
+          "CategoryId": {
+            "type": "integer",
+            "description": "Norm category ID.",
+            "format": "int32",
+            "nullable": true
+          },
+          "SubCategoryId": {
+            "type": "integer",
+            "description": "Norm subcategory ID.",
+            "format": "int32",
+            "nullable": true
+          },
+          "Technologies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Technology"
+            },
+            "description": "Technologies the part is meant for.",
+            "nullable": true
+          },
+          "WscadModule": {
+            "type": "string",
+            "description": "WSCAD module (symbol type).",
+            "nullable": true
+          },
+          "SymbolSelection": {
+            "type": "string",
+            "description": "Symbol selection.",
+            "nullable": true
+          },
+          "DeliveryStatus": {
+            "type": "integer",
+            "description": "Delivery status as stored; ELECTRIX defines no meaning for the values.",
+            "format": "int32",
+            "nullable": true
+          },
+          "Status": {
+            "type": "string",
+            "description": "Status.",
+            "nullable": true
+          },
+          "ActionFlag": {
+            "type": "string",
+            "description": "Action flag.",
+            "nullable": true
+          },
+          "CheckState": {
+            "type": "integer",
+            "description": "Check state.",
+            "format": "int32",
+            "nullable": true
+          },
+          "IsCombination": {
+            "type": "boolean",
+            "description": "Whether the part is a combination part (Kombiartikel).",
+            "nullable": true
+          },
+          "Comb": {
+            "type": "string",
+            "description": "Comb.",
+            "nullable": true
+          },
+          "ConstructionForm": {
+            "type": "string",
+            "description": "Construction form.",
+            "nullable": true
+          },
+          "BaInfo": {
+            "type": "string",
+            "description": "Building automation information.",
+            "nullable": true
+          },
+          "Revision": {
+            "type": "string",
+            "description": "Revision.",
+            "nullable": true
+          },
+          "RevisionSubstitution": {
+            "type": "string",
+            "description": "Revision of the substitution.",
+            "nullable": true
+          },
+          "Substitution": {
+            "type": "string",
+            "description": "Substitution part.",
+            "nullable": true
+          },
+          "CreatedBy": {
+            "type": "string",
+            "description": "Name of the user who created the part.",
+            "nullable": true
+          },
+          "ChangedBy": {
+            "type": "string",
+            "description": "Name of the user who changed the part last.",
+            "nullable": true
+          },
+          "Pricing": {
+            "$ref": "#/components/schemas/PartPricingData"
+          },
+          "Electrical": {
+            "$ref": "#/components/schemas/PartElectricalData"
+          },
+          "Environment": {
+            "$ref": "#/components/schemas/PartEnvironmentData"
+          },
+          "Mechanical": {
+            "$ref": "#/components/schemas/PartMechanicalData"
+          },
+          "UserFields": {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            },
+            "description": "Values of the user fields, keyed by user field name (see the structure endpoint).",
+            "nullable": true
+          },
+          "Attributes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartAttributeUpdateData"
+            },
+            "description": "Attribute values.",
+            "nullable": true
+          },
+          "Texts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartTextUpdateData"
+            },
+            "description": "Texts with their translations.",
+            "nullable": true
+          },
+          "Symbols": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSymbolAssignmentData"
+            },
+            "description": "Symbol assignments per technology and norm.",
+            "nullable": true
+          },
+          "Model3D": {
+            "$ref": "#/components/schemas/PartModel3DData"
+          },
+          "BuildingAutomation": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartBuildingAutomationData"
+            },
+            "description": "Building automation rows.",
+            "nullable": true
+          },
+          "Cabinet": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartCabinetData"
+            },
+            "description": "Cabinet engineering rows.",
+            "nullable": true
+          },
+          "Catalog": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartCatalogData"
+            },
+            "description": "Catalog rows.",
+            "nullable": true
+          },
+          "Combi": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartCombiData"
+            },
+            "description": "Combination rows.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Partial update of a part. A missing property leaves its data unchanged; the merge rules per property are described in the API documentation.",
+        "x-refDescriptions": {
+          "Pricing": "Pricing data.",
+          "Electrical": "Electrical data.",
+          "Environment": "Environment data.",
+          "Mechanical": "Mechanical data.",
+          "Model3D": "The 3D model; null when the part has none."
+        }
+      },
+      "PartAttributeUpdateData": {
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "integer",
+            "description": "System attribute ID; -1 for a custom attribute. On write, omit it or use -1 for a custom attribute.",
+            "format": "int32",
+            "nullable": true
+          },
+          "Name": {
+            "type": "string",
+            "description": "Name of the attribute; the identity of a custom attribute, a label for a system attribute.",
+            "nullable": true
+          },
+          "Type": {
+            "$ref": "#/components/schemas/AttributeValueType"
+          },
+          "Value": {
+            "description": "Value: a string for text, a number for numeric types, or null.",
+            "nullable": true
+          },
+          "Remove": {
+            "type": "boolean",
+            "description": "Deletes the attribute of this part."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One attribute change of a partial update.",
+        "x-refDescriptions": {
+          "Type": "Value type; required on write unless the attribute is removed."
+        }
+      },
+      "PartTextUpdateData": {
+        "type": "object",
+        "properties": {
+          "TextId": {
+            "type": "integer",
+            "description": "Text ID.",
+            "format": "int32"
+          },
+          "Translations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "Translations keyed by language code (see the structure endpoint).",
+            "nullable": true
+          },
+          "Remove": {
+            "type": "boolean",
+            "description": "Deletes the text in all languages."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One text change of a partial update."
+      },
+      "PartDetailsRequestData": {
+        "type": "object",
+        "properties": {
+          "Numbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Article numbers, 1 to 1000.",
+            "nullable": true
+          },
+          "Select": {
+            "$ref": "#/components/schemas/PartSelectData"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Request for the details of several parts.",
+        "x-refDescriptions": {
+          "Select": "Properties to return; omit to return everything."
+        }
+      },
+      "PartSelectData": {
+        "type": "object",
+        "properties": {
+          "ManufacturerId": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "VendorId": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "TypeName": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "OrderNumber": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Description1": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Description2": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Series": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "CategoryId": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "SubCategoryId": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Technologies": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "WscadModule": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "SymbolSelection": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "DeliveryStatus": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Status": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "ActionFlag": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "CheckState": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "IsCombination": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Comb": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "ConstructionForm": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "BaInfo": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Revision": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "RevisionSubstitution": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Substitution": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "CreatedBy": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "CreatedDate": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "ChangedBy": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "ChangedDate": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Pricing": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Electrical": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Environment": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Mechanical": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "UserFields": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Attributes": {
+            "$ref": "#/components/schemas/AttributeKeyDataSectionSelectData"
+          },
+          "Texts": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Symbols": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Model3D": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "BuildingAutomation": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Cabinet": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Catalog": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          },
+          "Combi": {
+            "$ref": "#/components/schemas/StringSectionSelectData"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Selection of the part properties returned by the details of several parts. Properties that are not selected are omitted from the response; the article number is always returned.",
+        "x-refDescriptions": {
+          "ManufacturerId": "Selects iD of the manufacturer (see the manufacturer endpoints).",
+          "VendorId": "Selects iD of the vendor, a manufacturer entry as well.",
+          "TypeName": "Selects type designation.",
+          "OrderNumber": "Selects order number.",
+          "Description1": "Selects first description line.",
+          "Description2": "Selects second description line.",
+          "Series": "Selects product series.",
+          "CategoryId": "Selects norm category ID.",
+          "SubCategoryId": "Selects norm subcategory ID.",
+          "Technologies": "Selects technologies the part is meant for.",
+          "WscadModule": "Selects wSCAD module (symbol type).",
+          "SymbolSelection": "Selects symbol selection.",
+          "DeliveryStatus": "Selects delivery status as stored; ELECTRIX defines no meaning for the values.",
+          "Status": "Selects status.",
+          "ActionFlag": "Selects action flag.",
+          "CheckState": "Selects check state.",
+          "IsCombination": "Selects whether the part is a combination part.",
+          "Comb": "Selects comb.",
+          "ConstructionForm": "Selects construction form.",
+          "BaInfo": "Selects building automation information.",
+          "Revision": "Selects revision.",
+          "RevisionSubstitution": "Selects revision of the substitution.",
+          "Substitution": "Selects substitution part.",
+          "CreatedBy": "Selects name of the user who created the part.",
+          "CreatedDate": "Selects creation time, local server time; set by the API.",
+          "ChangedBy": "Selects name of the user who changed the part last.",
+          "ChangedDate": "Selects time of the last change, local server time; set by the API.",
+          "Pricing": "Selects the pricing data; keys are property names.",
+          "Electrical": "Selects the electrical data; keys are property names.",
+          "Environment": "Selects the environment data; keys are property names.",
+          "Mechanical": "Selects the mechanical data; keys are property names.",
+          "UserFields": "Selects user field values; keys are user field names.",
+          "Attributes": "Selects attribute values; keys identify attributes.",
+          "Texts": "Selects texts; keys are language codes.",
+          "Symbols": "Selects symbol assignments; keys are not allowed.",
+          "Model3D": "Selects the 3D model; keys are property names.",
+          "BuildingAutomation": "Selects building automation rows; keys are property names.",
+          "Cabinet": "Selects cabinet engineering rows; keys are property names.",
+          "Catalog": "Selects catalog rows; keys are property names.",
+          "Combi": "Selects combination rows; keys are property names."
+        }
+      },
+      "StringSectionSelectData": {
+        "type": "object",
+        "properties": {
+          "Keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Keys inside the property to select; omit to select all of it.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Selection of one part property. Without keys the whole property is selected."
+      },
+      "AttributeKeyDataSectionSelectData": {
+        "type": "object",
+        "properties": {
+          "Keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttributeKeyData"
+            },
+            "description": "Keys inside the property to select; omit to select all of it.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Selection of one part property. Without keys the whole property is selected."
+      },
+      "AttributeKeyData": {
+        "type": "object",
+        "properties": {
+          "Id": {
+            "type": "integer",
+            "description": "System attribute ID.",
+            "format": "int32",
+            "nullable": true
+          },
+          "Name": {
+            "type": "string",
+            "description": "Custom attribute name.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Identifies an attribute in a selection: either the system attribute ID or the custom attribute name."
+      },
+      "PartDetailsResultData": {
+        "type": "object",
+        "properties": {
+          "Parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartData"
+            },
+            "description": "Found parts in request order.",
+            "nullable": true
+          },
+          "NotFound": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Requested article numbers that do not exist.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Details of several parts."
+      },
+      "PartCopyData": {
+        "type": "object",
+        "properties": {
+          "TargetNumber": {
+            "type": "string",
+            "description": "Article number of the copy; must not exist yet.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Request to copy a part."
+      },
+      "PartBulkItemData": {
+        "type": "object",
+        "properties": {
+          "Number": {
+            "type": "string",
+            "description": "Article number.",
+            "nullable": true
+          },
+          "CreateIfMissing": {
+            "type": "boolean",
+            "description": "Creates the part when the number does not exist; otherwise the item fails."
+          },
+          "Changes": {
+            "$ref": "#/components/schemas/PartUpdateData"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One item of a bulk request.",
+        "x-refDescriptions": {
+          "Changes": "Changes, with the rules of the partial update."
+        }
+      },
+      "PartBulkResultData": {
+        "type": "object",
+        "properties": {
+          "Number": {
+            "type": "string",
+            "description": "Article number.",
+            "nullable": true
+          },
+          "Succeeded": {
+            "type": "boolean",
+            "description": "Whether the item was saved."
+          },
+          "Created": {
+            "type": "boolean",
+            "description": "Whether the item created the part."
+          },
+          "Errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiErrorData"
+            },
+            "description": "Problems of the item; empty when it succeeded.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Result of one bulk item."
+      },
+      "UserFieldCreateData": {
+        "type": "object",
+        "properties": {
+          "Name": {
+            "type": "string",
+            "description": "Name of the new user field; must be a valid column name that is not used yet.",
+            "nullable": true
+          },
+          "DataType": {
+            "$ref": "#/components/schemas/FieldDataType"
+          },
+          "MaxLength": {
+            "type": "integer",
+            "description": "Maximum length of a text user field; optional.",
+            "format": "int32",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "Request to create a user field.",
+        "x-refDescriptions": {
+          "DataType": "Data type: Text, Integer or Decimal."
+        }
+      }
+    }
+  }
+}
