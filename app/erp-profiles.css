@@ -144,6 +144,7 @@
   --vault-link: #b6deff;
   --article-input-background: var(--vault-title);
   --article-input-focus: #b6deff;
+  --article-option-active: var(--vault-selection);
 }
 .profile-vault[data-navigator="false"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "header" "commands" "main"; }
 .vault-titlebar { grid-area: header; position: static; padding: .48rem .8rem; gap: .65rem; background: var(--vault-title); color: var(--ink); border-bottom: 1px solid var(--line); }

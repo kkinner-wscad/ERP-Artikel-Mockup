@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "./i18n";
 import { ExperienceSearchContext, type ErpProfile } from "./erp-profiles";
 import type { Part } from "./mock-data";
@@ -151,15 +151,90 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
   </section>;
 }
 
-function SourceOptions({ fields, t }: { fields: SourceField[]; t: Translate }) {
-  return <>
-    <option value="">{t("Nicht übernehmen")}</option>
-    {fields.map(field => {
+function normalizeFieldSearch(text: string) {
+  return text.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "");
+}
+
+function SourceFieldPicker({ targetName, fields, value, disabled, onSelect }: {
+  targetName: string;
+  fields: SourceField[];
+  value: string;
+  disabled: boolean;
+  onSelect: (key: string) => void;
+}) {
+  const { t } = useLanguage();
+  const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState<string | null>(null);
+  const [active, setActive] = useState(-1);
+  const options = [{ key: "", text: t("Nicht übernehmen"), search: t("Nicht übernehmen") },
+    ...fields.map(field => {
       const [name, ...qualifiers] = field.label.split(" · ");
-      const text = [t(name), ...qualifiers].join(" · ");
-      return <option key={field.key} value={field.key}>{text === field.key ? text : `${text} (${field.key})`}</option>;
-    })}
-  </>;
+      const localized = [t(name), ...qualifiers].join(" · ");
+      const text = localized === field.key ? localized : `${localized} (${field.key})`;
+      return { key: field.key, text, search: text + " " + field.label };
+    })];
+  const selected = options.find(option => option.key === value) ?? options[0];
+  const terms = normalizeFieldSearch(query ?? "").trim().split(/\s+/).filter(Boolean);
+  const matches = options.filter(option => {
+    const searchable = normalizeFieldSearch(option.search);
+    return terms.every(term => searchable.includes(term));
+  });
+  const open = query !== null && !disabled;
+  const highlighted = open ? matches[active] : undefined;
+
+  function close() {
+    setQuery(null);
+    setActive(-1);
+  }
+
+  function select(key: string) {
+    close();
+    if (key !== value) onSelect(key);
+  }
+
+  return <div className="import-source-picker">
+    <input ref={inputRef} type="text" role="combobox" autoComplete="off" disabled={disabled}
+      aria-label={t("ELECTRIX-Quellfeld für {field}", { field: targetName })}
+      aria-expanded={open} aria-controls={open ? listId : undefined} aria-autocomplete="list"
+      aria-activedescendant={highlighted ? listId + "-" + active : undefined}
+      placeholder={t("ELECTRIX-Quellfeld suchen …")} value={open ? query : selected.text}
+      onFocus={() => setQuery("")} onBlur={close}
+      onClick={() => { if (!open) setQuery(""); }}
+      onChange={event => { setQuery(event.currentTarget.value); setActive(-1); }}
+      onKeyDown={event => {
+        if (event.key === "Escape" && open) { event.preventDefault(); close(); }
+        if (event.key === "Enter" && open) {
+          event.preventDefault();
+          const item = highlighted ?? (terms.length ? matches[0] : undefined);
+          if (item) select(item.key);
+        }
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          if (!open) setQuery("");
+          if (!matches.length) return;
+          const index = event.key === "ArrowDown"
+            ? active + 1 >= matches.length ? 0 : active + 1
+            : active <= 0 ? matches.length - 1 : active - 1;
+          setActive(index);
+          requestAnimationFrame(() => document.getElementById(listId + "-" + index)?.scrollIntoView({ block: "nearest" }));
+        }
+      }} />
+    <button type="button" className="import-source-toggle" tabIndex={-1} disabled={disabled}
+      aria-label={t(open ? "Quellfelder ausblenden" : "Quellfelder anzeigen")}
+      onPointerDown={event => event.preventDefault()} onClick={() => {
+        if (open) close();
+        else { inputRef.current?.focus(); setQuery(""); }
+      }}><span aria-hidden="true">⌄</span></button>
+    {open && <div className="import-source-popup">
+      <ul id={listId} role="listbox" aria-label={t("ELECTRIX-Quellfelder")}>
+        {matches.map((option, index) => <li key={option.key} id={listId + "-" + index} role="option"
+          aria-selected={highlighted ? index === active : option.key === value} onPointerDown={event => event.preventDefault()}
+          onClick={() => select(option.key)}>{option.text}</li>)}
+      </ul>
+      {!matches.length && <p role="status">{t("Keine passenden Quellfelder gefunden.")}</p>}
+    </div>}
+  </div>;
 }
 
 export default function ArticleImport({ mode, address, callApi, profile, fieldNames, customFields, onRenameField, onSaveCustomField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled }: {
@@ -420,10 +495,9 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
                 : <TargetFieldName name={fieldNames[key]} suggestion={suggestion(key)} disabled={Boolean(busy)}
                   onSave={name => onRenameField(key, name)} />}</td>
                 <td>{key === "erpNumber" ? t("Automatisch vergeben") : key === "sourceNumber" ? <code>{fileSource ? "artNumber" : "number"}</code>
-                  : <select aria-label={t("ELECTRIX-Quellfeld für {field}", { field: label(key) })} value={mappedSource(key)}
-                    disabled={Boolean(busy)} onChange={event => changeMapping(key, event.target.value)}>
-                    <SourceOptions fields={source.fields.filter(field => isCompatibleField(key, field))} t={t} />
-                  </select>}</td>
+                  : <SourceFieldPicker targetName={label(key)} value={mappedSource(key)} disabled={Boolean(busy)}
+                    fields={source.fields.filter(field => isCompatibleField(key, field))}
+                    onSelect={value => changeMapping(key, value)} />}</td>
               </tr>
             ))}
           </tbody>

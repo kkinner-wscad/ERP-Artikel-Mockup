@@ -70,7 +70,18 @@ const staticFields: SourceField[] = [
   { key: "deliveryStatus", label: "Lieferstatus" },
   { key: "pricing.price", label: "Preis" },
   { key: "pricing.currency", label: "Währung" },
+  { key: "electrical.actuationVoltage", label: "Betätigungsspannung" },
+  { key: "electrical.voltageMin", label: "Minimale Spannung" },
+  { key: "electrical.voltageMax", label: "Maximale Spannung" },
+  { key: "electrical.voltageOut", label: "Ausgangsspannung" },
+  { key: "electrical.voltageType", label: "Spannungsart" },
+  { key: "electrical.currentMin", label: "Minimaler Strom" },
+  { key: "electrical.currentMax", label: "Maximaler Strom" },
+  { key: "electrical.contactResistance", label: "Kontaktwiderstand" },
+  { key: "environment.ambientTempMin", label: "Minimale Umgebungstemperatur" },
+  { key: "environment.ambientTempMax", label: "Maximale Umgebungstemperatur" },
   { key: "mechanical.weight", label: "Gewicht" },
+  { key: "mechanical.outerDiameter", label: "Außendurchmesser" },
 ];
 
 type ArticleSchema = { type: string; properties?: Record<string, object> };
