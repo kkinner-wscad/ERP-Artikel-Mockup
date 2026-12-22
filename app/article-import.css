@@ -86,6 +86,11 @@
 .article-import .import-mapping { table-layout: fixed; }
 .article-import .import-mapping th:first-child { width: 34%; }
 .article-import .import-mapping td { vertical-align: middle; overflow-wrap: anywhere; }
+.import-mapping-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.import-mapping-actions .import-source-picker { flex: 1 1 14rem; min-width: 0; }
+.import-mapping-actions button.secondary { white-space: normal; }
+.import-confirm-copy { display: flex; align-items: baseline; gap: .5rem; overflow-wrap: anywhere; }
+.import-confirm-copy input { flex: 0 0 auto; }
 .import-add-field label { flex: 0 1 24rem; max-width: 100%; }
 .article-import .import-additional-values { display: grid; gap: .3rem; padding-block-start: .45rem; }
 .article-import .catalog-custom-value { min-width: 8rem; max-width: 24rem; overflow-wrap: anywhere; }

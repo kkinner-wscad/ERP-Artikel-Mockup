@@ -37,6 +37,7 @@ export type ImportRow = ImportCandidate & {
   detailChanges?: string[];
   additionalValues?: Record<string, ImportValue>;
 };
+export type FieldSupplement = { key: string; allowSqliteCopy: boolean };
 
 export const targetFields = [
   { key: "typeName", label: "Typbezeichnung" },
@@ -243,14 +244,16 @@ function readValue(part: JsonObject, key: string, manufacturers: Map<number, str
 }
 
 export async function readInventory(call: ApiCall, source: SourceDatabase, mapping: Mapping,
-  progress: (message: string, params?: Record<string, number>) => void, language: "de" | "en" = "de") {
+  progress: (message: string, params?: Record<string, number>) => void, language: "de" | "en" = "de",
+  selectedNumbers?: ReadonlySet<string>) {
   await assertSource(call, source);
   progress("Artikelnummern werden geladen …");
-  const items = await readPages(call, "/parts");
-  if (!items.every((item): item is string => typeof item === "string" && Boolean(item.trim())) ||
-      new Set(items).size !== items.length) {
+  const numbers = await readPages(call, "/parts");
+  if (!numbers.every((item): item is string => typeof item === "string" && Boolean(item.trim())) ||
+      new Set(numbers).size !== numbers.length) {
     throw new Error("Die Artikelliste enthält leere oder doppelte Artikelnummern.");
   }
+  const items = selectedNumbers ? numbers.filter(number => selectedNumbers.has(number)) : numbers;
 
   const manufacturers = new Map<number, string>();
   const mappedFields = Object.entries(mapping).filter(([, key]) => key);
@@ -301,16 +304,34 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
   return rows;
 }
 
-export function previewImport(inventory: ImportCandidate[], existing: ErpArticle[]): ImportRow[] {
+export function isUnlinkedSqliteCopy(article: Pick<ErpArticle, "source" | "sourceDetails" | "electrixTarget">, source: SourceDatabase) {
+  if (article.electrixTarget || !article.sourceDetails?.article || article.source.databaseType !== source.databaseType) return false;
+  const fileName = (name: string) => name.split(/[\\/]/).at(-1)?.toLowerCase();
+  return !sameSource(article.source, source) && fileName(article.source.name) === fileName(source.name);
+}
+
+export function canSupplementArticle(article: Pick<ErpArticle, "source" | "sourceDetails" | "electrixTarget">,
+  source: SourceDatabase, supplement?: FieldSupplement) {
+  if (!supplement) return sameSource(article.source, source);
+  if (article.electrixTarget) return sameSource(article.electrixTarget, source);
+  return sameSource(article.source, source) || (supplement.allowSqliteCopy && isUnlinkedSqliteCopy(article, source));
+}
+
+export function needsAdditionalValue(values: ErpArticle["values"], key: string, supplement?: FieldSupplement) {
+  return !Object.hasOwn(values, key) || (supplement?.key === key && (values[key] === null || values[key] === ""));
+}
+
+export function previewImport(inventory: ImportCandidate[], existing: ErpArticle[], supplement?: FieldSupplement): ImportRow[] {
   const stored = new Map(existing.map(article => [article.sourceNumber, article]));
   return inventory.map(candidate => {
     const { article, issue } = candidate;
     if (issue) return { ...candidate, differences: [], status: "invalid" };
     const previous = stored.get(article.sourceNumber);
     if (!previous) return { ...candidate, differences: [], status: "new" };
-    const canAddFields = sameSource(previous.source, article.source);
+    const canAddFields = canSupplementArticle(previous, article.source, supplement);
     const valuesToAdd = Object.entries(article.values).filter(([field, value]) =>
-      canAddFields && isCustomTargetKey(field) && !Object.hasOwn(previous.values, field) && value !== null && value !== "");
+      canAddFields && (supplement ? field === supplement.key : isCustomTargetKey(field)) &&
+      needsAdditionalValue(previous.values, field, supplement) && value !== null && value !== "");
     const additionalValues = Object.fromEntries(valuesToAdd);
     const differences = Object.entries(article.values).filter(([field, value]) =>
       !Object.hasOwn(additionalValues, field) && previous.values[field] !== value &&
@@ -463,7 +484,7 @@ export async function saveArticleChanges(mode: ImportMode, article: ErpArticle, 
   } finally { db.close(); }
 }
 
-export async function fillAdditionalFields(mode: ImportMode, rows: ImportRow[]) {
+export async function fillAdditionalFields(mode: ImportMode, rows: ImportRow[], supplement?: FieldSupplement) {
   const db = await openStore();
   try {
     return await new Promise<number>((resolve, reject) => {
@@ -476,12 +497,15 @@ export async function fillAdditionalFields(mode: ImportMode, rows: ImportRow[]) 
         const request = store.get(row.article.sourceNumber);
         request.onsuccess = () => {
           const article = request.result as StoredArticle | undefined;
-          if (!article || article.erpNumber !== row.erpNumber || !sameSource(article.source, row.article.source)) return;
-          const missing = Object.entries(row.additionalValues ?? {}).filter(([key]) => !Object.hasOwn(article.values, key));
+          if (!article || article.erpNumber !== row.erpNumber || !canSupplementArticle(article, row.article.source, supplement)) return;
+          const missing = Object.entries(row.additionalValues ?? {}).filter(([key]) =>
+            (!supplement || key === supplement.key) && needsAdditionalValue(article.values, key, supplement));
           if (!missing.length) return;
           const mappings = Object.fromEntries(missing.flatMap(([key]) =>
             row.article.sourceMapping?.[key] ? [[key, row.article.sourceMapping[key]]] : []));
-          store.put({ ...article, values: { ...article.values, ...Object.fromEntries(missing) },
+          const electrixTarget = supplement?.allowSqliteCopy && isUnlinkedSqliteCopy(article, row.article.source)
+            ? row.article.source : article.electrixTarget;
+          store.put({ ...article, values: { ...article.values, ...Object.fromEntries(missing) }, electrixTarget,
             sourceMapping: { ...article.sourceMapping, ...mappings } });
           updated++;
         };

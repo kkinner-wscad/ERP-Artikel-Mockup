@@ -6,10 +6,10 @@ import { ExperienceSearchContext, type ErpProfile } from "./erp-profiles";
 import type { Part } from "./mock-data";
 import "./article-import.css";
 import {
-  assertSource, databasePath, defaultMapping, fillAdditionalFields, isCompatibleField, isCustomTargetKey, loadSource, previewImport, readErpArticles,
-  mappingStorageKey, readInventory, savedArticleMapping, saveNewArticles, targetFields,
+  assertSource, canSupplementArticle, databasePath, defaultMapping, fillAdditionalFields, isCompatibleField, isCustomTargetKey, isUnlinkedSqliteCopy,
+  loadSource, needsAdditionalValue, previewImport, readErpArticles, mappingStorageKey, readInventory, savedArticleMapping, saveNewArticles, targetFields,
 } from "./article-import";
-import type { ApiCall, CustomTargetField, ErpArticle, ImportMode, ImportRow, ImportValue, Mapping, SourceField, TargetFieldKey, TargetFieldNames } from "./article-import";
+import type { ApiCall, CustomTargetField, ErpArticle, FieldSupplement, ImportMode, ImportRow, ImportValue, Mapping, SourceField, TargetFieldKey, TargetFieldNames } from "./article-import";
 import { mapSqliteInventory, sqliteDetailLabels, sqliteMapping, type SqliteSource } from "./sqlite-article-import";
 import { CreateErpArticle, EditErpArticle, type ErpArticleConnection } from "./ErpArticleEditor";
 import { articleMapping } from "./erp-article-fields";
@@ -70,7 +70,7 @@ function demoApi(source: DemoSource): ApiCall {
 
 const statuses = { new: "Neu", existing: "Identisch", conflict: "Konflikt", invalid: "Nicht importierbar" };
 type RowFilter = "all" | keyof typeof statuses;
-type Message = { text: string; error?: boolean; params?: Record<string, number> };
+type Message = { text: string; error?: boolean; params?: Record<string, string | number> };
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "Der Vorgang konnte nicht abgeschlossen werden.";
@@ -279,6 +279,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   const [newFieldName, setNewFieldName] = useState("");
   const [fieldNameError, setFieldNameError] = useState("");
   const [rows, setRows] = useState<ImportRow[] | null>(null);
+  const [fieldPreview, setFieldPreview] = useState<FieldSupplement | null>(null);
+  const [confirmedCopy, setConfirmedCopy] = useState(false);
   const [filter, setFilter] = useState<RowFilter>("all");
   const [limit, setLimit] = useState(20);
   const [articles, setArticles] = useState<ErpArticle[]>([]);
@@ -304,9 +306,12 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   const displayedRows = useMemo(() => filter === "all" ? rows ?? [] :
     (rows ?? []).filter(row => row.status === filter), [rows, filter]);
   const fieldUpdates = (rows ?? []).filter(row => row.additionalValues && Object.keys(row.additionalValues).length);
+  const canConfirmCopy = Boolean(source && mode === "live" && !fileSource &&
+    articles.some(article => isUnlinkedSqliteCopy(article, source.database)));
 
   function clearPreview() {
     setRows(null);
+    setFieldPreview(null);
     setFilter("all");
     setLimit(20);
   }
@@ -356,6 +361,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     clearPreview();
     setSource(null);
     setFileSource(null);
+    setConfirmedCopy(false);
     setMessage(null);
     setFieldNameError("");
     setBusy({ text: "Quelldatenbank und Artikelstruktur werden geladen …" });
@@ -373,20 +379,26 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     } finally { setBusy(null); }
   }
 
-  async function showPreview() {
+  async function showPreview(field?: string) {
     if (!source) return;
     clearPreview();
     setMessage(null);
     setBusy({ text: "Quelldatenbank wird geprüft …" });
     try {
-      const activeMapping = Object.fromEntries([...targetFields, ...customFields]
-        .map(({ key }) => [key, mappedSource(key)]));
+      const supplement = field ? { key: field, allowSqliteCopy: canConfirmCopy && confirmedCopy } : undefined;
+      const activeMapping: Mapping = field ? { [field]: mappedSource(field) } :
+        Object.fromEntries([...targetFields, ...customFields].map(({ key }) => [key, mappedSource(key)]));
+      const existing = await readErpArticles(mode);
+      const selectedNumbers = supplement ? new Set(existing.filter(article =>
+        canSupplementArticle(article, source.database, supplement) && needsAdditionalValue(article.values, supplement.key, supplement))
+        .map(article => article.sourceNumber)) : undefined;
       const inventory = fileSource
         ? mapSqliteInventory(fileSource, activeMapping, language)
-        : await readInventory(call, source.database, activeMapping, (text, params) => setBusy({ text, params }), language);
-      const existing = await readErpArticles(mode);
+            .filter(row => !selectedNumbers || selectedNumbers.has(row.article.sourceNumber))
+        : await readInventory(call, source.database, activeMapping, (text, params) => setBusy({ text, params }), language, selectedNumbers);
       setArticles(existing);
-      setRows(previewImport(inventory, existing));
+      setFieldPreview(supplement ?? null);
+      setRows(previewImport(inventory, existing, supplement));
     } catch (error) {
       setMessage({ text: errorMessage(error), error: true });
     } finally { setBusy(null); }
@@ -398,11 +410,13 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     setBusy({ text: "Quelle wird vor der Übernahme erneut geprüft …" });
     try {
       if (!fileSource) await assertSource(call, source.database);
-      const count = await fillAdditionalFields(mode, fieldUpdates);
+      const count = await fillAdditionalFields(mode, fieldUpdates, fieldPreview ?? undefined);
       const existing = await readErpArticles(mode);
       setArticles(existing);
-      setRows(rows => rows && previewImport(rows, existing));
-      setMessage({ text: "Zusätzliche Felder bei {count} Artikeln ergänzt.", params: { count } });
+      setRows(rows => rows && previewImport(rows, existing, fieldPreview ?? undefined));
+      setMessage(fieldPreview
+        ? { text: "Feld {field} bei {count} Artikeln ergänzt.", params: { field: label(fieldPreview.key), count } }
+        : { text: "Zusätzliche Felder bei {count} Artikeln ergänzt.", params: { count } });
     } catch (error) {
       setMessage({ text: errorMessage(error), error: true });
     } finally { setBusy(null); }
@@ -509,9 +523,13 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
                 : <TargetFieldName name={fieldNames[key]} suggestion={suggestion(key)} disabled={Boolean(busy)}
                   onSave={name => onRenameField(key, name)} />}</td>
                 <td>{key === "erpNumber" ? t("Automatisch vergeben") : key === "sourceNumber" ? <code>{fileSource ? "artNumber" : "number"}</code>
-                  : <SourceFieldPicker targetName={label(key)} value={mappedSource(key)} disabled={Boolean(busy)}
+                  : <div className="import-mapping-actions"><SourceFieldPicker targetName={label(key)} value={mappedSource(key)} disabled={Boolean(busy)}
                     fields={source.fields.filter(field => isCompatibleField(key, field))}
-                    onSelect={value => changeMapping(key, value)} />}</td>
+                    onSelect={value => changeMapping(key, value)} />
+                    {mappedSource(key) && <button type="button" className="secondary" disabled={Boolean(busy)}
+                      aria-label={t("{field} gezielt ergänzen", { field: label(key) })} onClick={() => showPreview(key)}>
+                      {t("Nur dieses Feld ergänzen")}</button>}
+                  </div>}</td>
               </tr>
             ))}
           </tbody>
@@ -525,41 +543,47 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
         </form>
         {fieldNameError && <p role="alert">{t(fieldNameError)}</p>}
         {fileSource && <p>{t("Zusätzliche ELECTRIX-Felder und verknüpfte Artikelinformationen werden in den Artikeldetails unter ELECTRIX gespeichert.")}</p>}
-        <button type="button" className="primary" disabled={Boolean(busy)} onClick={showPreview}>{t("Importvorschau erstellen")}</button>
+        {canConfirmCopy && <label className="import-confirm-copy"><input type="checkbox" checked={confirmedCopy} disabled={Boolean(busy)}
+          onChange={event => { setConfirmedCopy(event.currentTarget.checked); clearPreview(); }} />
+          {t("Die aktive Datenbank {source} gehört zu meiner importierten SQLite-Kopie.", { source: source.database.name })}
+        </label>}
+        <button type="button" className="primary" disabled={Boolean(busy)} onClick={() => showPreview()}>{t("Importvorschau erstellen")}</button>
       </article>}
 
       {rows && <article className="panel import-section">
-        <h3>{t("Importvorschau")}</h3>
+        <h3>{fieldPreview ? t("Vorschau für {field}", { field: label(fieldPreview.key) }) : t("Importvorschau")}</h3>
         <div className="import-controls">
-          <label>{t("Zeilen anzeigen")}
+          {!fieldPreview && <label>{t("Zeilen anzeigen")}
             <select value={filter} onChange={event => { setFilter(event.target.value as RowFilter); setLimit(20); }}>
               <option value="all">{t("Alle")} ({rows.length})</option>
               {(Object.keys(statuses) as (keyof typeof statuses)[]).map(key =>
                 <option key={key} value={key}>{t(statuses[key])} ({counts[key]})</option>)}
             </select>
-          </label>
-          <button type="button" className="primary" disabled={Boolean(busy) || !counts.new} onClick={importNew}>
+          </label>}
+          {!fieldPreview && <button type="button" className="primary" disabled={Boolean(busy) || !counts.new} onClick={importNew}>
             {t("{count} neue Artikel übernehmen", { count: counts.new })}
-          </button>
+          </button>}
           {fieldUpdates.length > 0 && <button type="button" className="secondary" disabled={Boolean(busy)} onClick={importAdditionalFields}>
-            {t("Zusätzliche Felder bei {count} Artikeln übernehmen", { count: fieldUpdates.length })}
+            {t(fieldPreview ? "Feld bei {count} Artikeln übernehmen" : "Zusätzliche Felder bei {count} Artikeln übernehmen", { count: fieldUpdates.length })}
           </button>}
         </div>
-        <p>{t("{new} neu · {existing} identisch · {conflict} Konflikte · {invalid} fehlerhaft.", counts)}
-          {counts.conflict > 0 && " " + t("Bei Konflikten bleibt der vorhandene ERP-Artikel bestehen.")}</p>
+        {fieldPreview
+          ? <p>{t("Nur fehlende oder leere Werte dieses Feldes werden in vorhandenen ERP-Artikeln ergänzt.")}</p>
+          : <p>{t("{new} neu · {existing} identisch · {conflict} Konflikte · {invalid} fehlerhaft.", counts)}
+              {counts.conflict > 0 && " " + t("Bei Konflikten bleibt der vorhandene ERP-Artikel bestehen.")}</p>}
         {fieldUpdates.length > 0 && <p>{t("Zusätzliche Felder werden beim Ergänzen nur mit fehlenden Werten aus derselben Quelle befüllt.")}</p>}
         <div className="import-table-scroll">
           <table>
             <thead><tr><th scope="col">{label("sourceNumber")}</th><th scope="col">{label("erpNumber")}</th><th scope="col">Status</th><th scope="col">{t("Übernahme oder Abweichung")}</th></tr></thead>
-            <tbody>{displayedRows.slice(0, limit).map(row => <tr key={row.article.sourceNumber}>
+            <tbody>{(fieldPreview ? fieldUpdates : displayedRows).slice(0, limit).map(row => <tr key={row.article.sourceNumber}>
               <th scope="row">{row.article.sourceNumber}</th>
               <td>{row.erpNumber ?? (row.status === "new" ? t("Bei Übernahme") : "–")}</td>
-              <td>{t(statuses[row.status])}</td><td>
-                {(row.issue && t(row.issue)) || (row.differences.length || row.detailChanges?.length ? (
+              <td>{t(fieldPreview ? "Feld ergänzen" : statuses[row.status])}</td><td>
+                {!fieldPreview && ((row.issue && t(row.issue)) || (row.differences.length || row.detailChanges?.length ? (
                   <ul className="import-differences">{row.differences.map(change => (
                     <li key={change.field}>{label(change.field)}: ERP {formatValue(change.current, t)} · ELECTRIX {formatValue(change.incoming, t)}</li>
                   ))}{row.detailChanges?.map(section => <li key={section}>{t(sqliteDetailLabels[section] ?? section)}</li>)}</ul>
-                ) : <MappedValues article={row.article} label={label} t={t} />)}
+                ) : <MappedValues article={row.article} label={label} t={t} />))}
                 {row.additionalValues && Object.keys(row.additionalValues).length > 0 && <div className="import-additional-values">
                   <strong>{t("Neue Feldwerte für vorhandenen Artikel")}</strong>
                   <MappedValues article={{ values: row.additionalValues }} label={label} t={t} />
@@ -569,8 +593,9 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
             </tr>)}</tbody>
           </table>
         </div>
-        {!displayedRows.length && <p>{t("Keine Artikel in dieser Auswahl.")}</p>}
-        {displayedRows.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 20)}>{t("Weitere Artikel anzeigen")}</button>}
+        {fieldPreview && !fieldUpdates.length && <p>{t("Für dieses Feld gibt es keine neuen Werte in passenden ERP-Artikeln.")}</p>}
+        {!fieldPreview && !displayedRows.length && <p>{t("Keine Artikel in dieser Auswahl.")}</p>}
+        {(fieldPreview ? fieldUpdates : displayedRows).length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 20)}>{t("Weitere Artikel anzeigen")}</button>}
       </article>}
 
       <article className="panel import-section">
