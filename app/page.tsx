@@ -8,7 +8,7 @@ import { endpointRequest, readApiCatalog, type ApiEndpoint } from "./api-catalog
 import MaterialList from "./MaterialList";
 import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
-import type { ApiCall } from "./article-import";
+import type { ApiCall, TargetFieldKey, TargetFieldNames } from "./article-import";
 import { materialListServer, projectText, reportDataPath } from "./material-list";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
@@ -23,6 +23,7 @@ type Notice = { tone: "success" | "warning" | "error" | "info"; text: string } |
 type Project = { id: string; number: string; name: string; customer: string; state: string; path?: string };
 
 const initialDirectForm = { ...blankDirectForm, partNumber: "2904602" };
+const fieldNamesStorageKey = "erp-article-field-names";
 const plannedEndpoints = ([
   ["POST", "/api/v1/parts/validate", "Artikel prüfen, ohne zu speichern"],
   ["POST", "/api/v1/parts/batch/validate", "Mehrere Artikel prüfen"],
@@ -46,6 +47,7 @@ export default function Home() {
   const [language, setLanguage] = useState<Language>("de");
   const t = (text: string, params?: Record<string, string | number>) => translate(language, text, params);
   const [profileId, setProfileId] = useState<ProfileId>("plm");
+  const [fieldNamesByProfile, setFieldNamesByProfile] = useState<Partial<Record<ProfileId, TargetFieldNames>>>({});
   const [view, setView] = useState<View>("parts");
   useEffect(() => {
     try {
@@ -53,12 +55,23 @@ export default function Home() {
       if (isProfileId(savedProfile)) setProfileId(savedProfile);
       if (savedProfile === "erp") setView("dashboard");
       if (localStorage.getItem("erp-interface-language") === "en") setLanguage("en");
+      const savedFieldNames = JSON.parse(localStorage.getItem(fieldNamesStorageKey) ?? "null");
+      if (savedFieldNames && typeof savedFieldNames === "object") setFieldNamesByProfile(savedFieldNames);
     } catch { /* The selected profile can still be used in this session. */ }
   }, []);
 
   function changeProfile(id: ProfileId) {
     setProfileId(id);
     try { localStorage.setItem("erp-interface-profile", id); } catch { /* Browser storage is optional. */ }
+  }
+
+  function renameField(key: TargetFieldKey, name: string) {
+    const names = { ...fieldNamesByProfile[profileId] };
+    if (name) names[key] = name;
+    else delete names[key];
+    const next = { ...fieldNamesByProfile, [profileId]: names };
+    setFieldNamesByProfile(next);
+    try { localStorage.setItem(fieldNamesStorageKey, JSON.stringify(next)); } catch { /* Keep the names for this session. */ }
   }
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
@@ -295,10 +308,11 @@ export default function Home() {
   }
 
   const profile = erpProfiles[profileId];
+  const fieldNames = fieldNamesByProfile[profileId] ?? {};
   const Shell = profile.Shell;
   const experienceDashboard = profileId === "experience" && (view === "dashboard" || view === "parts");
   const bomServer = materialListServer(environment, baseUrl);
-  const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} onImport={() => go("import")}
+  const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} fieldNames={fieldNames} onImport={() => go("import")}
     demoParts={environment === "mock" && profile.id !== "erp" ? parts : undefined} onEditDemo={openUpdate} />;
   return (
     <LanguageContext.Provider value={language}>
@@ -314,7 +328,7 @@ export default function Home() {
       {view === "integration" && <Dashboard go={go} parts={parts}
         endpointCount={apiEndpoints.filter(endpoint => endpoint.contract === "Vorhanden").length} />}
       {view === "import" && <ArticleImport key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl}
-        callApi={callWscad} profile={profile} onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
+        callApi={callWscad} profile={profile} fieldNames={fieldNames} onRenameField={renameField} onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
         demoCleanupDisabled={!demoReady || directBusy} />}
       {experienceDashboard ? <div className="experience-dashboard-stack">
         {articleMaster}

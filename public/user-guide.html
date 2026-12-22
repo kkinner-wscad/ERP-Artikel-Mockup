@@ -76,10 +76,11 @@
               <li><strong>Demo.</strong> Select <strong>Project A</strong> or <strong>Project B</strong> and click <strong>Load source</strong>.</li>
             </ul>
           </li>
-          <li>Under <strong>Map fields</strong>, check which ELECTRIX fields populate the ERP name or title, manufacturer, order number, and other fields. Select <strong>Do not import</strong> to skip a target field.</li>
+          <li>Under <strong>Map fields</strong>, edit the suggested <strong>ERP target names</strong> on the left and select the <strong>ELECTRIX source fields</strong> on the right. Clear a name and leave the field to restore its suggestion. Select <strong>Do not import</strong> to skip a target field’s value.</li>
           <li>Click <strong>Create import preview</strong>. The preview shows new and identical articles, conflicts, and invalid rows. The comparison uses the ELECTRIX article number as the key and preserves leading zeros.</li>
           <li>Click <strong>Import &lt;count&gt; new articles</strong> to save the new rows. Identical articles are skipped. For a conflict, the preview shows the difference and the stored article stays as it is.</li>
         </ol>
+        <p>Custom field names are saved per ERP profile in this browser. They appear in the import preview and the profile’s article master, including articles imported earlier. Renaming a field preserves assigned article numbers and source mappings.</p>
         <p>A SQLite import includes additional source fields and linked information under <strong>ELECTRIX</strong> in the article details. Examples include additional attributes, multilingual text, and references to symbols and 3D models. The referenced library and model files stay at the source.</p>
         <p><strong>Try an import conflict.</strong> In Simulation, import Project A and then preview Project B. Article <code>002397</code> has a different price in the two sources.</p>
         <p><strong>Remove sample articles.</strong> Under <strong>Initial import from ELECTRIX → Delete demo article data</strong>, select <strong>Confirm deletion</strong>. This clears the browser’s demo articles, including imported demo articles. Real file and API imports are stored in the live inventory.</p>

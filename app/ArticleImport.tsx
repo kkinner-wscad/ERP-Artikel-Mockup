@@ -9,7 +9,7 @@ import {
   assertSource, databasePath, defaultMapping, isCompatibleField, loadSource, previewImport, readErpArticles,
   readInventory, saveNewArticles, targetFields,
 } from "./article-import";
-import type { ApiCall, ErpArticle, ImportMode, ImportRow, ImportValue, Mapping } from "./article-import";
+import type { ApiCall, ErpArticle, ImportMode, ImportRow, ImportValue, Mapping, TargetFieldKey, TargetFieldNames } from "./article-import";
 import { mapSqliteInventory, sqliteDetailLabels, sqliteMapping, type SqliteSource } from "./sqlite-article-import";
 
 const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
@@ -84,13 +84,38 @@ function displaySource(name: string, t: Translate) {
   return name.startsWith("Demo · ") ? "Demo · " + t(name.slice(7)) : name;
 }
 
-function fieldLabel(profile: ErpProfile, key: string, t: Translate) {
+function defaultFieldLabel(profile: ErpProfile, key: string, language: string, t: Translate) {
+  if (key === "erpNumber") return language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
+  if (key === "sourceNumber") return t(sourceNumberLabel);
   return t(profile.fieldLabels[key] ?? targetFields.find(field => field.key === key)?.label ?? key);
 }
 
-export function ImportedArticleMaster({ mode, profile, onImport, demoParts = [], onEditDemo }: {
+function targetFieldLabel(profile: ErpProfile, names: TargetFieldNames, key: string, language: string, t: Translate) {
+  return names[key as TargetFieldKey] || defaultFieldLabel(profile, key, language, t);
+}
+
+function TargetFieldName({ name, suggestion, disabled, onSave }: {
+  name?: string;
+  suggestion: string;
+  disabled: boolean;
+  onSave: (name: string) => void;
+}) {
+  const { t } = useLanguage();
+  const [draft, setDraft] = useState<string | null>(null);
+  return <input type="text" className="import-target-name" value={draft ?? name ?? suggestion} placeholder={suggestion}
+    aria-label={t("ERP-Zielfeldname für {field}", { field: suggestion })} disabled={disabled}
+    onChange={event => setDraft(event.currentTarget.value)}
+    onBlur={() => {
+      if (draft !== null) onSave(draft.trim());
+      setDraft(null);
+    }}
+    onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />;
+}
+
+export function ImportedArticleMaster({ mode, profile, fieldNames, onImport, demoParts = [], onEditDemo }: {
   mode: ImportMode;
   profile: ErpProfile;
+  fieldNames: TargetFieldNames;
   onImport: () => void;
   demoParts?: Part[];
   onEditDemo?: (part: Part) => void;
@@ -118,25 +143,27 @@ export function ImportedArticleMaster({ mode, profile, onImport, demoParts = [],
         {importAction}
       </div>}
       {error && <p role="alert">{t(error)}</p>}
-      <InventoryTable articles={articles} profile={profile} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
+      <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
         toolbarAction={isWorkspace ? importAction : undefined} />
     </article>
   </section>;
 }
 
-export default function ArticleImport({ mode, address, callApi, profile, onSettings, onUseLive, onClearDemo, demoCleanupDisabled }: {
+export default function ArticleImport({ mode, address, callApi, profile, fieldNames, onRenameField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled }: {
   mode: ImportMode;
   address: string;
   callApi: ApiCall;
   profile: ErpProfile;
+  fieldNames: TargetFieldNames;
+  onRenameField: (key: TargetFieldKey, name: string) => void;
   onSettings: () => void;
   onUseLive: () => void;
   onClearDemo: () => Promise<void>;
   demoCleanupDisabled: boolean;
 }) {
   const { language, t } = useLanguage();
-  const itemNumber = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
-  const label = (key: string) => fieldLabel(profile, key, t);
+  const suggestion = (key: string) => defaultFieldLabel(profile, key, language, t);
+  const label = (key: string) => targetFieldLabel(profile, fieldNames, key, language, t);
   const [demoSource, setDemoSource] = useState<DemoSource>("a");
   const [source, setSource] = useState<Awaited<ReturnType<typeof loadSource>> | null>(null);
   const [fileSource, setFileSource] = useState<SqliteSource | null>(null);
@@ -317,23 +344,24 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
       {source && <article className="panel import-section">
         <h3>{t("Felder zuordnen")}</h3>
         <p>{t("Das ERP vergibt bei der Übernahme eine sechsstellige Nummer. Die ELECTRIX-Artikelnummer bleibt separat erhalten.")}</p>
+        <p>{t("Ändere die ERP-Zielfeldnamen direkt in der linken Spalte. Leere ein Namensfeld, um den Vorschlag wiederherzustellen.")}</p>
         <table className="import-mapping">
           <thead><tr><th scope="col">{t("ERP-Zielfeld")}</th><th scope="col">{t("ELECTRIX-Quellfeld")}</th></tr></thead>
           <tbody>
-            <tr><th scope="row">{itemNumber}</th><td>{t("Automatisch vergeben")}</td></tr>
-            <tr><th scope="row">{t(sourceNumberLabel)}</th><td><code>{fileSource ? "artNumber" : "number"}</code></td></tr>
-            {targetFields.map(target => (
-              <tr key={target.key}><th scope="row"><label htmlFor={"import-map-" + target.key}>{label(target.key)}</label></th>
-                <td><select id={"import-map-" + target.key} value={mapping[target.key] ?? ""}
+            {(["erpNumber", "sourceNumber", ...targetFields.map(field => field.key)] as const).map(key => (
+              <tr key={key}><td><TargetFieldName name={fieldNames[key]} suggestion={suggestion(key)} disabled={Boolean(busy)}
+                onSave={name => onRenameField(key, name)} /></td>
+                <td>{key === "erpNumber" ? t("Automatisch vergeben") : key === "sourceNumber" ? <code>{fileSource ? "artNumber" : "number"}</code>
+                  : <select aria-label={t("ELECTRIX-Quellfeld für {field}", { field: label(key) })} value={mapping[key] ?? ""}
                   disabled={Boolean(busy)} onChange={event => {
-                    setMapping(current => ({ ...current, [target.key]: event.target.value }));
+                    setMapping(current => ({ ...current, [key]: event.target.value }));
                     setMessage(null);
                     clearPreview();
                   }}>
                   <option value="">{t("Nicht übernehmen")}</option>
-                  {source.fields.filter(field => isCompatibleField(target.key, field)).map(field =>
+                  {source.fields.filter(field => isCompatibleField(key, field)).map(field =>
                     <option key={field.key} value={field.key}>{t(field.label.split(" · ")[0]) + (field.label.includes(" · ") ? " · " + field.label.split(" · ").slice(1).join(" · ") : "")} ({field.key})</option>)}
-                </select></td>
+                </select>}</td>
               </tr>
             ))}
           </tbody>
@@ -360,7 +388,7 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
           {counts.conflict > 0 && " " + t("Bei Konflikten bleibt der vorhandene ERP-Artikel bestehen.")}</p>
         <div className="import-table-scroll">
           <table>
-            <thead><tr><th scope="col">{t(sourceNumberLabel)}</th><th scope="col">{itemNumber}</th><th scope="col">Status</th><th scope="col">{t("Übernahme oder Abweichung")}</th></tr></thead>
+            <thead><tr><th scope="col">{label("sourceNumber")}</th><th scope="col">{label("erpNumber")}</th><th scope="col">Status</th><th scope="col">{t("Übernahme oder Abweichung")}</th></tr></thead>
             <tbody>{displayedRows.slice(0, limit).map(row => <tr key={row.article.sourceNumber}>
               <th scope="row">{row.article.sourceNumber}</th>
               <td>{row.erpNumber ?? (row.status === "new" ? t("Bei Übernahme") : "–")}</td>
@@ -382,7 +410,7 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
       <article className="panel import-section">
         <h3>{t("Lokaler ERP-Testbestand")} ({articles.length})</h3>
         <p>{t("Der Bestand ist in diesem Browser gespeichert. Demo und Live haben jeweils einen eigenen Testbestand.")}</p>
-        <InventoryTable articles={articles} profile={profile} mode={mode} />
+        <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} mode={mode} />
       </article>
       <article className="panel import-section" aria-labelledby="demo-cleanup-heading">
         <h3 id="demo-cleanup-heading">{t("Demo-Artikeldaten")}</h3>
@@ -408,9 +436,10 @@ export default function ArticleImport({ mode, address, callApi, profile, onSetti
   );
 }
 
-function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, workspace = false, toolbarAction }: {
+function InventoryTable({ articles, profile, fieldNames, mode, demoParts = [], onEditDemo, workspace = false, toolbarAction }: {
   articles: ErpArticle[];
   profile: ErpProfile;
+  fieldNames: TargetFieldNames;
   mode: ImportMode;
   demoParts?: Part[];
   onEditDemo?: (part: Part) => void;
@@ -418,7 +447,6 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
   toolbarAction?: React.ReactNode;
 }) {
   const { language, t } = useLanguage();
-  const itemNumber = language === "en" && profile.itemNumberEnglish ? profile.itemNumberEnglish : t(profile.itemNumber);
   const [limit, setLimit] = useState(20);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -458,10 +486,11 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
   const sourceName = (article: typeof records[number]) => article.source
     ? (mode === "mock" ? displaySource(article.source.name, t) : article.source.name)
     : t("Beispieldaten");
-  const label = (key: string) => fieldLabel(profile, key, t);
+  const label = (key: string) => targetFieldLabel(profile, fieldNames, key, language, t);
+  const itemNumber = label("erpNumber");
   const columns = {
     erpNumber: { label: itemNumber, value: (article: typeof records[number]) => article.erpNumber },
-    sourceNumber: { label: t(sourceNumberLabel), value: (article: typeof records[number]) => article.sourceNumber },
+    sourceNumber: { label: label("sourceNumber"), value: (article: typeof records[number]) => article.sourceNumber },
     description: { label: label("description"), value: (article: typeof records[number]) => article.values.description },
     revision: { label: t("Revision"), value: (article: typeof records[number]) => demoRevision.get(article.erpNumber) },
     manufacturer: { label: label("manufacturer"), value: (article: typeof records[number]) => article.values.manufacturer },
@@ -539,7 +568,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
       {detailTab === "structure" && windchill ? <p>{t("Für dieses Teil sind im Mockup keine Strukturdaten hinterlegt.")}</p>
         : detailTab === "source" && (windchill || selectableRow) ? <>
           <dl className="import-values">
-            <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
+            <div><dt>{label("sourceNumber")}</dt><dd>{record.sourceNumber}</dd></div>
             <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
           </dl>
           {record.sourceDetails && <SourceData details={record.sourceDetails} t={t} />}
@@ -551,7 +580,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
             <div><dt>{itemNumber}</dt><dd>{record.erpNumber}</dd></div>
             {selectableRow && demoPart && <div><dt>{t("Revision")}</dt><dd>{demoPart.revision}</dd></div>}
             {!(windchill || selectableRow) && <>
-              <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
+              <div><dt>{label("sourceNumber")}</dt><dd>{record.sourceNumber}</dd></div>
               <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
             </>}
           </dl>
@@ -678,7 +707,7 @@ function InventoryTable({ articles, profile, mode, demoParts = [], onEditDemo, w
         </dl>
         <h4>ELECTRIX</h4>
         <dl className="vault-property-values">
-          <div><dt>{t(sourceNumberLabel)}</dt><dd>{record.sourceNumber}</dd></div>
+          <div><dt>{label("sourceNumber")}</dt><dd>{record.sourceNumber}</dd></div>
           <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
         </dl>
       </>}

@@ -36,7 +36,10 @@ export const targetFields = [
   { key: "listPrice", label: "Listenpreis" },
   { key: "currency", label: "Währung" },
   { key: "note", label: "ERP-Notiz" },
-];
+] as const;
+
+export type TargetFieldKey = "erpNumber" | "sourceNumber" | typeof targetFields[number]["key"];
+export type TargetFieldNames = Partial<Record<TargetFieldKey, string>>;
 
 export function isCompatibleField(target: string, field: SourceField) {
   return target !== "listPrice" || field.key === "artPrice" || field.key === "pricing.price" || field.key.startsWith("user:") ||

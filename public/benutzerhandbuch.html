@@ -76,10 +76,11 @@
               <li><strong>Demo</strong> über <strong>Projekt A</strong> oder <strong>Projekt B</strong> und <strong>Quelle laden</strong> ausführen.</li>
             </ul>
           </li>
-          <li>Unter <strong>Felder zuordnen</strong> prüfen, aus welchem ELECTRIX-Feld Name bzw. Titel, Hersteller, Bestellnummer und weitere ERP-Felder gefüllt werden. <strong>Nicht übernehmen</strong> lässt das jeweilige Zielfeld aus.</li>
+          <li>Unter <strong>Felder zuordnen</strong> kannst du links die vorgeschlagenen <strong>ERP-Zielfeldnamen</strong> überschreiben und rechts die <strong>ELECTRIX-Quellfelder</strong> auswählen. Ein leerer Name setzt beim Verlassen des Felds den Vorschlag wieder ein. <strong>Nicht übernehmen</strong> lässt den Wert des Zielfelds aus.</li>
           <li><strong>Importvorschau erstellen</strong>. Sie zeigt neue und identische Artikel, Konflikte sowie fehlerhafte Zeilen. Die ELECTRIX-Artikelnummer dient beim Vergleich als Schlüssel und behält führende Nullen.</li>
           <li><strong>Neue Artikel übernehmen</strong> speichert nur neue Zeilen. Ein identischer Artikel wird übersprungen. Bei einem Konflikt zeigt die Vorschau die Abweichung und der gespeicherte Artikel bleibt bestehen.</li>
         </ol>
+        <p>Eigene Feldnamen werden pro ERP-Profil in diesem Browser gespeichert. Sie gelten für die Importvorschau und den Artikelstamm des Profils, auch für bereits importierte Artikel. Die vergebenen Artikelnummern und die Zuordnung zu den Quellfeldern bleiben beim Umbenennen erhalten.</p>
         <p>Beim SQLite-Import stehen zusätzliche Quellfelder und verknüpfte Informationen in den Artikeldetails unter <strong>ELECTRIX</strong>, etwa Zusatzattribute, mehrsprachige Texte und Referenzen auf Symbole und 3D-Modelle. Die referenzierten Bibliotheks- und Modelldateien bleiben in der Quelle.</p>
         <p><strong>Konflikt ausprobieren.</strong> In der Simulation zuerst Projekt A importieren und dann Projekt B in der Vorschau prüfen. Bei Artikel <code>002397</code> unterscheiden sich die Preise der beiden Quellen.</p>
         <p><strong>Beispielartikel entfernen.</strong> Unter <strong>Erstimport aus ELECTRIX → Demo-Artikeldaten löschen</strong> den zweiten Bestätigungsschritt ausführen. Die Aktion leert die Demo-Artikel im Browser einschließlich importierter Demo-Artikel. Echte Datei- und API-Importe liegen im Live-Bestand.</p>

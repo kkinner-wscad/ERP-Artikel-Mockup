@@ -40,9 +40,27 @@
 @media (max-width: 480px) {
   .project-fields > div { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
 }
-.article-import select { width: 100%; max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: white; color: inherit; font: inherit; }
+.article-import select, .article-import .import-target-name {
+  width: 100%;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--article-input-background, #fff);
+  color: var(--ink);
+  font: inherit;
+}
+.article-import .import-target-name::placeholder { color: var(--muted); opacity: 1; }
+.article-import .import-mapping :is(select, input):focus-visible {
+  outline: 2px solid var(--article-input-focus, var(--profile-accent));
+  outline-offset: 1px;
+}
 .article-import .import-mapping { table-layout: fixed; }
 .article-import .import-mapping th:first-child { width: 34%; }
+.article-import .import-mapping td { vertical-align: middle; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .article-import .import-mapping th:first-child { width: 44%; }
+}
 .article-import .import-section > button { justify-self: start; }
 .import-values { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0; }
 .import-values dt { color: var(--muted); font-size: .78rem; }
