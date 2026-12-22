@@ -1,0 +1,259 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ManufacturerPicker } from "./DirectArticleActions";
+import { articleApi, articleFields, articleMapping, buildArticlePatch, demoArticleData, manufacturerName, updateDemoArticle, writableUserFields, type EditField } from "./erp-article-fields";
+import { assertSource, databasePath, defaultMapping, readDatabase, readErpArticles, saveArticleChanges, saveNewArticles,
+  type ApiCall, type ErpArticle, type ImportMode, type Mapping, type SourceDatabase } from "./article-import";
+import { articleRequest, articleRoute, blankDirectForm, demoManufacturers, type DirectForm } from "./part-database-actions";
+import { useLanguage } from "./i18n";
+
+export type ErpArticleConnection = {
+  mode: ImportMode;
+  address: string;
+  callApi: ApiCall;
+  reservedNumbers: string[];
+};
+
+const demoDatabase: SourceDatabase = { name: "Demo · ERP", databaseType: "Sqlite", isAvailable: true };
+
+function message(error: unknown) {
+  return error instanceof Error ? error.message : "Der direkte API-Aufruf ist fehlgeschlagen.";
+}
+
+export function CreateErpArticle({ connection, onClose, onSaved }: {
+  connection: ErpArticleConnection;
+  onClose: () => void;
+  onSaved: (article: ErpArticle) => void;
+}) {
+  const { t } = useLanguage();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const saving = useRef(false);
+  const [form, setForm] = useState<DirectForm>(blankDirectForm);
+  const [typeName, setTypeName] = useState("");
+  const [orderNumber, setOrderNumber] = useState("");
+  const [source, setSource] = useState<SourceDatabase | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<Parameters<typeof saveNewArticles>[1][number] | null>(null);
+  const [pendingUnverified, setPendingUnverified] = useState(false);
+  const { mode, callApi, reservedNumbers } = connection;
+  const setField = (key: keyof DirectForm, value: string) => setForm(current => ({ ...current, [key]: value }));
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (mode === "mock" ? Promise.resolve(demoDatabase) : readDatabase(callApi)).then(value => {
+      if (active) setSource(value);
+    }).catch(reason => { if (active) setError(message(reason)); });
+    return () => { active = false; };
+  }, [mode, callApi]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (saving.current || !source) return;
+    saving.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      let candidate = pending;
+      if (candidate && pendingUnverified) {
+        await assertSource(callApi, source);
+        const remote = await articleApi(callApi, articleRoute("check", candidate.sourceNumber));
+        if (remote.number !== candidate.sourceNumber) throw new Error("Die Artikelnummer in der ELECTRIX-Antwort stimmt nicht überein.");
+        setPendingUnverified(false);
+      }
+      if (!candidate) {
+        const { number, path, method, changes } = articleRequest("create", form);
+        const type = typeName.trim() || undefined;
+        const order = orderNumber.trim() || undefined;
+        const body = { number, ...changes, typeName: type, orderNumber: order };
+        const sameNumber = (value: string) => value.toLowerCase() === number.toLowerCase();
+        const stored = await readErpArticles(mode);
+        if (stored.some(article => sameNumber(article.sourceNumber)) || (mode === "mock" && reservedNumbers.some(sameNumber))) {
+          throw new Error("Die Artikelnummer ist bereits vorhanden.");
+        }
+        let name = mode === "mock" ? demoManufacturers.find(item => item.id === changes.manufacturerId)?.name ?? null : null;
+        if (mode === "live") {
+          await assertSource(callApi, source);
+          if (changes.manufacturerId !== undefined) name = await manufacturerName(callApi, changes.manufacturerId);
+          await assertSource(callApi, source);
+        }
+        candidate = { source, sourceNumber: number, values: {
+          description: changes.description1 ?? null, longDescription: changes.description2 ?? null,
+          manufacturer: name, listPrice: changes.pricing?.price ?? null, currency: changes.pricing?.currency ?? null,
+          typeName: type ?? null, orderNumber: order ?? null,
+        }, sourceMapping: { ...defaultMapping, longDescription: "description2", note: "user:artComment" } };
+        if (mode === "mock") candidate.demoElectrix = body;
+        else {
+          await articleApi(callApi, path, method, body);
+          setPending(candidate);
+          setPendingUnverified(true);
+          await assertSource(callApi, source);
+          setPendingUnverified(false);
+        }
+      }
+      const [saved] = await saveNewArticles(mode, [candidate]);
+      onSaved(saved);
+    } catch (reason) { setError(message(reason)); }
+    finally { saving.current = false; setBusy(false); }
+  }
+
+  const disabled = busy || !source || Boolean(pending);
+  return <dialog ref={dialog} className="project-details-dialog erp-article-dialog" aria-label={t("Neuer Artikel in ERP und ELECTRIX")}
+    onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
+    <form className="erp-article-form" onSubmit={submit}>
+      <header><h2>{t("Neuer Artikel in ERP und ELECTRIX")}</h2></header>
+      <p>{t(mode === "mock" ? "Simulation · Anlage in beiden Testbeständen." : "Der Artikel wird in der angezeigten ELECTRIX-Datenbank angelegt. Das ERP vergibt seine eigene Nummer.")}</p>
+      {source && <p><strong>{t("Quelldatenbank")}</strong> {source.name}</p>}
+      {pending && <p role="status">{t("ELECTRIX hat die Anlage bestätigt. Du kannst die ERP-Speicherung wiederholen.")}</p>}
+      {error && <p role="alert">{t(error)}</p>}
+      <label>{t("ELECTRIX-Artikelnummer")}<input value={form.partNumber} onChange={event => setField("partNumber", event.target.value)} required disabled={disabled} /></label>
+      <label>{t("Beschreibung 1")}<input value={form.name} onChange={event => setField("name", event.target.value)} disabled={disabled} /></label>
+      <label>{t("Beschreibung 2")}<input value={form.description} onChange={event => setField("description", event.target.value)} disabled={disabled} /></label>
+      <label>{t("Typbezeichnung")}<input value={typeName} onChange={event => setTypeName(event.target.value)} disabled={disabled} /></label>
+      <label>{t("Bestellnummer")}<input value={orderNumber} onChange={event => setOrderNumber(event.target.value)} disabled={disabled} /></label>
+      <ManufacturerPicker environment={mode} callApi={callApi} value={form.manufacturerId}
+        onChange={value => setField("manufacturerId", value)} busy={disabled} />
+      <div className="form-row">
+        <label>{t("Listenpreis")}<input type="number" step="any" value={form.price} onChange={event => setField("price", event.target.value)} disabled={disabled} /></label>
+        <label>{t("Währung")}<input value={form.currency} onChange={event => setField("currency", event.target.value)} disabled={disabled} /></label>
+      </div>
+      <footer>
+        <button type="button" className="secondary" disabled={busy} onClick={onClose}>{t(pending ? "Schließen" : "Abbrechen")}</button>
+        <button type="submit" className="primary" disabled={busy || !source}>{t(pending ? "Im ERP speichern" : "In ERP und ELECTRIX anlegen")}</button>
+      </footer>
+    </form>
+  </dialog>;
+}
+
+export function EditErpArticle({ article, connection, label, onClose, onSaved }: {
+  article: ErpArticle;
+  connection: ErpArticleConnection;
+  label: (key: string) => string;
+  onClose: () => void;
+  onSaved: (article: ErpArticle) => void;
+}) {
+  const { t } = useLanguage();
+  const { mode, address, callApi } = connection;
+  const saving = useRef(false);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [confirmed, setConfirmed] = useState(false);
+  const [loaded, setLoaded] = useState<{ fields: EditField[]; mapping: Mapping; part: Record<string, unknown>;
+    target: SourceDatabase; requiresConfirmation: boolean } | null>(null);
+  const [pending, setPending] = useState<{ values: ErpArticle["values"]; mapping: Mapping } | null>(null);
+  const path = articleRoute("update", article.sourceNumber);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const mapping = articleMapping(mode, address, article);
+      const expected = article.electrixTarget ?? article.source;
+      const target = mode === "live" ? await readDatabase(callApi) : expected;
+      const exact = target.name === expected.name && target.databaseType === expected.databaseType;
+      const fileName = (name: string) => name.split(/[\\/]/).at(-1)?.toLowerCase();
+      const requiresConfirmation = mode === "live" && !exact && !article.electrixTarget && Boolean(article.sourceDetails?.article)
+        && target.databaseType === expected.databaseType && fileName(target.name) === fileName(expected.name);
+      if (!exact && !requiresConfirmation) {
+        throw new Error("Die aktive Artikeldatenbank hat gewechselt. Öffne die Quelldatenbank dieses Artikels.");
+      }
+      const demoId = demoManufacturers.find(item => item.name === article.values.manufacturer)?.id;
+      const [part, structure] = mode === "mock" ? [demoArticleData(article, demoId), {}] : await Promise.all([
+        articleApi(callApi, path),
+        articleApi(callApi, databasePath + "/parts/structure"),
+      ]);
+      if (mode === "live") await assertSource(callApi, target);
+      if (part.number !== article.sourceNumber) throw new Error("Die Artikelnummer in der ELECTRIX-Antwort stimmt nicht überein.");
+      const userFields = writableUserFields(structure.userFields);
+      const unavailable = new Set<string>(Array.isArray(structure.unavailableProperties) ? structure.unavailableProperties
+        .filter((key): key is string => typeof key === "string").map(key => key.toLowerCase()) : []);
+      if (active) setLoaded({ fields: articleFields(article, mapping, part, mode, userFields, unavailable), mapping, part, target, requiresConfirmation });
+    }
+    void load().catch(reason => { if (active) setError(message(reason)); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [article, mode, address, callApi, path]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!loaded || saving.current || (loaded.requiresConfirmation && !confirmed)) return;
+    saving.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (pending) {
+        await assertSource(callApi, loaded.target);
+        onSaved(await saveArticleChanges(mode, article, pending.values, pending.mapping, loaded.target));
+        return;
+      }
+      let part = loaded.part;
+      if (mode === "live") {
+        await assertSource(callApi, loaded.target);
+        part = await articleApi(callApi, path);
+        if (part.number !== article.sourceNumber) throw new Error("Die Artikelnummer in der ELECTRIX-Antwort stimmt nicht überein.");
+      }
+      const { patch, changed } = buildArticlePatch(loaded.fields, draft, part);
+      if (!changed.length) return;
+      const values: ErpArticle["values"] = {};
+      const mapping: Mapping = {};
+      for (const { field, value } of changed) {
+        values[field.key] = field.manufacturer
+          ? mode === "mock" ? demoManufacturers.find(item => item.id === value)?.name ?? null : await manufacturerName(callApi, value)
+          : value;
+        mapping[field.key] = loaded.mapping[field.key];
+      }
+      if (mode === "live") {
+        await assertSource(callApi, loaded.target);
+        await articleApi(callApi, path, "PATCH", patch);
+        setPending({ values, mapping });
+        await assertSource(callApi, loaded.target);
+      }
+      onSaved(await saveArticleChanges(mode, article, values, mapping, mode === "live" ? loaded.target : undefined,
+        mode === "mock" ? updateDemoArticle(part, patch) : undefined));
+    } catch (reason) { setError(message(reason)); }
+    finally { saving.current = false; setBusy(false); }
+  }
+
+  const changed = loaded?.fields.some(field => draft[field.key] !== undefined && draft[field.key] !== field.value);
+  const disabled = busy || Boolean(pending);
+  return <form className="erp-article-form erp-properties-editor" onSubmit={submit}>
+    <p>{article.erpNumber} · {article.sourceNumber}</p>
+    {mode === "mock" && <p>{t("Simulation · Änderungen bleiben im lokalen Testbestand.")}</p>}
+    <p><strong>{t("Quelldatenbank")}</strong> {article.source.name}</p>
+    {loading && <p role="status">{t("Eigenschaften werden geladen …")}</p>}
+    {pending && <p role="status">{t("ELECTRIX hat die Änderung bestätigt. Du kannst die ERP-Speicherung wiederholen.")}</p>}
+    {error && <p role="alert">{t(error)}</p>}
+    {loaded?.requiresConfirmation && <>
+      <p><strong>{t("Aktive ELECTRIX-Datenbank")}</strong> {loaded.target.name}</p>
+      <label className="erp-confirm-target"><input type="checkbox" checked={confirmed} disabled={disabled}
+        onChange={event => setConfirmed(event.target.checked)} />
+        {t("Diese aktive Datenbank gehört zur importierten SQLite-Kopie.")}</label>
+    </>}
+    {loaded && !loaded.fields.length && <p>{t("Für diesen Artikel sind keine schreibbaren Quellfelder zugeordnet.")}</p>}
+    {loaded?.fields.map(field => {
+      const value = draft[field.key] ?? field.value;
+      const change = (next: string) => setDraft(current => ({ ...current, [field.key]: next }));
+      if (field.manufacturer) return <fieldset key={field.key}>
+        <legend>{label(field.key)}</legend>
+        <ManufacturerPicker environment={mode} callApi={callApi} value={value} onChange={change} busy={disabled} />
+      </fieldset>;
+      return <label key={field.key}>{label(field.key)}
+        {field.type === "boolean" ? <select value={value} disabled={disabled} onChange={event => change(event.target.value)}>
+          <option value="">—</option><option value="true">{t("Ja")}</option><option value="false">{t("Nein")}</option>
+        </select> : <input type={field.type === "integer" || field.type === "number" ? "number" : "text"}
+          step={field.type === "integer" ? "1" : field.type === "number" ? "any" : undefined}
+          value={value} disabled={disabled} onChange={event => change(event.target.value)} />}
+      </label>;
+    })}
+    <footer>
+      <button type="button" className="secondary" disabled={busy} onClick={onClose}>{t(pending ? "Schließen" : "Abbrechen")}</button>
+      <button type="submit" className="primary" disabled={busy || (loaded?.requiresConfirmation && !confirmed) || (!pending && !changed)}>
+        {t(pending ? "Im ERP speichern" : "In ERP und ELECTRIX speichern")}</button>
+    </footer>
+  </form>;
+}

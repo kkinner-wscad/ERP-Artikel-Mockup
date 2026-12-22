@@ -160,7 +160,7 @@ export function mapSqliteInventory(source: SqliteSource, mapping: Mapping, langu
       const records = details[key.slice(8)];
       return [field, records ? JSON.stringify(records) : null];
     }));
-    const article = { sourceNumber: number, values, source: source.database, sourceDetails: details };
+    const article = { sourceNumber: number, values, source: source.database, sourceDetails: details, sourceMapping: mapping };
     const issue = values.listPrice != null && typeof values.listPrice !== "number"
       ? "Der zugeordnete Wert für Listenpreis ist keine Zahl." : undefined;
     return { article, issue, warnings };

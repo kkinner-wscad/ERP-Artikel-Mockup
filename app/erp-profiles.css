@@ -172,9 +172,12 @@
 .vault-view-tab { display: flex; gap: .5rem; align-items: center; margin: 0 -.65rem .55rem; padding: .5rem .85rem; background: var(--vault-pane); border-bottom: 1px solid var(--line); }
 .vault-view-tab .profile-page-title { margin: 0; font-size: 1rem; }
 .vault-view-area { margin-inline-start: auto; color: var(--muted); font-size: .8rem; }
-.vault-inventory { display: grid; grid-template-columns: minmax(0, 1fr) clamp(14rem, 20vw, 17rem); gap: .45rem; }
+.vault-inventory { display: grid; grid-template-columns: minmax(0, 1fr) .5rem min(var(--vault-properties-width, 272px), calc(100% - 17rem)); }
 .profile-vault[data-properties="false"] .vault-inventory { grid-template-columns: minmax(0, 1fr); }
-.profile-vault[data-properties="false"] .vault-item-properties { display: none; }
+.profile-vault[data-properties="false"] :is(.vault-item-properties, .vault-panel-resize) { display: none; }
+.vault-panel-resize { cursor: col-resize; touch-action: none; border-inline: 2px solid transparent; }
+.vault-panel-resize:hover, .vault-panel-resize:focus-visible { background: var(--vault-selection); outline-offset: -2px; }
+.vault-property-actions { padding: .6rem; border-bottom: 1px solid var(--line); }
 .vault-item-properties { min-width: 0; min-height: 0; max-height: max(25rem, 73vh); overflow: auto; border: 1px solid var(--line); background: var(--vault-pane); scrollbar-width: thin; }
 .article-import .vault-item-properties > h3 { position: sticky; top: 0; z-index: 1; padding: .58rem .65rem; border-bottom: 1px solid var(--line); background: var(--vault-title); font-size: .9rem; }
 .article-import .vault-item-properties > h4 { margin: 0; padding: .4rem .65rem; border-bottom: 1px solid var(--line); background: #405772; color: var(--ink); font-size: .78rem; }
@@ -189,7 +192,7 @@
 .profile-vault[data-preview="false"] .vault-item-master { grid-template-rows: minmax(0, 1fr); }
 .profile-vault[data-preview="false"] .vault-item-preview { display: none; }
 .vault-item-master .catalog-grid-compact { border: 0; border-radius: 0; grid-template-rows: auto minmax(5rem, 1fr) auto; background: var(--vault-grid); }
-.vault-item-master .catalog-toolbar { justify-content: space-between; background: var(--vault-toolbar); border-color: var(--line); }
+.profile-vault .vault-item-master .catalog-toolbar { justify-content: space-between; background: var(--vault-toolbar); border-color: var(--line); }
 .vault-item-master .catalog-table-scroll { max-height: 17rem; }
 .profile-vault .article-import thead th, .profile-vault .terminology-table thead th { background: var(--vault-title); color: var(--ink); border-inline-end: 1px solid var(--line); }
 .vault-item-master tbody tr { cursor: pointer; background: var(--vault-grid); }
@@ -291,6 +294,7 @@
 
 @media (max-width: 950px) {
   .vault-inventory { grid-template-columns: minmax(0, 1fr); }
+  .vault-panel-resize { display: none; }
   .vault-item-properties { max-height: none; }
   .experience-header { flex-wrap: wrap; }
   .experience-search { flex-basis: 12rem; }

@@ -93,6 +93,28 @@
   .article-import .import-mapping th:first-child { width: 44%; }
 }
 .article-import .import-section > button { justify-self: start; }
+.erp-master-actions, .erp-article-form footer { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.article-import .erp-master-status { padding: .55rem .75rem; border-inline-start: 3px solid var(--profile-accent); }
+.erp-article-dialog { width: min(36rem, calc(100% - 2rem)); }
+.erp-article-dialog::backdrop { background: #101823a0; }
+.erp-article-form { display: grid; gap: .65rem; padding: 1rem; min-width: 0; }
+.erp-article-form h2 { margin: 0; font-size: 1.15rem; }
+.erp-article-form p { margin: 0; overflow-wrap: anywhere; }
+.erp-article-form [role="alert"] { border-inline-start: 3px solid #d05552; padding-inline-start: .55rem; }
+.erp-article-form label { display: grid; gap: .25rem; min-width: 0; font-size: .85rem; }
+.erp-article-form input, .erp-article-form select {
+  min-width: 0;
+  width: 100%;
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--article-input-background, #fff);
+  color: var(--ink);
+}
+.erp-article-form fieldset { min-width: 0; margin: 0; border: 1px solid var(--line); }
+.erp-article-form .erp-confirm-target { display: flex; gap: .45rem; align-items: start; }
+.erp-article-form .erp-confirm-target input { width: auto; margin: .2rem 0 0; }
+.erp-properties-editor { padding: .65rem; }
 .import-values { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0; }
 .import-values dt { color: var(--muted); font-size: .78rem; }
 .import-values dd { margin: 0; overflow-wrap: anywhere; }

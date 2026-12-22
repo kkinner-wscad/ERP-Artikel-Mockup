@@ -57,7 +57,7 @@ export default function DirectArticleActions({ mode, setMode, form, setForm, res
   </section>;
 }
 
-function ManufacturerPicker({ environment, callApi, value, onChange, busy }: {
+export function ManufacturerPicker({ environment, callApi, value, onChange, busy }: {
   environment: ImportMode;
   callApi: ApiCall;
   value: string;

@@ -17,7 +17,15 @@ export type SourceDatabase = { name: string; databaseType: string; isAvailable: 
 type Source = { database: SourceDatabase; fields: SourceField[] };
 export type Mapping = Record<string, string>;
 export type SourceDetails = Record<string, Record<string, ImportValue>[]>;
-export type SourceArticle = { sourceNumber: string; values: Record<string, ImportValue>; source: SourceDatabase; sourceDetails?: SourceDetails };
+export type SourceArticle = {
+  sourceNumber: string;
+  values: Record<string, ImportValue>;
+  source: SourceDatabase;
+  sourceDetails?: SourceDetails;
+  sourceMapping?: Mapping;
+  electrixTarget?: SourceDatabase;
+  demoElectrix?: Record<string, unknown>;
+};
 export type ErpArticle = SourceArticle & { erpNumber: string };
 // Keep the existing primary key so an upgrade preserves earlier imports and their source numbers.
 type StoredArticle = Omit<ErpArticle, "sourceNumber"> & { number: string };
@@ -58,6 +66,21 @@ export const defaultMapping: Mapping = {
   typeName: "typeName", description: "description1", manufacturer: "manufacturerName",
   orderNumber: "orderNumber", listPrice: "pricing.price", currency: "pricing.currency",
 };
+
+export function mappingStorageKey(mode: ImportMode, address: string, database: SourceDatabase) {
+  return "erp-electrix-import-mapping:" + JSON.stringify([
+    mode, mode === "live" ? address : "", database.databaseType, database.name,
+  ]);
+}
+
+export function savedArticleMapping(mode: ImportMode, address: string, database: SourceDatabase): Mapping | undefined {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(mappingStorageKey(mode, address, database)) ?? "null");
+    if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+      return Object.fromEntries(Object.entries(saved).filter(([, value]) => typeof value === "string"));
+    }
+  } catch { /* The defaults remain available. */ }
+}
 
 const staticFields: SourceField[] = [
   { key: "number", label: "ELECTRIX-Artikelnummer" },
@@ -257,7 +280,7 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
       throw new Error("Die Artikeldetails lassen sich nicht eindeutig der Anfrage zuordnen.");
     }
     for (const number of numbers) {
-      const article: SourceArticle = { sourceNumber: number, values: {}, source };
+      const article: SourceArticle = { sourceNumber: number, values: {}, source, sourceMapping: mapping };
       const part = found.get(number);
       try {
         if (!part) throw new Error("ELECTRIX hat zu dieser Nummer keine Artikeldetails geliefert.");
@@ -411,6 +434,35 @@ export async function saveNewArticles(mode: ImportMode, articles: SourceArticle[
   } finally { db.close(); }
 }
 
+export async function saveArticleChanges(mode: ImportMode, article: ErpArticle, values: ErpArticle["values"], mapping: Mapping,
+  electrixTarget?: SourceDatabase, demoElectrix?: ErpArticle["demoElectrix"]) {
+  const db = await openStore();
+  try {
+    return await new Promise<ErpArticle>((resolve, reject) => {
+      const transaction = db.transaction(mode, "readwrite");
+      const store = transaction.objectStore(mode);
+      const request = store.get(article.sourceNumber);
+      let updated: ErpArticle | undefined;
+      transaction.oncomplete = () => {
+        if (updated) resolve(updated);
+        else reject(new Error("Der Artikel hat sich im lokalen ERP-Bestand geändert. Bitte öffne ihn erneut."));
+      };
+      transaction.onabort = () => reject(new Error("Der Artikel konnte im lokalen ERP-Bestand nicht gespeichert werden."));
+      request.onsuccess = () => {
+        const stored = request.result as StoredArticle | undefined;
+        if (stored && (stored.erpNumber !== article.erpNumber || !sameSource(stored.source, article.source))) return;
+        if (!stored && (mode !== "mock" || Number(article.erpNumber) >= importNumberStart)) return;
+        const current = stored ? fromStorage(stored) : article;
+        updated = { ...current, values: { ...current.values, ...values },
+          sourceMapping: { ...current.sourceMapping, ...mapping }, electrixTarget: electrixTarget ?? current.electrixTarget,
+          demoElectrix: demoElectrix ?? current.demoElectrix };
+        const { sourceNumber, ...saved } = updated;
+        store.put({ ...saved, number: sourceNumber } satisfies StoredArticle);
+      };
+    });
+  } finally { db.close(); }
+}
+
 export async function fillAdditionalFields(mode: ImportMode, rows: ImportRow[]) {
   const db = await openStore();
   try {
@@ -427,7 +479,10 @@ export async function fillAdditionalFields(mode: ImportMode, rows: ImportRow[]) 
           if (!article || article.erpNumber !== row.erpNumber || !sameSource(article.source, row.article.source)) return;
           const missing = Object.entries(row.additionalValues ?? {}).filter(([key]) => !Object.hasOwn(article.values, key));
           if (!missing.length) return;
-          store.put({ ...article, values: { ...article.values, ...Object.fromEntries(missing) } });
+          const mappings = Object.fromEntries(missing.flatMap(([key]) =>
+            row.article.sourceMapping?.[key] ? [[key, row.article.sourceMapping[key]]] : []));
+          store.put({ ...article, values: { ...article.values, ...Object.fromEntries(missing) },
+            sourceMapping: { ...article.sourceMapping, ...mappings } });
           updated++;
         };
       }

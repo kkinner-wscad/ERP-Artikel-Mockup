@@ -330,6 +330,7 @@ export default function Home() {
   const experienceDashboard = profileId === "experience" && (view === "dashboard" || view === "parts");
   const bomServer = materialListServer(environment, baseUrl);
   const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} fieldNames={fieldNames} customFields={customFields} onImport={() => go("import")}
+    connection={{ mode: environment, address: baseUrl, callApi: callWscad, reservedNumbers: parts.map(part => part.partNumber) }}
     demoParts={environment === "mock" && profile.id !== "erp" ? parts : undefined} onEditDemo={openUpdate} />;
   return (
     <LanguageContext.Provider value={language}>

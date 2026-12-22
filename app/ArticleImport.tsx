@@ -7,10 +7,12 @@ import type { Part } from "./mock-data";
 import "./article-import.css";
 import {
   assertSource, databasePath, defaultMapping, fillAdditionalFields, isCompatibleField, isCustomTargetKey, loadSource, previewImport, readErpArticles,
-  readInventory, saveNewArticles, targetFields,
+  mappingStorageKey, readInventory, savedArticleMapping, saveNewArticles, targetFields,
 } from "./article-import";
 import type { ApiCall, CustomTargetField, ErpArticle, ImportMode, ImportRow, ImportValue, Mapping, SourceField, TargetFieldKey, TargetFieldNames } from "./article-import";
 import { mapSqliteInventory, sqliteDetailLabels, sqliteMapping, type SqliteSource } from "./sqlite-article-import";
+import { CreateErpArticle, EditErpArticle, type ErpArticleConnection } from "./ErpArticleEditor";
+import VaultArticlePanels from "./VaultArticlePanels";
 
 const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
 type DemoSource = keyof typeof demoSources;
@@ -75,12 +77,6 @@ function formatValue(value: ImportValue | undefined, t: (text: string) => string
   return String(value);
 }
 
-function mappingStorageKey(mode: ImportMode, address: string, database: { name: string; databaseType: string }) {
-  return "erp-electrix-import-mapping:" + JSON.stringify([
-    mode, mode === "live" ? address : "", database.databaseType, database.name,
-  ]);
-}
-
 function displaySource(name: string, t: Translate) {
   return name.startsWith("Demo · ") ? "Demo · " + t(name.slice(7)) : name;
 }
@@ -113,7 +109,7 @@ function TargetFieldName({ name, suggestion, disabled, onSave }: {
     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />;
 }
 
-export function ImportedArticleMaster({ mode, profile, fieldNames, customFields, onImport, demoParts = [], onEditDemo }: {
+export function ImportedArticleMaster({ mode, profile, fieldNames, customFields, onImport, demoParts = [], onEditDemo, connection }: {
   mode: ImportMode;
   profile: ErpProfile;
   fieldNames: TargetFieldNames;
@@ -121,10 +117,14 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
   onImport: () => void;
   demoParts?: Part[];
   onEditDemo?: (part: Part) => void;
+  connection: ErpArticleConnection;
 }) {
   const { t } = useLanguage();
   const [articles, setArticles] = useState<ErpArticle[]>([]);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -135,19 +135,31 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
   }, [mode]);
 
   const isWorkspace = profile.catalog.presentation !== "inline";
-  const importAction = <button type="button" className={isWorkspace ? "secondary catalog-import-action" : "primary"} onClick={onImport}>
+  const importAction = <button type="button" className="secondary catalog-import-action" onClick={onImport}>
     {t(isWorkspace ? "Erstimport aus ELECTRIX" : "Artikelbestand aus ELECTRIX übernehmen")}
   </button>;
+  const actions = <div className="erp-master-actions">
+    <button type="button" className="primary" onClick={() => { setNotice(""); setCreating(true); }}>{t("Neuer Artikel")}</button>
+    {importAction}
+  </div>;
+  function saved(article: ErpArticle, isNew: boolean) {
+    setArticles(current => [...current.filter(item => item.erpNumber !== article.erpNumber), article]);
+    setNotice(t(isNew ? "Artikel {number} wurde in ERP und ELECTRIX angelegt." : "Artikel {number} wurde in ERP und ELECTRIX gespeichert.", { number: article.erpNumber }));
+    if (isNew) { setCreating(false); setCreated(article.erpNumber); }
+  }
   return <section className="page-stack article-import">
     <article className={isWorkspace ? "import-section catalog-workspace" : "panel import-section"}>
       {!isWorkspace && <div className="section-intro">
         <h2>{t("Lokaler ERP-Testbestand")} ({articles.length + demoParts.length})</h2>
-        {importAction}
+        {actions}
       </div>}
       {error && <p role="alert">{t(error)}</p>}
+      {notice && <p className="erp-master-status" role="status">{notice}</p>}
       <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} customFields={customFields} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
-        toolbarAction={isWorkspace ? importAction : undefined} />
+        toolbarAction={isWorkspace ? actions : undefined} connection={connection} selectedAfterCreate={created}
+        onMasterSaved={article => saved(article, false)} />
     </article>
+    {creating && <CreateErpArticle connection={connection} onClose={() => setCreating(false)} onSaved={article => saved(article, true)} />}
   </section>;
 }
 
@@ -294,11 +306,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   }
 
   function applySource(loaded: NonNullable<typeof source>, defaults: Mapping) {
-    let saved: Mapping | null = null;
-    try {
-      const raw = localStorage.getItem(mappingStorageKey(mode, defaults === sqliteMapping ? "" : address, loaded.database));
-      if (raw) saved = JSON.parse(raw) as Mapping;
-    } catch { /* The default mapping is usable without local storage. */ }
+    const saved = savedArticleMapping(mode, defaults === sqliteMapping ? "" : address, loaded.database);
     setMapping({ ...defaults, ...saved });
     setSource(loaded);
   }
@@ -588,7 +596,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   );
 }
 
-function InventoryTable({ articles, profile, fieldNames, customFields, mode, demoParts = [], onEditDemo, workspace = false, toolbarAction }: {
+function InventoryTable({ articles, profile, fieldNames, customFields, mode, demoParts = [], onEditDemo, workspace = false, toolbarAction,
+  connection, selectedAfterCreate, onMasterSaved }: {
   articles: ErpArticle[];
   profile: ErpProfile;
   fieldNames: TargetFieldNames;
@@ -598,10 +607,14 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   onEditDemo?: (part: Part) => void;
   workspace?: boolean;
   toolbarAction?: React.ReactNode;
+  connection?: ErpArticleConnection;
+  selectedAfterCreate?: string;
+  onMasterSaved?: (article: ErpArticle) => void;
 }) {
   const { language, t } = useLanguage();
   const [limit, setLimit] = useState(20);
   const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [query, setQuery] = useState("");
   const [folder, setFolder] = useState("");
   const [detailTab, setDetailTab] = useState<"details" | "structure" | "source">("details");
@@ -611,6 +624,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   const draggedColumn = useRef<CatalogColumn | null>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const search = useRef<HTMLInputElement>(null);
+  const lastCreatedSelection = useRef("");
   const catalog = profile.catalog;
   const windchill = workspace && catalog.presentation === "information";
   const vault = workspace && catalog.presentation === "preview";
@@ -633,7 +647,9 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
     values: { description: part.name, manufacturer: part.manufacturer, listPrice: part.price, currency: part.currency },
     sourceDetails: undefined,
   }));
-  const records = [...demoRecords, ...articles];
+  const savedNumbers = new Set(articles.map(article => article.erpNumber));
+  const records = [...demoRecords.filter(demo => !savedNumbers.has(demo.erpNumber)), ...articles]
+    .sort((a, b) => a.erpNumber.localeCompare(b.erpNumber));
   const demoRevision = new Map(demoParts.map(part => [part.erpNumber, part.revision]));
   const sourceKey = (article: typeof records[number]) => article.source ? "source:" + article.source.name : "demo";
   const sourceName = (article: typeof records[number]) => article.source
@@ -680,13 +696,34 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   });
   const record = filtered.find(article => article.erpNumber === selected);
   const demoPart = demoParts.find(part => part.erpNumber === record?.erpNumber);
+  const editableArticle = record && (articles.find(article => article.erpNumber === record.erpNumber) ?? (demoPart ? {
+    ...record, source: { name: "Demo · ERP", databaseType: "Sqlite", isAvailable: true as const },
+    values: { ...record.values, longDescription: demoPart.description2 ?? null },
+    sourceMapping: { ...defaultMapping, longDescription: "description2", note: "user:artComment" },
+  } : undefined));
+  const editor = editing && editableArticle && connection && onMasterSaved &&
+    <EditErpArticle key={editableArticle.erpNumber} article={editableArticle} connection={connection} label={label}
+      onClose={() => setEditing(false)} onSaved={article => { setEditing(false); onMasterSaved(article); }} />;
+  const editAction = editableArticle && connection && <button type="button" className="secondary"
+    onClick={() => setEditing(true)}>{t("Eigenschaften bearbeiten")}</button>;
 
+  useEffect(() => {
+    if (!selectedAfterCreate || lastCreatedSelection.current === selectedAfterCreate) return;
+    lastCreatedSelection.current = selectedAfterCreate;
+    setQuery("");
+    setFolder("");
+    setLimit(current => Math.max(current, records.length));
+    setSelected(selectedAfterCreate);
+    setDetailTab("details");
+    setEditing(false);
+  }, [selectedAfterCreate, records.length]);
   useEffect(() => {
     if (windchill && selected) detailHeading.current?.focus();
   }, [windchill, selected]);
 
   if (!records.length && !toolbarAction) return <p>{t("Noch keine Artikel übernommen.")}</p>;
   function chooseRecord(number: string) {
+    setEditing(false);
     setSelected(number);
     setDetailTab("details");
   }
@@ -713,8 +750,11 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
         <p>{t(catalog.panelTitle)}</p>
         <h3 ref={detailHeading} tabIndex={windchill ? -1 : undefined}>{record.erpNumber}{record.values.description ? " · " + record.values.description : ""}</h3>
       </div>
-      {catalog.presentation === "information" && <button type="button" className="secondary"
-        onClick={() => { setSelected(null); requestAnimationFrame(() => search.current?.focus()); }}>{t("Zurück zum Ordnerinhalt")}</button>}
+      <div className="erp-master-actions">
+        {!vault && !editing && editAction}
+        {catalog.presentation === "information" && <button type="button" className="secondary"
+          onClick={() => { setEditing(false); setSelected(null); requestAnimationFrame(() => search.current?.focus()); }}>{t("Zurück zum Ordnerinhalt")}</button>}
+      </div>
     </div>
     {(windchill || selectableRow) && <div className="catalog-detail-tabs" role="group" aria-label={t(catalog.panelTitle)}>
       <button type="button" aria-pressed={detailTab === "details"} onClick={() => setDetailTab("details")}>{t(catalog.details)}</button>
@@ -722,7 +762,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
       <button type="button" aria-pressed={detailTab === "source"} onClick={() => setDetailTab("source")}>ELECTRIX</button>
     </div>}
     <div className="catalog-detail-section">
-      {detailTab === "structure" && windchill ? <p>{t("Für dieses Teil sind im Mockup keine Strukturdaten hinterlegt.")}</p>
+      {!vault && editor ? editor : detailTab === "structure" && windchill ? <p>{t("Für dieses Teil sind im Mockup keine Strukturdaten hinterlegt.")}</p>
         : detailTab === "source" && (windchill || selectableRow) ? <>
           <dl className="import-values">
             <div><dt>{label("sourceNumber")}</dt><dd>{record.sourceNumber}</dd></div>
@@ -841,7 +881,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
       {recordDetail ?? <p className="experience-widget-hint">{t("Wähle einen Artikel aus, um seine Eigenschaften anzuzeigen.")}</p>}
     </section>
   </div>;
-  if (vault) return <div className="vault-inventory">
+  if (vault) return <VaultArticlePanels>
     <div className="item-catalog catalog-preview vault-item-master">
       {grid}
       <div className="vault-item-preview">
@@ -852,7 +892,8 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
     </div>
     <aside id="vault-item-properties" className="vault-item-properties" aria-labelledby="vault-item-properties-heading">
       <h3 id="vault-item-properties-heading">{t("Eigenschaften")}</h3>
-      {!record ? <p className="vault-properties-hint">{t("Wähle einen Artikel aus, um seine Eigenschaften anzuzeigen.")}</p> : <>
+      {editor || (!record ? <p className="vault-properties-hint">{t("Wähle einen Artikel aus, um seine Eigenschaften anzuzeigen.")}</p> : <>
+        {editAction && <div className="vault-property-actions">{editAction}</div>}
         <h4>{t("Allgemein")}</h4>
         <dl className="vault-property-values">
           <div><dt>{itemNumber}</dt><dd>{record.erpNumber}</dd></div>
@@ -869,9 +910,9 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
           <div><dt>{label("sourceNumber")}</dt><dd>{record.sourceNumber}</dd></div>
           <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
         </dl>
-      </>}
+      </>)}
     </aside>
-  </div>;
+  </VaultArticlePanels>;
   return <div className={"item-catalog catalog-" + catalog.presentation}>
     {grid}{recordDetail}
     {!record && catalog.presentation === "preview" && <p className="catalog-preview-hint">{t("Wähle einen Artikel für die Vorschau aus.")}</p>}
