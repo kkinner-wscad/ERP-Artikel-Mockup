@@ -12,7 +12,7 @@ import {
 import type { ApiCall, CustomTargetField, ErpArticle, FieldSupplement, ImportMode, ImportRow, ImportValue, Mapping, SourceField, TargetFieldKey, TargetFieldNames } from "./article-import";
 import { mapSqliteInventory, sqliteDetailLabels, sqliteMapping, type SqliteSource } from "./sqlite-article-import";
 import { CreateErpArticle, EditErpArticle, type ErpArticleConnection } from "./ErpArticleEditor";
-import { articleMapping } from "./erp-article-fields";
+import { articleMapping, type ArticleApiResponse } from "./erp-article-fields";
 import { erpNumberTarget, erpNumberTargetFields, saveErpNumberTarget, transferErpNumbers } from "./erp-number-transfer";
 import { categoryNameForSource, electrixCategoryName } from "./electrix-categories";
 import ArticleColumnSettings from "./ArticleColumnSettings";
@@ -155,12 +155,17 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
     <button type="button" className="primary" onClick={() => { setNotice(""); setCreating(true); }}>{t("Neuer Artikel")}</button>
     {importAction}
   </div>;
-  function saved(article: ErpArticle, isNew: boolean, transfer?: "done" | "failed") {
+  function updateArticle(article: ErpArticle) {
     setArticles(current => [...current.filter(item => item.erpNumber !== article.erpNumber), article]);
+    setNotice("");
+  }
+  function createdArticle(article: ErpArticle, transfer?: "done" | "failed") {
+    updateArticle(article);
     setNotice(t(transfer === "failed" ? "Artikel {number} wurde in beiden Systemen angelegt. Übertrage die ERP-Nummer erneut unter Erstimport aus ELECTRIX."
       : transfer === "done" ? "Artikel {number} wurde in beiden Systemen angelegt und die ERP-Nummer wurde an ELECTRIX übertragen."
-      : isNew ? "Artikel {number} wurde in ERP und ELECTRIX angelegt." : "Artikel {number} wurde in ERP und ELECTRIX gespeichert.", { number: article.erpNumber }));
-    if (isNew) { setCreating(false); setCreated(article.erpNumber); }
+      : "Artikel {number} wurde in ERP und ELECTRIX angelegt.", { number: article.erpNumber }));
+    setCreating(false);
+    setCreated(article.erpNumber);
   }
   return <section className="page-stack article-import">
     <article className={isWorkspace ? "import-section catalog-workspace" : "panel import-section"}>
@@ -172,9 +177,9 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, customFields,
       {notice && <p className="erp-master-status" role="status">{notice}</p>}
       <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} customFields={customFields} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
         toolbarAction={isWorkspace ? actions : undefined} connection={articleConnection} selectedAfterCreate={created}
-        onMasterSaved={article => saved(article, false)} />
+        onMasterSaved={updateArticle} />
     </article>
-    {creating && <CreateErpArticle connection={articleConnection} onClose={() => setCreating(false)} onSaved={(article, transfer) => saved(article, true, transfer)} />}
+    {creating && <CreateErpArticle connection={articleConnection} onClose={() => setCreating(false)} onSaved={createdArticle} />}
   </section>;
 }
 
@@ -729,6 +734,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   const [limit, setLimit] = useState(20);
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [saveResult, setSaveResult] = useState<{ erpNumber: string; response?: ArticleApiResponse } | null>(null);
   const [query, setQuery] = useState("");
   const [folder, setFolder] = useState("");
   const [detailTab, setDetailTab] = useState<"details" | "structure" | "source">("details");
@@ -858,9 +864,26 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   } : undefined));
   const editor = editing && editableArticle && connection && onMasterSaved &&
     <EditErpArticle key={editableArticle.erpNumber} article={editableArticle} connection={connection} label={label}
-      onClose={() => setEditing(false)} onSaved={article => { setEditing(false); onMasterSaved(article); }} />;
+      onClose={() => setEditing(false)} onSaved={(article, response) => {
+        setEditing(false);
+        setSaveResult({ erpNumber: article.erpNumber, response });
+        onMasterSaved(article);
+      }} />;
   const editAction = editableArticle && connection && <button type="button" className="secondary"
-    onClick={() => setEditing(true)}>{t("Eigenschaften bearbeiten")}</button>;
+    onClick={() => { setSaveResult(null); setEditing(true); }}>{t("Eigenschaften bearbeiten")}</button>;
+  const confirmation = saveResult?.erpNumber === record?.erpNumber ? saveResult : null;
+  const response = confirmation?.response;
+  const saveFeedback = <>
+    <div role="status">{confirmation && <p className="erp-master-status">{response
+      ? t("Artikel {number} wurde im ERP gespeichert. ELECTRIX hat die Änderung bestätigt (HTTP {status}).", {
+        number: confirmation.erpNumber, status: response.httpStatus === 200 ? "200 OK" : response.httpStatus,
+      })
+      : t("Artikel {number} wurde im Demo-Bestand gespeichert.", { number: confirmation.erpNumber })}</p>}</div>
+    {response && <details className="erp-save-response">
+      <summary>{t("ELECTRIX-Antwort anzeigen")}</summary>
+      <pre>{JSON.stringify(response.data, null, 2)}</pre>
+    </details>}
+  </>;
 
   useEffect(() => {
     if (!selectedAfterCreate || lastCreatedSelection.current === selectedAfterCreate) return;
@@ -925,6 +948,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
       <button type="button" aria-pressed={detailTab === "source"} onClick={() => setDetailTab("source")}>ELECTRIX</button>
     </div>}
     <div className="catalog-detail-section">
+      {!vault && saveFeedback}
       {!vault && editor ? editor : detailTab === "structure" && windchill ? <p>{t("Für dieses Teil sind im Mockup keine Strukturdaten hinterlegt.")}</p>
         : detailTab === "source" && (windchill || selectableRow) ? <>
           <dl className="import-values">
@@ -1065,6 +1089,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
     </div>
     <aside id="vault-item-properties" className="vault-item-properties" aria-labelledby="vault-item-properties-heading">
       <h3 id="vault-item-properties-heading">{t("Eigenschaften")}</h3>
+      {saveFeedback}
       {editor || (!record ? <p className="vault-properties-hint">{t("Wähle einen Artikel aus, um seine Eigenschaften anzuzeigen.")}</p> : <>
         {editAction && <div className="vault-property-actions">{editAction}</div>}
         <h4>{t("Allgemein")}</h4>

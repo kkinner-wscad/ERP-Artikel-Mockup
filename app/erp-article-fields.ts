@@ -23,14 +23,20 @@ function plainObject(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-export async function articleApi(call: ApiCall, path: string, method = "GET", body?: unknown) {
+export type ArticleApiResponse = { httpStatus: number; data: Record<string, unknown> };
+
+export async function articleResponse(call: ApiCall, path: string, method: string, body?: unknown): Promise<ArticleApiResponse> {
   const { httpStatus, payload } = await call(path, method, body);
   const data = plainObject(plainObject(payload).data);
   if (httpStatus < 200 || httpStatus >= 300) {
     const detail = data.detail ?? data.title ?? plainObject(payload).error;
     throw new Error(`HTTP ${httpStatus}${typeof detail === "string" ? " · " + detail : ""}`);
   }
-  return data;
+  return { httpStatus, data };
+}
+
+export async function articleApi(call: ApiCall, path: string, method = "GET", body?: unknown) {
+  return (await articleResponse(call, path, method, body)).data;
 }
 
 export function articleMapping(mode: ImportMode, address: string, article: ErpArticle) {

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ManufacturerPicker } from "./DirectArticleActions";
-import { articleApi, articleFields, articleMapping, buildArticlePatch, demoArticleData, manufacturerName, updateDemoArticle, writableUserFields, type EditField } from "./erp-article-fields";
+import { articleApi, articleFields, articleMapping, articleResponse, buildArticlePatch, demoArticleData, manufacturerName, updateDemoArticle, writableUserFields,
+  type ArticleApiResponse, type EditField } from "./erp-article-fields";
 import { assertSource, databasePath, defaultMapping, readDatabase, readErpArticles, saveArticleChanges, saveNewArticles,
   type ApiCall, type ErpArticle, type ImportMode, type Mapping, type SourceDatabase } from "./article-import";
 import { articleRequest, articleRoute, blankDirectForm, demoManufacturers, type DirectForm } from "./part-database-actions";
@@ -147,7 +148,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   connection: ErpArticleConnection;
   label: (key: string) => string;
   onClose: () => void;
-  onSaved: (article: ErpArticle) => void;
+  onSaved: (article: ErpArticle, response?: ArticleApiResponse) => void;
 }) {
   const { t } = useLanguage();
   const { mode, address, callApi } = connection;
@@ -159,7 +160,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   const [confirmed, setConfirmed] = useState(false);
   const [loaded, setLoaded] = useState<{ fields: EditField[]; mapping: Mapping; part: Record<string, unknown>;
     target: SourceDatabase; requiresConfirmation: boolean } | null>(null);
-  const [pending, setPending] = useState<{ values: ErpArticle["values"]; mapping: Mapping } | null>(null);
+  const [pending, setPending] = useState<{ values: ErpArticle["values"]; mapping: Mapping; response: ArticleApiResponse } | null>(null);
   const [electrixNumber, setElectrixNumber] = useState(article.sourceNumber);
   const path = articleRoute("update", article.sourceNumber);
 
@@ -202,7 +203,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
     try {
       if (pending) {
         await assertSource(callApi, loaded.target);
-        onSaved(await saveArticleChanges(mode, article, pending.values, pending.mapping, loaded.target));
+        onSaved(await saveArticleChanges(mode, article, pending.values, pending.mapping, loaded.target), pending.response);
         return;
       }
       let part = loaded.part;
@@ -232,15 +233,19 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
           : value;
         mapping[field.key] = loaded.mapping[field.key];
       }
+      let response: ArticleApiResponse | undefined;
       if (mode === "live") {
         await assertSource(callApi, loaded.target);
-        await articleApi(callApi, path, "PATCH", patch);
-        setPending({ values, mapping });
+        response = await articleResponse(callApi, path, "PATCH", patch);
+        if (response.data.number !== article.sourceNumber) {
+          throw new Error(t("ELECTRIX antwortete mit HTTP {status}. Die Antwort bestätigt die angefragte Artikelnummer nicht.", { status: response.httpStatus }));
+        }
+        setPending({ values, mapping, response });
         await assertSource(callApi, loaded.target);
       }
       onSaved(await saveArticleChanges(mode, article, values, mapping, mode === "live" ? loaded.target : undefined,
-        mode === "mock" ? updateDemoArticle(part, { ...patch, number: newNumber }) : undefined, newNumber));
-    } catch (reason) { setError(message(reason)); }
+        mode === "mock" ? updateDemoArticle(part, { ...patch, number: newNumber }) : undefined, newNumber), response);
+    } catch (reason) { setError(t("Speichern fehlgeschlagen. {detail}", { detail: t(message(reason)) })); }
     finally { saving.current = false; setBusy(false); }
   }
 
@@ -255,7 +260,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
     {mode === "mock" && <p>{t("Simulation · Änderungen bleiben im lokalen Testbestand.")}</p>}
     <p><strong>{t("Quelldatenbank")}</strong> {article.source.name}</p>
     {loading && <p role="status">{t("Eigenschaften werden geladen …")}</p>}
-    {pending && <p role="status">{t("ELECTRIX hat die Änderung bestätigt. Du kannst die ERP-Speicherung wiederholen.")}</p>}
+    {pending && !busy && <p role="status">{t("ELECTRIX hat die Änderung bestätigt (HTTP {status}). Du kannst die ERP-Speicherung wiederholen.", { status: pending.response.httpStatus })}</p>}
     {error && <p role="alert">{t(error)}</p>}
     {loaded?.requiresConfirmation && <>
       <p><strong>{t("Aktive ELECTRIX-Datenbank")}</strong> {loaded.target.name}</p>
