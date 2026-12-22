@@ -15,6 +15,11 @@ export function isCategoryNameField(key: string): key is CategoryNameKey {
   return key === "categoryName" || key === "subCategoryName";
 }
 
+export function categoryNameForSource(source: string): CategoryNameKey | undefined {
+  if (source === "categoryId" || source === "artCategory") return "categoryName";
+  if (source === "subCategoryId" || source === "artSubCategory") return "subCategoryName";
+}
+
 function configuredId(value: unknown) {
   if (typeof value !== "number" && (typeof value !== "string" || !/^-?\d+$/.test(value.trim()))) return undefined;
   const id = Number(value);

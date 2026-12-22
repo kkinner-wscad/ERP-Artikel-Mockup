@@ -532,6 +532,7 @@ const english: Record<string, string> = {
   "Kategoriename": "Category name",
   "Unterkategoriename": "Subcategory name",
   "Kategorie-ID": "Category ID",
+  "ELECTRIX-ID {id}": "ELECTRIX ID {id}",
   "Unterkategorie-ID": "Subcategory ID",
   "ERP-Zielfeldname für {field}": "ERP target name for {field}",
   "ELECTRIX-Quellfeld für {field}": "ELECTRIX source field for {field}",
