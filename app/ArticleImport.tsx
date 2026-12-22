@@ -1,26 +1,27 @@
 "use client";
 
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useLanguage } from "./i18n";
 import { ExperienceSearchContext, type ErpProfile } from "./erp-profiles";
 import type { Part } from "./mock-data";
 import "./article-import.css";
 import {
-  assertSource, databasePath, defaultMapping, isCompatibleField, loadSource, previewImport, readErpArticles,
+  assertSource, databasePath, defaultMapping, fillAdditionalFields, isCompatibleField, isCustomTargetKey, loadSource, previewImport, readErpArticles,
   readInventory, saveNewArticles, targetFields,
 } from "./article-import";
-import type { ApiCall, ErpArticle, ImportMode, ImportRow, ImportValue, Mapping, TargetFieldKey, TargetFieldNames } from "./article-import";
+import type { ApiCall, CustomTargetField, ErpArticle, ImportMode, ImportRow, ImportValue, Mapping, SourceField, TargetFieldKey, TargetFieldNames } from "./article-import";
 import { mapSqliteInventory, sqliteDetailLabels, sqliteMapping, type SqliteSource } from "./sqlite-article-import";
 
 const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
 type DemoSource = keyof typeof demoSources;
 type Translate = ReturnType<typeof useLanguage>["t"];
 const sourceNumberLabel = "ELECTRIX-Artikelnummer";
+const standardTargetKeys = ["erpNumber", "sourceNumber", ...targetFields.map(field => field.key)] as const;
 const catalogColumnKeys = ["erpNumber", "sourceNumber", "description", "revision", "manufacturer", "source"] as const;
-type CatalogColumn = typeof catalogColumnKeys[number];
+type CatalogColumn = typeof catalogColumnKeys[number] | CustomTargetField["key"];
 
 function isCatalogColumn(value: unknown): value is CatalogColumn {
-  return typeof value === "string" && catalogColumnKeys.some(key => key === value);
+  return typeof value === "string" && (catalogColumnKeys.some(key => key === value) || isCustomTargetKey(value));
 }
 
 function demoApi(source: DemoSource): ApiCall {
@@ -112,10 +113,11 @@ function TargetFieldName({ name, suggestion, disabled, onSave }: {
     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }} />;
 }
 
-export function ImportedArticleMaster({ mode, profile, fieldNames, onImport, demoParts = [], onEditDemo }: {
+export function ImportedArticleMaster({ mode, profile, fieldNames, customFields, onImport, demoParts = [], onEditDemo }: {
   mode: ImportMode;
   profile: ErpProfile;
   fieldNames: TargetFieldNames;
+  customFields: CustomTargetField[];
   onImport: () => void;
   demoParts?: Part[];
   onEditDemo?: (part: Part) => void;
@@ -143,19 +145,32 @@ export function ImportedArticleMaster({ mode, profile, fieldNames, onImport, dem
         {importAction}
       </div>}
       {error && <p role="alert">{t(error)}</p>}
-      <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
+      <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} customFields={customFields} mode={mode} demoParts={demoParts} onEditDemo={onEditDemo} workspace
         toolbarAction={isWorkspace ? importAction : undefined} />
     </article>
   </section>;
 }
 
-export default function ArticleImport({ mode, address, callApi, profile, fieldNames, onRenameField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled }: {
+function SourceOptions({ fields, t }: { fields: SourceField[]; t: Translate }) {
+  return <>
+    <option value="">{t("Nicht übernehmen")}</option>
+    {fields.map(field => {
+      const [name, ...qualifiers] = field.label.split(" · ");
+      const text = [t(name), ...qualifiers].join(" · ");
+      return <option key={field.key} value={field.key}>{text === field.key ? text : `${text} (${field.key})`}</option>;
+    })}
+  </>;
+}
+
+export default function ArticleImport({ mode, address, callApi, profile, fieldNames, customFields, onRenameField, onSaveCustomField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled }: {
   mode: ImportMode;
   address: string;
   callApi: ApiCall;
   profile: ErpProfile;
   fieldNames: TargetFieldNames;
+  customFields: CustomTargetField[];
   onRenameField: (key: TargetFieldKey, name: string) => void;
+  onSaveCustomField: (field: CustomTargetField) => void;
   onSettings: () => void;
   onUseLive: () => void;
   onClearDemo: () => Promise<void>;
@@ -163,11 +178,13 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
 }) {
   const { language, t } = useLanguage();
   const suggestion = (key: string) => defaultFieldLabel(profile, key, language, t);
-  const label = (key: string) => targetFieldLabel(profile, fieldNames, key, language, t);
+  const label = (key: string) => customFields.find(field => field.key === key)?.name ?? targetFieldLabel(profile, fieldNames, key, language, t);
   const [demoSource, setDemoSource] = useState<DemoSource>("a");
   const [source, setSource] = useState<Awaited<ReturnType<typeof loadSource>> | null>(null);
   const [fileSource, setFileSource] = useState<SqliteSource | null>(null);
   const [mapping, setMapping] = useState<Mapping>({});
+  const [newFieldName, setNewFieldName] = useState("");
+  const [fieldNameError, setFieldNameError] = useState("");
   const [rows, setRows] = useState<ImportRow[] | null>(null);
   const [filter, setFilter] = useState<RowFilter>("all");
   const [limit, setLimit] = useState(20);
@@ -193,6 +210,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   }, [rows]);
   const displayedRows = useMemo(() => filter === "all" ? rows ?? [] :
     (rows ?? []).filter(row => row.status === filter), [rows, filter]);
+  const fieldUpdates = (rows ?? []).filter(row => row.additionalValues && Object.keys(row.additionalValues).length);
 
   function clearPreview() {
     setRows(null);
@@ -206,12 +224,43 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
       const raw = localStorage.getItem(mappingStorageKey(mode, defaults === sqliteMapping ? "" : address, loaded.database));
       if (raw) saved = JSON.parse(raw) as Mapping;
     } catch { /* The default mapping is usable without local storage. */ }
-    setMapping(Object.fromEntries(targetFields.map(field => {
-      const key = saved?.[field.key] ?? defaults[field.key];
-      return [field.key, loaded.fields.some(sourceField => sourceField.key === key &&
-        isCompatibleField(field.key, sourceField)) ? key : ""];
-    })));
+    setMapping({ ...defaults, ...saved });
     setSource(loaded);
+  }
+
+  function changeMapping(key: string, value: string) {
+    if (!source) return;
+    const updated = { ...mapping, [key]: value };
+    setMapping(updated);
+    setMessage(null);
+    clearPreview();
+    try {
+      localStorage.setItem(mappingStorageKey(mode, fileSource ? "" : address, source.database), JSON.stringify(updated));
+    } catch { /* The mapping remains available for this session. */ }
+  }
+
+  function mappedSource(key: string) {
+    const value = mapping[key];
+    return source?.fields.some(field => field.key === value && isCompatibleField(key, field)) ? value : "";
+  }
+
+  function renameCustomField(name: string, key?: CustomTargetField["key"]) {
+    const normalized = name.toLocaleLowerCase(language);
+    if ([...standardTargetKeys, ...customFields.map(field => field.key)].some(other =>
+      other !== key && label(other).toLocaleLowerCase(language) === normalized)) {
+      setFieldNameError("Dieser ERP-Zielfeldname wird bereits verwendet.");
+      return false;
+    }
+    onSaveCustomField({ key: key ?? `custom-field:${crypto.randomUUID()}`, name });
+    setFieldNameError("");
+    return true;
+  }
+
+  function addTargetField(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = newFieldName.trim();
+    if (!name) return;
+    if (renameCustomField(name)) setNewFieldName("");
   }
 
   async function getSource(file?: File) {
@@ -219,6 +268,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     setSource(null);
     setFileSource(null);
     setMessage(null);
+    setFieldNameError("");
     setBusy({ text: "Quelldatenbank und Artikelstruktur werden geladen …" });
     try {
       if (file) {
@@ -240,15 +290,30 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     setMessage(null);
     setBusy({ text: "Quelldatenbank wird geprüft …" });
     try {
+      const activeMapping = Object.fromEntries([...targetFields, ...customFields]
+        .map(({ key }) => [key, mappedSource(key)]));
       const inventory = fileSource
-        ? mapSqliteInventory(fileSource, mapping)
-        : await readInventory(call, source.database, mapping, (text, params) => setBusy({ text, params }));
+        ? mapSqliteInventory(fileSource, activeMapping)
+        : await readInventory(call, source.database, activeMapping, (text, params) => setBusy({ text, params }));
       const existing = await readErpArticles(mode);
       setArticles(existing);
       setRows(previewImport(inventory, existing));
-      try {
-        localStorage.setItem(mappingStorageKey(mode, fileSource ? "" : address, source.database), JSON.stringify(mapping));
-      } catch { /* A mapping can still be used during this session. */ }
+    } catch (error) {
+      setMessage({ text: errorMessage(error), error: true });
+    } finally { setBusy(null); }
+  }
+
+  async function importAdditionalFields() {
+    if (!source || !fieldUpdates.length) return;
+    setMessage(null);
+    setBusy({ text: "Quelle wird vor der Übernahme erneut geprüft …" });
+    try {
+      if (!fileSource) await assertSource(call, source.database);
+      const count = await fillAdditionalFields(mode, fieldUpdates);
+      const existing = await readErpArticles(mode);
+      setArticles(existing);
+      setRows(rows => rows && previewImport(rows, existing));
+      setMessage({ text: "Zusätzliche Felder bei {count} Artikeln ergänzt.", params: { count } });
     } catch (error) {
       setMessage({ text: errorMessage(error), error: true });
     } finally { setBusy(null); }
@@ -270,10 +335,11 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
       setBusy(null);
       return;
     }
-    clearPreview();
-    setArticles(current => Array.from(new Map([...current, ...saved].map(article => [article.erpNumber, article])).values())
-      .sort((a, b) => a.erpNumber.localeCompare(b.erpNumber)));
-    setMessage({ text: "{count} Artikel in den lokalen ERP-Testbestand übernommen.", params: { count: incoming.length } });
+    const updated = [...articles, ...saved].sort((a, b) => a.erpNumber.localeCompare(b.erpNumber));
+    setArticles(updated);
+    if (fieldUpdates.length) setRows(previewImport(rows, updated));
+    else clearPreview();
+    setMessage({ text: "{count} Artikel in den lokalen ERP-Testbestand übernommen.", params: { count: saved.length } });
     setBusy(null);
   }
 
@@ -344,28 +410,32 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
       {source && <article className="panel import-section">
         <h3>{t("Felder zuordnen")}</h3>
         <p>{t("Das ERP vergibt bei der Übernahme eine sechsstellige Nummer. Die ELECTRIX-Artikelnummer bleibt separat erhalten.")}</p>
-        <p>{t("Ändere die ERP-Zielfeldnamen direkt in der linken Spalte. Leere ein Namensfeld, um den Vorschlag wiederherzustellen.")}</p>
+        <p>{t("Ändere die ERP-Zielfeldnamen links. Leere den Namen eines Standardfelds, um den Vorschlag wiederherzustellen.")}</p>
         <table className="import-mapping">
           <thead><tr><th scope="col">{t("ERP-Zielfeld")}</th><th scope="col">{t("ELECTRIX-Quellfeld")}</th></tr></thead>
           <tbody>
-            {(["erpNumber", "sourceNumber", ...targetFields.map(field => field.key)] as const).map(key => (
-              <tr key={key}><td><TargetFieldName name={fieldNames[key]} suggestion={suggestion(key)} disabled={Boolean(busy)}
-                onSave={name => onRenameField(key, name)} /></td>
+            {[...standardTargetKeys, ...customFields.map(field => field.key)].map(key => (
+              <tr key={key}><td>{isCustomTargetKey(key)
+                ? <TargetFieldName suggestion={label(key)} disabled={Boolean(busy)} onSave={name => { if (name) renameCustomField(name, key); }} />
+                : <TargetFieldName name={fieldNames[key]} suggestion={suggestion(key)} disabled={Boolean(busy)}
+                  onSave={name => onRenameField(key, name)} />}</td>
                 <td>{key === "erpNumber" ? t("Automatisch vergeben") : key === "sourceNumber" ? <code>{fileSource ? "artNumber" : "number"}</code>
-                  : <select aria-label={t("ELECTRIX-Quellfeld für {field}", { field: label(key) })} value={mapping[key] ?? ""}
-                  disabled={Boolean(busy)} onChange={event => {
-                    setMapping(current => ({ ...current, [key]: event.target.value }));
-                    setMessage(null);
-                    clearPreview();
-                  }}>
-                  <option value="">{t("Nicht übernehmen")}</option>
-                  {source.fields.filter(field => isCompatibleField(key, field)).map(field =>
-                    <option key={field.key} value={field.key}>{t(field.label.split(" · ")[0]) + (field.label.includes(" · ") ? " · " + field.label.split(" · ").slice(1).join(" · ") : "")} ({field.key})</option>)}
-                </select>}</td>
+                  : <select aria-label={t("ELECTRIX-Quellfeld für {field}", { field: label(key) })} value={mappedSource(key)}
+                    disabled={Boolean(busy)} onChange={event => changeMapping(key, event.target.value)}>
+                    <SourceOptions fields={source.fields.filter(field => isCompatibleField(key, field))} t={t} />
+                  </select>}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        <form className="import-controls import-add-field" onSubmit={addTargetField}>
+          <label>{t("Name des neuen ERP-Zielfelds")}
+            <input type="text" className="import-target-name" value={newFieldName} disabled={Boolean(busy)} required
+              onChange={event => { setNewFieldName(event.target.value); setFieldNameError(""); }} />
+          </label>
+          <button type="submit" className="secondary" disabled={Boolean(busy) || !newFieldName.trim()}>{t("ERP-Zielfeld hinzufügen")}</button>
+        </form>
+        {fieldNameError && <p role="alert">{t(fieldNameError)}</p>}
         {fileSource && <p>{t("Zusätzliche ELECTRIX-Felder und verknüpfte Artikelinformationen werden in den Artikeldetails unter ELECTRIX gespeichert.")}</p>}
         <button type="button" className="primary" disabled={Boolean(busy)} onClick={showPreview}>{t("Importvorschau erstellen")}</button>
       </article>}
@@ -383,9 +453,13 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
           <button type="button" className="primary" disabled={Boolean(busy) || !counts.new} onClick={importNew}>
             {t("{count} neue Artikel übernehmen", { count: counts.new })}
           </button>
+          {fieldUpdates.length > 0 && <button type="button" className="secondary" disabled={Boolean(busy)} onClick={importAdditionalFields}>
+            {t("Zusätzliche Felder bei {count} Artikeln übernehmen", { count: fieldUpdates.length })}
+          </button>}
         </div>
         <p>{t("{new} neu · {existing} identisch · {conflict} Konflikte · {invalid} fehlerhaft.", counts)}
           {counts.conflict > 0 && " " + t("Bei Konflikten bleibt der vorhandene ERP-Artikel bestehen.")}</p>
+        {fieldUpdates.length > 0 && <p>{t("Zusätzliche Felder werden beim Ergänzen nur mit fehlenden Werten aus derselben Quelle befüllt.")}</p>}
         <div className="import-table-scroll">
           <table>
             <thead><tr><th scope="col">{label("sourceNumber")}</th><th scope="col">{label("erpNumber")}</th><th scope="col">Status</th><th scope="col">{t("Übernahme oder Abweichung")}</th></tr></thead>
@@ -398,6 +472,10 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
                     <li key={change.field}>{label(change.field)}: ERP {formatValue(change.current, t)} · ELECTRIX {formatValue(change.incoming, t)}</li>
                   ))}{row.detailChanges?.map(section => <li key={section}>{t(sqliteDetailLabels[section] ?? section)}</li>)}</ul>
                 ) : <MappedValues article={row.article} label={label} t={t} />)}
+                {row.additionalValues && Object.keys(row.additionalValues).length > 0 && <div className="import-additional-values">
+                  <strong>{t("Neue Feldwerte für vorhandenen Artikel")}</strong>
+                  <MappedValues article={{ values: row.additionalValues }} label={label} t={t} />
+                </div>}
                 {row.warnings?.map(warning => <p key={warning} className="import-warning">{t(warning)}</p>)}
               </td>
             </tr>)}</tbody>
@@ -410,7 +488,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
       <article className="panel import-section">
         <h3>{t("Lokaler ERP-Testbestand")} ({articles.length})</h3>
         <p>{t("Der Bestand ist in diesem Browser gespeichert. Demo und Live haben jeweils einen eigenen Testbestand.")}</p>
-        <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} mode={mode} />
+        <InventoryTable articles={articles} profile={profile} fieldNames={fieldNames} customFields={customFields} mode={mode} />
       </article>
       <article className="panel import-section" aria-labelledby="demo-cleanup-heading">
         <h3 id="demo-cleanup-heading">{t("Demo-Artikeldaten")}</h3>
@@ -436,10 +514,11 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   );
 }
 
-function InventoryTable({ articles, profile, fieldNames, mode, demoParts = [], onEditDemo, workspace = false, toolbarAction }: {
+function InventoryTable({ articles, profile, fieldNames, customFields, mode, demoParts = [], onEditDemo, workspace = false, toolbarAction }: {
   articles: ErpArticle[];
   profile: ErpProfile;
   fieldNames: TargetFieldNames;
+  customFields: CustomTargetField[];
   mode: ImportMode;
   demoParts?: Part[];
   onEditDemo?: (part: Part) => void;
@@ -486,9 +565,9 @@ function InventoryTable({ articles, profile, fieldNames, mode, demoParts = [], o
   const sourceName = (article: typeof records[number]) => article.source
     ? (mode === "mock" ? displaySource(article.source.name, t) : article.source.name)
     : t("Beispieldaten");
-  const label = (key: string) => targetFieldLabel(profile, fieldNames, key, language, t);
+  const label = (key: string) => customFields.find(field => field.key === key)?.name ?? targetFieldLabel(profile, fieldNames, key, language, t);
   const itemNumber = label("erpNumber");
-  const columns = {
+  const columns: Record<CatalogColumn, { label: string; value: (article: typeof records[number]) => ImportValue | undefined }> = {
     erpNumber: { label: itemNumber, value: (article: typeof records[number]) => article.erpNumber },
     sourceNumber: { label: label("sourceNumber"), value: (article: typeof records[number]) => article.sourceNumber },
     description: { label: label("description"), value: (article: typeof records[number]) => article.values.description },
@@ -496,11 +575,15 @@ function InventoryTable({ articles, profile, fieldNames, mode, demoParts = [], o
     manufacturer: { label: label("manufacturer"), value: (article: typeof records[number]) => article.values.manufacturer },
     source: { label: t("Quelldatenbank"), value: sourceName },
   };
-  const visibleColumns = catalogColumnKeys.filter(key => {
+  for (const field of customFields) {
+    columns[field.key] = { label: field.name, value: article => (article.values as Record<string, ImportValue>)[field.key] };
+  }
+  const visibleColumns: CatalogColumn[] = catalogColumnKeys.filter(key => {
     if (key === "revision") return selectableRow;
     if (key === "source" || key === "sourceNumber") return !windchill && !selectableRow;
     return true;
   });
+  visibleColumns.push(...customFields.map(field => field.key));
   const orderedColumns = [...new Set([...columnOrder, ...visibleColumns])].filter(key => visibleColumns.includes(key));
   const folders = Array.from(new Map(records.map(article => [sourceKey(article), sourceName(article)])));
   const filtered = records.filter(article => {
@@ -651,7 +734,9 @@ function InventoryTable({ articles, profile, fieldNames, mode, demoParts = [], o
             onClick={selectableRow ? undefined : () => chooseRecord(article.erpNumber)}>
               {(windchill || selectableRow) && <span className="catalog-part-icon" aria-hidden="true" />}{article.erpNumber}
             </button></th>
-          : <td key={key}>{key === "revision" ? columns.revision.value(article) ?? "—" : formatValue(columns[key].value(article), t)}</td>)}
+          : <td key={key} className={isCustomTargetKey(key) ? "catalog-custom-value" : undefined}>
+            {key === "revision" ? columns.revision.value(article) ?? "—" : formatValue(columns[key].value(article), t)}
+          </td>)}
       </tr>)}</tbody>
     </table></div>
     {!filtered.length && <p>{t(records.length ? "Keine Artikel gefunden" : "Noch keine Artikel übernommen.")}</p>}
@@ -722,8 +807,9 @@ function InventoryTable({ articles, profile, fieldNames, mode, demoParts = [], o
 type MappedValuesProps = { article: Pick<ErpArticle, "values">; label: (key: string) => string; t: Translate };
 
 function MappedFields({ article, label, t }: MappedValuesProps) {
-  return targetFields.filter(field => Object.hasOwn(article.values, field.key)).map(field => <div key={field.key}>
-    <dt>{label(field.key)}</dt><dd>{formatValue(article.values[field.key], t)}</dd>
+  return [...targetFields.map(field => field.key), ...Object.keys(article.values).filter(isCustomTargetKey)]
+    .filter(key => Object.hasOwn(article.values, key)).map(key => <div key={key}>
+    <dt>{label(key)}</dt><dd>{formatValue(article.values[key], t)}</dd>
   </div>);
 }
 

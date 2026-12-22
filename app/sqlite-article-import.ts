@@ -15,6 +15,7 @@ export const sqliteMapping: Mapping = {
 };
 
 const fieldLabels: Record<string, string> = {
+  artNumber: "ELECTRIX-Artikelnummer",
   displayName: "Bezeichnung 1, ersatzweise Typbezeichnung",
   manufacturerName: "Herstellername",
   artBEZEICHNUNG1: "Bezeichnung 1",
@@ -136,14 +137,23 @@ export function readSqliteSource(db: Database, name: string): SqliteSource {
     return { number, fields, details, warnings };
   });
 
-  const fields = ["displayName", "manufacturerName", ...columns.filter(key => !excludedArticleColumns.has(key.toLowerCase()))]
+  const fields = ["artNumber", "displayName", "manufacturerName", ...columns.filter(key => !excludedArticleColumns.has(key.toLowerCase()))]
     .map(key => ({ key, label: Object.hasOwn(fieldLabels, key) ? fieldLabels[key] : key }));
+  fields.push(...grouped.map(({ definition }) => ({
+    key: "details:" + definition.table, label: sqliteDetailLabels[definition.table],
+  })));
   return { database: { name, databaseType: "Sqlite", isAvailable: true }, fields, articles };
 }
 
 export function mapSqliteInventory(source: SqliteSource, mapping: Mapping): ImportCandidate[] {
+  const mappedFields = Object.entries(mapping).filter(([, key]) => key);
   return source.articles.map(({ number, fields, details, warnings }) => {
-    const values = Object.fromEntries(Object.entries(mapping).filter(([, key]) => key).map(([field, key]) => [field, fields[key] ?? null]));
+    const values = Object.fromEntries(mappedFields.map(([field, key]) => {
+      if (key === "artNumber") return [field, number];
+      if (!key.startsWith("details:")) return [field, fields[key] ?? null];
+      const records = details[key.slice(8)];
+      return [field, records ? JSON.stringify(records) : null];
+    }));
     const article = { sourceNumber: number, values, source: source.database, sourceDetails: details };
     const issue = values.listPrice != null && typeof values.listPrice !== "number"
       ? "Der zugeordnete Wert für Listenpreis ist keine Zahl." : undefined;

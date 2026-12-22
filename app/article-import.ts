@@ -1,4 +1,5 @@
 import { formatErpNumber, importNumberStart } from "./erp-number";
+import partDatabaseSpec from "../public/wscad-part-database.openapi.json";
 
 export const databasePath = "/api/v1/part-database";
 const batchSize = 500;
@@ -25,6 +26,7 @@ export type ImportRow = ImportCandidate & {
   erpNumber?: string;
   differences: { field: string; current: ImportValue | undefined; incoming: ImportValue }[];
   detailChanges?: string[];
+  additionalValues?: Record<string, ImportValue>;
 };
 
 export const targetFields = [
@@ -40,6 +42,11 @@ export const targetFields = [
 
 export type TargetFieldKey = "erpNumber" | "sourceNumber" | typeof targetFields[number]["key"];
 export type TargetFieldNames = Partial<Record<TargetFieldKey, string>>;
+export type CustomTargetField = { key: `custom-field:${string}`; name: string };
+
+export function isCustomTargetKey(key: string): key is CustomTargetField["key"] {
+  return key.startsWith("custom-field:");
+}
 
 export function isCompatibleField(target: string, field: SourceField) {
   return target !== "listPrice" || field.key === "artPrice" || field.key === "pricing.price" || field.key.startsWith("user:") ||
@@ -52,6 +59,7 @@ export const defaultMapping: Mapping = {
 };
 
 const staticFields: SourceField[] = [
+  { key: "number", label: "ELECTRIX-Artikelnummer" },
   { key: "typeName", label: "Typbezeichnung" },
   { key: "description1", label: "Bezeichnung 1" },
   { key: "description2", label: "Bezeichnung 2" },
@@ -64,6 +72,22 @@ const staticFields: SourceField[] = [
   { key: "pricing.currency", label: "Währung" },
   { key: "mechanical.weight", label: "Gewicht" },
 ];
+
+type ArticleSchema = { type: string; properties?: Record<string, object> };
+const schemas: Record<string, ArticleSchema> = partDatabaseSpec.components.schemas;
+
+function apiSourceFields(schema: ArticleSchema, prefix = ""): SourceField[] {
+  return Object.entries(schema.properties ?? {}).flatMap(([property, definition]) => {
+    const key = prefix + property[0].toLowerCase() + property.slice(1);
+    if (key === "vendorId") return [];
+    const ref = "$ref" in definition && typeof definition.$ref === "string" ? definition.$ref : "";
+    const nested = ref && schemas[ref.split("/").at(-1) ?? ""];
+    return [{ key, label: key }, ...(nested ? apiSourceFields(nested, key + ".") : [])];
+  });
+}
+
+const apiFields = [...new Map([...apiSourceFields(schemas.PartData), ...staticFields]
+  .map(field => [field.key, field])).values()];
 
 function object(value: unknown): JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as JsonObject : {};
@@ -111,9 +135,11 @@ export async function loadSource(call: ApiCall): Promise<Source> {
     throw new Error("Die API hat keine verwertbare Artikelstruktur geliefert.");
   }
   await assertSource(call, database);
-  const unavailable = new Set(structure.unavailableProperties);
-  const fields = staticFields.filter(({ key }) =>
-    !unavailable.has(key) && (key !== "manufacturerName" || !unavailable.has("manufacturerId")));
+  const unavailable = new Set(structure.unavailableProperties.filter((key): key is string => typeof key === "string")
+    .map(key => key.toLowerCase()));
+  const fields = apiFields.filter(({ key }) =>
+    !unavailable.has(key.toLowerCase()) && !unavailable.has(key.split(".")[0].toLowerCase()) &&
+    (key !== "manufacturerName" || !unavailable.has("manufacturerid")));
   for (const entry of structure.userFields) {
     const { name } = object(entry);
     if (typeof name === "string" && name) fields.push({ key: "user:" + name, label: "Benutzerfeld · " + name });
@@ -171,6 +197,7 @@ function readValue(part: JsonObject, key: string, manufacturers: Map<number, str
   if (value == null) return null;
   if (typeof value === "string" || typeof value === "boolean" ||
       (typeof value === "number" && Number.isFinite(value))) return value;
+  if (typeof value === "object") return JSON.stringify(value);
   throw new Error("Der Wert des Feldes " + key + " hat einen unerwarteten Datentyp.");
 }
 
@@ -185,6 +212,7 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
   }
 
   const manufacturers = new Map<number, string>();
+  const mappedFields = Object.entries(mapping).filter(([, key]) => key);
   if (items.length && Object.values(mapping).includes("manufacturerName")) {
     progress("Hersteller werden geladen …");
     for (const entry of await readPages(call, "/manufacturers")) {
@@ -215,13 +243,12 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
       const part = found.get(number);
       try {
         if (!part) throw new Error("ELECTRIX hat zu dieser Nummer keine Artikeldetails geliefert.");
-        for (const target of targetFields) {
-          if (!mapping[target.key]) continue;
-          const value = readValue(part, mapping[target.key], manufacturers);
-          if (target.key === "listPrice" && value !== null && typeof value !== "number") {
+        for (const [target, key] of mappedFields) {
+          const value = readValue(part, key, manufacturers);
+          if (target === "listPrice" && value !== null && typeof value !== "number") {
             throw new Error("Der zugeordnete Wert für Listenpreis ist keine Zahl.");
           }
-          article.values[target.key] = value;
+          article.values[target] = value;
         }
         rows.push({ article });
       } catch (error) {
@@ -240,13 +267,23 @@ export function previewImport(inventory: ImportCandidate[], existing: ErpArticle
     if (issue) return { ...candidate, differences: [], status: "invalid" };
     const previous = stored.get(article.sourceNumber);
     if (!previous) return { ...candidate, differences: [], status: "new" };
-    const differences = Object.entries(article.values).filter(([field, value]) => previous.values[field] !== value)
+    const canAddFields = sameSource(previous.source, article.source);
+    const valuesToAdd = Object.entries(article.values).filter(([field, value]) =>
+      canAddFields && isCustomTargetKey(field) && !Object.hasOwn(previous.values, field) && value !== null && value !== "");
+    const additionalValues = Object.fromEntries(valuesToAdd);
+    const differences = Object.entries(article.values).filter(([field, value]) =>
+      !Object.hasOwn(additionalValues, field) && previous.values[field] !== value &&
+      !(isCustomTargetKey(field) && !Object.hasOwn(previous.values, field) && (value === null || value === "")))
       .map(([field, incoming]) => ({ field, current: previous.values[field], incoming }));
     const detailChanges = Object.entries(article.sourceDetails ?? {}).filter(([section, records]) =>
       detailSignature(records) !== detailSignature(previous.sourceDetails?.[section] ?? [])).map(([section]) => section);
-    return { ...candidate, erpNumber: previous.erpNumber, differences, detailChanges,
+    return { ...candidate, erpNumber: previous.erpNumber, differences, detailChanges, additionalValues,
       status: differences.length || detailChanges.length ? "conflict" : "existing" };
   });
+}
+
+function sameSource(first: SourceDatabase, second: SourceDatabase) {
+  return first.name === second.name && first.databaseType === second.databaseType;
 }
 
 function detailSignature(records: Record<string, ImportValue>[]) {
@@ -352,6 +389,30 @@ export async function saveNewArticles(mode: ImportMode, articles: SourceArticle[
           transaction.abort();
         }
       };
+    });
+  } finally { db.close(); }
+}
+
+export async function fillAdditionalFields(mode: ImportMode, rows: ImportRow[]) {
+  const db = await openStore();
+  try {
+    return await new Promise<number>((resolve, reject) => {
+      const transaction = db.transaction(mode, "readwrite");
+      const store = transaction.objectStore(mode);
+      let updated = 0;
+      transaction.oncomplete = () => resolve(updated);
+      transaction.onabort = () => reject(new Error("Die zusätzlichen ERP-Felder konnten nicht gespeichert werden."));
+      for (const row of rows) {
+        const request = store.get(row.article.sourceNumber);
+        request.onsuccess = () => {
+          const article = request.result as StoredArticle | undefined;
+          if (!article || article.erpNumber !== row.erpNumber || !sameSource(article.source, row.article.source)) return;
+          const missing = Object.entries(row.additionalValues ?? {}).filter(([key]) => !Object.hasOwn(article.values, key));
+          if (!missing.length) return;
+          store.put({ ...article, values: { ...article.values, ...Object.fromEntries(missing) } });
+          updated++;
+        };
+      }
     });
   } finally { db.close(); }
 }

@@ -8,7 +8,7 @@ import { endpointRequest, readApiCatalog, type ApiEndpoint } from "./api-catalog
 import MaterialList from "./MaterialList";
 import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
-import type { ApiCall, TargetFieldKey, TargetFieldNames } from "./article-import";
+import type { ApiCall, CustomTargetField, TargetFieldKey, TargetFieldNames } from "./article-import";
 import { materialListServer, projectText, reportDataPath } from "./material-list";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
@@ -24,6 +24,7 @@ type Project = { id: string; number: string; name: string; customer: string; sta
 
 const initialDirectForm = { ...blankDirectForm, partNumber: "2904602" };
 const fieldNamesStorageKey = "erp-article-field-names";
+const customFieldsStorageKey = "erp-article-custom-fields";
 const plannedEndpoints = ([
   ["POST", "/api/v1/parts/validate", "Artikel prüfen, ohne zu speichern"],
   ["POST", "/api/v1/parts/batch/validate", "Mehrere Artikel prüfen"],
@@ -48,6 +49,7 @@ export default function Home() {
   const t = (text: string, params?: Record<string, string | number>) => translate(language, text, params);
   const [profileId, setProfileId] = useState<ProfileId>("plm");
   const [fieldNamesByProfile, setFieldNamesByProfile] = useState<Partial<Record<ProfileId, TargetFieldNames>>>({});
+  const [customFieldsByProfile, setCustomFieldsByProfile] = useState<Partial<Record<ProfileId, CustomTargetField[]>>>({});
   const [view, setView] = useState<View>("parts");
   useEffect(() => {
     try {
@@ -58,6 +60,10 @@ export default function Home() {
       const savedFieldNames = JSON.parse(localStorage.getItem(fieldNamesStorageKey) ?? "null");
       if (savedFieldNames && typeof savedFieldNames === "object") setFieldNamesByProfile(savedFieldNames);
     } catch { /* The selected profile can still be used in this session. */ }
+    try {
+      const savedCustomFields = JSON.parse(localStorage.getItem(customFieldsStorageKey) ?? "null");
+      if (savedCustomFields && typeof savedCustomFields === "object") setCustomFieldsByProfile(savedCustomFields);
+    } catch { /* The profile can be used without custom fields. */ }
   }, []);
 
   function changeProfile(id: ProfileId) {
@@ -72,6 +78,16 @@ export default function Home() {
     const next = { ...fieldNamesByProfile, [profileId]: names };
     setFieldNamesByProfile(next);
     try { localStorage.setItem(fieldNamesStorageKey, JSON.stringify(next)); } catch { /* Keep the names for this session. */ }
+  }
+
+  function saveCustomField(field: CustomTargetField) {
+    const fields = customFieldsByProfile[profileId] ?? [];
+    const updated = fields.some(current => current.key === field.key)
+      ? fields.map(current => current.key === field.key ? field : current)
+      : [...fields, field];
+    const next = { ...customFieldsByProfile, [profileId]: updated };
+    setCustomFieldsByProfile(next);
+    try { localStorage.setItem(customFieldsStorageKey, JSON.stringify(next)); } catch { /* Keep the fields for this session. */ }
   }
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
@@ -309,10 +325,11 @@ export default function Home() {
 
   const profile = erpProfiles[profileId];
   const fieldNames = fieldNamesByProfile[profileId] ?? {};
+  const customFields = customFieldsByProfile[profileId] ?? [];
   const Shell = profile.Shell;
   const experienceDashboard = profileId === "experience" && (view === "dashboard" || view === "parts");
   const bomServer = materialListServer(environment, baseUrl);
-  const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} fieldNames={fieldNames} onImport={() => go("import")}
+  const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} fieldNames={fieldNames} customFields={customFields} onImport={() => go("import")}
     demoParts={environment === "mock" && profile.id !== "erp" ? parts : undefined} onEditDemo={openUpdate} />;
   return (
     <LanguageContext.Provider value={language}>
@@ -328,7 +345,8 @@ export default function Home() {
       {view === "integration" && <Dashboard go={go} parts={parts}
         endpointCount={apiEndpoints.filter(endpoint => endpoint.contract === "Vorhanden").length} />}
       {view === "import" && <ArticleImport key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl}
-        callApi={callWscad} profile={profile} fieldNames={fieldNames} onRenameField={renameField} onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
+        callApi={callWscad} profile={profile} fieldNames={fieldNames} customFields={customFields} onRenameField={renameField} onSaveCustomField={saveCustomField}
+        onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
         demoCleanupDisabled={!demoReady || directBusy} />}
       {experienceDashboard ? <div className="experience-dashboard-stack">
         {articleMaster}

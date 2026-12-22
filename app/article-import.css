@@ -51,13 +51,16 @@
   font: inherit;
 }
 .article-import .import-target-name::placeholder { color: var(--muted); opacity: 1; }
-.article-import .import-mapping :is(select, input):focus-visible {
+.article-import :is(.import-mapping, .import-add-field) :is(select, input):focus-visible {
   outline: 2px solid var(--article-input-focus, var(--profile-accent));
   outline-offset: 1px;
 }
 .article-import .import-mapping { table-layout: fixed; }
 .article-import .import-mapping th:first-child { width: 34%; }
 .article-import .import-mapping td { vertical-align: middle; overflow-wrap: anywhere; }
+.import-add-field label { flex: 0 1 24rem; max-width: 100%; }
+.article-import .import-additional-values { display: grid; gap: .3rem; padding-block-start: .45rem; }
+.article-import .catalog-custom-value { min-width: 8rem; max-width: 24rem; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   .article-import .import-mapping th:first-child { width: 44%; }
 }
