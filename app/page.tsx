@@ -9,7 +9,7 @@ import MaterialList from "./MaterialList";
 import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import type { ApiCall, CustomTargetField, TargetFieldKey, TargetFieldNames } from "./article-import";
-import { materialListServer, projectText, reportDataPath } from "./material-list";
+import { materialListServer, openElectrixProject, projectText, reportDataPath } from "./material-list";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
 import { clearDemoArticleData, wereDemoArticlesCleared } from "./article-import";
@@ -287,7 +287,27 @@ export default function Home() {
       setProjectResponse(JSON.stringify({ error: error instanceof Error ? error.message : "Projektabfrage fehlgeschlagen" }, null, 2));
     } finally { setProjectBusy(false); }
   }
-  async function openProject(id: string) { setProjectBusy(true); try { const result = environment === "mock" ? { httpStatus: 200, payload: { mock: true, state: "Opened", projectId: id } } : await callWscad(`/api/v1/projects/${encodeURIComponent(id)}/open`, "POST", {}); setProjectResponse(JSON.stringify(result, null, 2)); setNotice({ tone: result.httpStatus < 400 ? "success" : "error", text: result.httpStatus < 400 ? "Projekt wurde in ELECTRIX geöffnet." : t("Projekt konnte nicht geöffnet werden (HTTP {status}).", { status: result.httpStatus }) }); } finally { setProjectBusy(false); } }
+  async function openProject(id: string) {
+    setProjectBusy(true);
+    setNotice(null);
+    let response: Awaited<ReturnType<ApiCall>> | undefined;
+    try {
+      const call: ApiCall = async (path, method, body) => {
+        const result = await callWscad(path, method, body);
+        if (method === "POST") response = result;
+        return result;
+      };
+      const project = environment === "mock"
+        ? { mock: true, state: "Opened", projectId: id }
+        : await openElectrixProject(call, language, id);
+      setProjectResponse(JSON.stringify(response ?? project, null, 2));
+      setNotice({ tone: "success", text: "Projekt wurde in ELECTRIX geöffnet." });
+    } catch (reason) {
+      const error = reason instanceof Error ? reason.message : "Das Projekt konnte nicht in ELECTRIX geöffnet werden.";
+      setProjectResponse(JSON.stringify(response ?? { error: t(error) }, null, 2));
+      setNotice({ tone: "error", text: error });
+    } finally { setProjectBusy(false); }
+  }
 
   async function runApi() {
     setApiBusy(true);

@@ -110,6 +110,9 @@ const staticFields: SourceField[] = [
   { key: "environment.ambientTempMax", label: "Maximale Umgebungstemperatur" },
   { key: "mechanical.weight", label: "Gewicht" },
   { key: "mechanical.outerDiameter", label: "Außendurchmesser" },
+  { key: "cabinet.height", label: "Höhe" },
+  { key: "cabinet.width", label: "Breite" },
+  { key: "cabinet.length", label: "Länge" },
 ];
 
 type ArticleSchema = { type: string; properties?: Record<string, object> };
@@ -234,7 +237,11 @@ function readValue(part: JsonObject, key: string, manufacturers: Map<number, str
       ? attributes.find(attribute => attribute.id === Number(key.slice(10)))
       : attributes.find(attribute => attribute.id === -1 && attribute.name === key.slice(7)))?.value;
   } else {
-    value = key.split(".").reduce<unknown>((current, segment) => object(current)[segment], part);
+    value = key.split(".").reduce<unknown>((current, segment) => {
+      if (!Array.isArray(current)) return object(current)[segment];
+      if (current.length <= 1) return object(current[0])[segment];
+      return current.map(row => object(row)[segment] ?? null);
+    }, part);
   }
   if (value == null) return null;
   if (typeof value === "string" || typeof value === "boolean" ||

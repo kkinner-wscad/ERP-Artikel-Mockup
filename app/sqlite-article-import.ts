@@ -31,7 +31,11 @@ const fieldLabels: Record<string, string> = {
   artRevision: "ELECTRIX-Revision",
   artCategory: "Kategorie-ID",
   artSubCategory: "Unterkategorie-ID",
+  cabHeight: "Höhe",
+  cabWidth: "Breite",
+  cabLenght: "Länge",
 };
+const cabinetDimensions = ["cabHeight", "cabWidth", "cabLenght"];
 
 const excludedArticleColumns = new Set([
   "artautovalue", "artnumber", "artvendor", "artcreatedname", "artchangedname",
@@ -144,6 +148,11 @@ export function readSqliteSource(db: Database, name: string): SqliteSource {
     .map(key => ({ key, label: Object.hasOwn(fieldLabels, key) ? fieldLabels[key] : key }));
   if (columns.includes("artCategory")) fields.push(categoryNameFields[0]);
   if (columns.includes("artCategory") && columns.includes("artSubCategory")) fields.push(categoryNameFields[1]);
+  if (tables.has("articleCabinet")) {
+    const cabinetColumns = new Set(rows(db, 'PRAGMA main.table_info("articleCabinet")').map(row => row.name));
+    fields.push(...cabinetDimensions.filter(key => cabinetColumns.has(key) && !columns.includes(key))
+      .map(key => ({ key, label: fieldLabels[key] })));
+  }
   fields.push(...grouped.map(({ definition }) => ({
     key: "details:" + definition.table, label: sqliteDetailLabels[definition.table],
   })));
@@ -156,6 +165,10 @@ export function mapSqliteInventory(source: SqliteSource, mapping: Mapping, langu
     const values = Object.fromEntries(mappedFields.map(([field, key]) => {
       if (key === "artNumber") return [field, number];
       if (isCategoryNameField(key)) return [field, electrixCategoryName(key, fields.artCategory, fields.artSubCategory, language)];
+      if (cabinetDimensions.includes(key) && !Object.hasOwn(fields, key)) {
+        const cabinet = details.articleCabinet ?? [];
+        return [field, cabinet.length > 1 ? JSON.stringify(cabinet.map(row => row[key] ?? null)) : cabinet[0]?.[key] ?? null];
+      }
       if (!key.startsWith("details:")) return [field, fields[key] ?? null];
       const records = details[key.slice(8)];
       return [field, records ? JSON.stringify(records) : null];

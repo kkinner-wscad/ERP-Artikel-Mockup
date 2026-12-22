@@ -211,10 +211,12 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
   }
 
   async function openProject(projectId: string) {
-    resetReportSource();
+    setError("");
+    setMessage("");
     setBusy(true);
     try {
       const opened = await openElectrixProject(callApi, language, projectId);
+      resetReportSource();
       setProject(opened);
       showActiveProject(opened);
       setProjectPickerOpen(false);
@@ -465,8 +467,8 @@ export default function MaterialList({ mode, address, callApi, onLive, demoArtic
       {!workspace && mode === "live" && <p><code>GET {activeProjectPath}</code> · <code>POST {reportDataPath}</code></p>}
     </article>}
     {busy && <p role="status">{t("Vorgang läuft …")}</p>}
-    {(error || (!workspace && listsError)) && <p role="alert" className="notice error">{t(error || listsError)}</p>}
-    {message && <p role="status" className="notice success">{t(message)}</p>}
+    {(error || (!workspace && listsError)) && <p role="alert" className="notice error material-feedback">{t(error || listsError)}</p>}
+    {message && <p role="status" className="notice success material-feedback">{t(message)}</p>}
     {displayedReport && <article className="panel import-section">
       <h3>{t(savedPreview ? "Gespeicherte Stückliste" : "ERP-Stückliste · Vorschau")} · {displayedReport.name}</h3>
       <p>{t("Strukturkennzeichen")} <strong>{displayedReport.structureIdentifier || t("Hauptprojekt")}</strong></p>

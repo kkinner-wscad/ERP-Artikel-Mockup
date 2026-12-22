@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ManufacturerPicker } from "./DirectArticleActions";
-import { articleApi, articleFields, articleMapping, articleResponse, buildArticlePatch, demoArticleData, manufacturerName, updateDemoArticle, writableUserFields,
+import { articleApi, articleFields, articleMapping, articleResponse, buildArticlePatch, demoArticleData, manufacturerName, updateDemoArticle,
   type ArticleApiResponse, type EditField } from "./erp-article-fields";
 import { assertSource, databasePath, defaultMapping, readDatabase, readErpArticles, saveArticleChanges, saveNewArticles,
   type ApiCall, type ErpArticle, type ImportMode, type Mapping, type SourceDatabase } from "./article-import";
 import { articleRequest, articleRoute, blankDirectForm, demoManufacturers, type DirectForm } from "./part-database-actions";
 import { erpNumberTarget, transferErpNumbers } from "./erp-number-transfer";
+import { electrixCategoryName, isCategoryNameField } from "./electrix-categories";
 import { useLanguage } from "./i18n";
 
 export type ErpArticleConnection = {
@@ -150,7 +151,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   onClose: () => void;
   onSaved: (article: ErpArticle, response?: ArticleApiResponse) => void;
 }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const { mode, address, callApi } = connection;
   const saving = useRef(false);
   const [error, setError] = useState("");
@@ -167,7 +168,6 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   useEffect(() => {
     let active = true;
     async function load() {
-      const mapping = articleMapping(mode, address, article);
       const expected = article.electrixTarget ?? article.source;
       const target = mode === "live" ? await readDatabase(callApi) : expected;
       const exact = target.name === expected.name && target.databaseType === expected.databaseType;
@@ -184,11 +184,9 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
       ]);
       if (mode === "live") await assertSource(callApi, target);
       if (part.number !== article.sourceNumber) throw new Error("Die Artikelnummer in der ELECTRIX-Antwort stimmt nicht überein.");
-      const userFields = writableUserFields(structure.userFields);
-      if (mode === "live") userFields.delete(erpNumberTarget(address, target));
-      const unavailable = new Set<string>(Array.isArray(structure.unavailableProperties) ? structure.unavailableProperties
-        .filter((key): key is string => typeof key === "string").map(key => key.toLowerCase()) : []);
-      if (active) setLoaded({ fields: articleFields(article, mapping, part, mode, userFields, unavailable), mapping, part, target, requiresConfirmation });
+      const mapping = articleMapping(mode, address, article, target);
+      const reservedField = mode === "live" ? erpNumberTarget(address, target) : "";
+      if (active) setLoaded({ fields: articleFields(article, mapping, part, mode, structure, reservedField), mapping, part, target, requiresConfirmation });
     }
     void load().catch(reason => { if (active) setError(message(reason)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -222,16 +220,29 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
         }
       }
       if (!changed.length && !renumber) return;
-      if (mode === "live" && changed.some(({ field }) => field.path === "user:" + erpNumberTarget(address, loaded.target))) {
-        throw new Error("Dieses ELECTRIX-Benutzerfeld ist für die feste ERP-Nummer reserviert.");
+      const reservedField = mode === "live" ? erpNumberTarget(address, loaded.target) : "";
+      if (reservedField) {
+        const group = patch.userFields;
+        if (changed.some(({ field }) => field.path === "user:" + reservedField) ||
+            (group && typeof group === "object" && Object.hasOwn(group, reservedField)) ||
+            (changed.some(({ field }) => field.path === "userFields") && group === null)) {
+          throw new Error("Dieses ELECTRIX-Benutzerfeld ist für die feste ERP-Nummer reserviert.");
+        }
       }
       const values: ErpArticle["values"] = {};
-      const mapping: Mapping = {};
+      const mapping = loaded.mapping;
       for (const { field, value } of changed) {
-        values[field.key] = field.manufacturer
-          ? mode === "mock" ? demoManufacturers.find(item => item.id === value)?.name ?? null : await manufacturerName(callApi, value)
-          : value;
-        mapping[field.key] = loaded.mapping[field.key];
+        if (field.manufacturer) {
+          values[field.key] = mode === "mock"
+            ? demoManufacturers.find(item => item.id === value)?.name ?? null : await manufacturerName(callApi, value);
+        } else values[field.key] = value;
+      }
+      if (Object.hasOwn(patch, "categoryId") || Object.hasOwn(patch, "subCategoryId")) {
+        const category = Object.hasOwn(patch, "categoryId") ? patch.categoryId : part.categoryId;
+        const subCategory = Object.hasOwn(patch, "subCategoryId") ? patch.subCategoryId : part.subCategoryId;
+        for (const [key, source] of Object.entries(mapping)) {
+          if (isCategoryNameField(source)) values[key] = electrixCategoryName(source, category, subCategory, language);
+        }
       }
       let response: ArticleApiResponse | undefined;
       if (mode === "live") {
@@ -250,7 +261,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   }
 
   const changed = loaded && ((mode === "mock" && electrixNumber.trim() !== article.sourceNumber) ||
-    loaded.fields.some(field => draft[field.key] !== undefined && draft[field.key] !== field.value));
+    loaded.fields.some(field => !field.readOnlyReason && draft[field.key] !== undefined && draft[field.key] !== field.value));
   const disabled = busy || Boolean(pending);
   return <form className="erp-article-form erp-properties-editor" onSubmit={submit}>
     <label>{label("erpNumber")}<input value={article.erpNumber} readOnly /></label>
@@ -268,20 +279,26 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
         onChange={event => setConfirmed(event.target.checked)} />
         {t("Diese aktive Datenbank gehört zur importierten SQLite-Kopie.")}</label>
     </>}
-    {loaded && !loaded.fields.length && <p>{t("Für diesen Artikel sind keine schreibbaren Quellfelder zugeordnet.")}</p>}
+    {loaded && !loaded.fields.some(field => !field.readOnlyReason) && <p>{t("Für diesen Artikel sind keine schreibbaren Quellfelder zugeordnet.")}</p>}
     {loaded?.fields.map(field => {
       const value = draft[field.key] ?? field.value;
       const change = (next: string) => setDraft(current => ({ ...current, [field.key]: next }));
+      if (field.readOnlyReason) return <label key={field.key}>{label(field.key)}
+        <input aria-label={label(field.key)} value={value} readOnly /><small>{t(field.readOnlyReason)}</small>
+      </label>;
       if (field.manufacturer) return <fieldset key={field.key}>
         <legend>{label(field.key)}</legend>
         <ManufacturerPicker environment={mode} callApi={callApi} value={value} onChange={change} busy={disabled} />
       </fieldset>;
       return <label key={field.key}>{label(field.key)}
-        {field.type === "boolean" ? <select value={value} disabled={disabled} onChange={event => change(event.target.value)}>
+        {field.type === "array" || field.type === "object" ? <textarea aria-label={label(field.key)} value={value} rows={4} spellCheck={false}
+          disabled={disabled} onChange={event => change(event.target.value)} />
+        : field.type === "boolean" ? <select value={value} disabled={disabled} onChange={event => change(event.target.value)}>
           <option value="">—</option><option value="true">{t("Ja")}</option><option value="false">{t("Nein")}</option>
         </select> : <input type={field.type === "integer" || field.type === "number" ? "number" : "text"}
           step={field.type === "integer" ? "1" : field.type === "number" ? "any" : undefined}
           value={value} disabled={disabled} onChange={event => change(event.target.value)} />}
+        {field.originalRows && <small>{t("Gib für jede vorhandene Zeile genau einen Wert ein.")}</small>}
       </label>;
     })}
     <footer>

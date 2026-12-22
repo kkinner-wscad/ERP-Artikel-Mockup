@@ -41,11 +41,17 @@ function responseData(result: Awaited<ReturnType<ApiCall>>) {
   const wrapper = record(result.payload);
   if (result.httpStatus < 200 || result.httpStatus >= 300 || wrapper.ok === false) {
     const data = record(wrapper.data);
-    const detail = [data.detail, data.title, wrapper.error,
+    const detail = [property(data, "detail"), property(data, "message"), property(data, "title"), wrapper.error,
       typeof wrapper.data === "string" ? wrapper.data : null].find(value => typeof value === "string" && value);
     throw new Error(`ELECTRIX HTTP ${wrapper.status ?? result.httpStatus}${detail ? " · " + detail : ""}`);
   }
   return wrapper.data;
+}
+
+const projectCommandRunning = "ELECTRIX führt gerade einen Befehl aus (HTTP 400). Schließe offene ELECTRIX-Dialoge, zum Beispiel die Artikeldatenbank, oder warte, bis der Befehl beendet ist. Versuche dann erneut, das Projekt zu öffnen.";
+
+function commandRunning(value: unknown) {
+  return typeof value === "string" && value.trim().replace(/\.$/, "").toLowerCase() === "a command is currently running";
 }
 
 export function projectText(value: unknown, language: string): string {
@@ -101,9 +107,13 @@ export async function openElectrixProject(call: ApiCall, language: string, proje
   if (active?.id === projectId) return active;
 
   const opening = await call(`/api/v1/projects/${encodeURIComponent(projectId)}/open`, "POST");
-  if (opening.httpStatus === 400 || property(record(opening.payload).data, "state") === "Failed") {
-    const nowActive = await readActiveProject(call, language);
+  const openingData = record(opening.payload).data;
+  const commandWasRunning = opening.httpStatus === 400 &&
+    [openingData, property(openingData, "message"), property(openingData, "detail")].some(commandRunning);
+  if (opening.httpStatus === 400 || property(openingData, "state") === "Failed") {
+    const nowActive = await readActiveProject(call, language).catch(() => null);
     if (nowActive?.id === projectId) return nowActive;
+    if (commandWasRunning) throw new Error(projectCommandRunning);
   }
   let task = responseData(opening);
   const taskId = property(task, "id");
