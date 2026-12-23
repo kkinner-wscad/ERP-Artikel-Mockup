@@ -168,17 +168,22 @@ export default function Home() {
 
   function go(next: View) { setView(next); setNotice(null); }
   const callWscad = useCallback<ApiCall>(async (path, method = "GET", body) => {
+    const requestBody = JSON.stringify({ baseUrl, token, path, method, body });
     const response = await fetch("/api/wscad", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ baseUrl, token, path, method, body }),
+      body: requestBody,
+    }).catch(() => {
+      throw new Error("Der Browser erreicht das lokale ERP-Mockup nicht. Prüfe, ob es läuft, und versuche es erneut.");
     });
-    const payload: unknown = await response.json();
     if (response.status === 401) {
       setConnectionStatus("error");
       throw new Error(token.trim()
         ? "Der ELECTRIX API-Zugriffstoken ist ungültig oder abgelaufen."
         : "Diese ELECTRIX API verlangt einen Zugriffstoken. Bitte einen Token eintragen oder den INI-Schalter prüfen.");
     }
+    const payload: unknown = await response.json().catch(() => {
+      throw new Error("Das lokale ERP-Mockup hat keine lesbare API-Antwort geliefert.");
+    });
     const upstreamStatus = payload && typeof payload === "object" && "status" in payload ? payload.status : undefined;
     return { httpStatus: typeof upstreamStatus === "number" ? upstreamStatus : response.status, payload };
   }, [baseUrl, token]);

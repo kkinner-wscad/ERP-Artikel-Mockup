@@ -141,6 +141,10 @@
 .erp-article-form .erp-confirm-target { display: flex; gap: .45rem; align-items: start; }
 .erp-article-form .erp-confirm-target input { width: auto; margin: .2rem 0 0; }
 .erp-properties-editor { padding: .65rem; }
+.erp-properties-unavailable { display: grid; gap: .55rem; min-width: 0; }
+.erp-properties-unavailable > button { justify-self: start; }
+.erp-properties-unavailable h4 { margin: .25rem 0 0; font-size: .9rem; }
+.erp-properties-unavailable dl { margin: 0; }
 .import-values { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0; }
 .import-values dt { color: var(--muted); font-size: .78rem; }
 .import-values dd { margin: 0; overflow-wrap: anywhere; }

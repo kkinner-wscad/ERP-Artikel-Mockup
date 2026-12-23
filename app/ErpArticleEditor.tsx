@@ -158,6 +158,8 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   const saving = useRef(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
@@ -170,6 +172,9 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   useEffect(() => {
     let active = true;
     async function load() {
+      setLoading(true);
+      setLoadError("");
+      setLoaded(null);
       const expected = article.electrixTarget ?? article.source;
       const target = mode === "live" ? await readDatabase(callApi) : expected;
       const exact = target.name === expected.name && target.databaseType === expected.databaseType;
@@ -190,9 +195,9 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
       const reservedField = mode === "live" ? erpNumberTarget(address, target) : "";
       if (active) setLoaded({ fields: articleFields(article, mapping, part, mode, structure, reservedField), mapping, part, target, requiresConfirmation });
     }
-    void load().catch(reason => { if (active) setError(message(reason)); }).finally(() => { if (active) setLoading(false); });
+    void load().catch(reason => { if (active) setLoadError(message(reason)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [article, mode, address, callApi, path]);
+  }, [article, mode, address, callApi, path, loadAttempt]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -269,10 +274,28 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
     <label>{label("erpNumber")}<input value={article.erpNumber} readOnly /></label>
     <label>{label("sourceNumber")}<input value={electrixNumber} readOnly={mode === "live"} required
       disabled={disabled || !loaded} onChange={event => setElectrixNumber(event.target.value)} /></label>
-    {mode === "live" && <p>{t("Dieser ELECTRIX-Build bietet über die API keine Änderung der ELECTRIX-Artikelnummer an.")}</p>}
+    {mode === "live" && loaded && <p>{t("Dieser ELECTRIX-Build bietet über die API keine Änderung der ELECTRIX-Artikelnummer an.")}</p>}
     {mode === "mock" && <p>{t("Simulation · Änderungen bleiben im lokalen Testbestand.")}</p>}
     <p><strong>{t("Quelldatenbank")}</strong> {article.source.name}</p>
     {loading && <p role="status">{t("Eigenschaften werden geladen …")}</p>}
+    {loadError && <div className="erp-properties-unavailable">
+      <div role="alert">
+        <strong>{t("ELECTRIX-Eigenschaften konnten nicht geladen werden.")}</strong>
+        <p>{t(loadError)}</p>
+      </div>
+      <button type="button" className="secondary" onClick={() => setLoadAttempt(attempt => attempt + 1)}>
+        {t("Eigenschaften erneut laden")}
+      </button>
+      {Object.keys(article.values).length > 0 && <>
+        <h4>{t("Zuletzt im ERP gespeicherte Werte")}</h4>
+        <dl className="vault-property-values">
+          {Object.entries(article.values).map(([key, value]) => <div key={key}>
+            <dt>{label(key)}</dt>
+            <dd>{typeof value === "boolean" ? t(value ? "Ja" : "Nein") : value ?? "—"}</dd>
+          </div>)}
+        </dl>
+      </>}
+    </div>}
     {(error || (pending && !busy)) && <ResponseNotice tone={error && !pending ? "error" : "warning"} text={[
       error && t(error),
       pending && !busy && t("ELECTRIX hat die Änderung bestätigt (HTTP {status}). Du kannst die ERP-Speicherung wiederholen.", {
@@ -309,7 +332,7 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
     })}
     <footer>
       <button type="button" className="secondary" disabled={busy} onClick={onClose}>{t(pending ? "Schließen" : "Abbrechen")}</button>
-      <button type="submit" className="primary" disabled={busy || (loaded?.requiresConfirmation && !confirmed) || (!pending && !changed)}>
+      <button type="submit" className="primary" disabled={busy || !loaded || (loaded.requiresConfirmation && !confirmed) || (!pending && !changed)}>
         {t(pending ? "Im ERP speichern" : "In ERP und ELECTRIX speichern")}</button>
     </footer>
   </form>;
