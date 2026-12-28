@@ -47,11 +47,12 @@ const integrationNavigation: NavItem[] = [
   { view: "integration", label: "Integrationsübersicht" },
   { view: "import", label: "Erstimport aus ELECTRIX" },
   { view: "actions", label: "ELECTRIX-Aufrufe" },
-  { view: "manufacturers", label: "Herstellerverwaltung" },
   { view: "projects", label: "ELECTRIX-Projekte" },
   { view: "bom", label: "ELECTRIX-Materialliste" },
   { view: "settings", label: "Verbindung" },
 ];
+
+const manufacturerNavigation = { view: "manufacturers", label: "Herstellerverwaltung" } as const;
 
 export const erpProfiles = {
   plm: {
@@ -60,6 +61,7 @@ export const erpProfiles = {
     catalog: { presentation: "information", details: "Details", panelTitle: "Teile-Informationsseite", recordAction: "Informationen anzeigen" },
     navigation: [
       { view: "dashboard", label: "Startseite" }, { view: "parts", label: "Ordnerinhalt" },
+      manufacturerNavigation,
       { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
     ],
   },
@@ -69,6 +71,7 @@ export const erpProfiles = {
     catalog: { presentation: "preview", details: "Allgemein", panelTitle: "Vorschaufenster", recordAction: "Artikel auswählen" },
     navigation: [
       { view: "parts", label: "Stammdaten" }, { view: "dashboard", label: "Übersicht" },
+      manufacturerNavigation,
       { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
     ],
   },
@@ -78,6 +81,7 @@ export const erpProfiles = {
     catalog: { presentation: "widgets", details: "Details", panelTitle: "Eigenschaften", recordAction: "Artikel auswählen" },
     navigation: [
       { view: "dashboard", label: "3DDashboard" }, { view: "parts", label: "Engineering Items" },
+      manufacturerNavigation,
       { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
     ],
   },
@@ -87,6 +91,7 @@ export const erpProfiles = {
     catalog: { presentation: "inline", details: "Details", panelTitle: "Artikeldetails", recordAction: "Artikeldetails anzeigen" },
     navigation: [
       { view: "dashboard", label: "Übersicht" }, { view: "parts", label: "Artikelstamm" },
+      manufacturerNavigation,
       { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
     ],
   },

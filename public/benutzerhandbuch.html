@@ -167,11 +167,12 @@
 
       <section id="hersteller">
         <h2>Hersteller anzeigen, anlegen, bearbeiten und löschen</h2>
-        <p>Wähle in Windchill, Vault oder 3DEXPERIENCE den Menüpunkt <strong>WSCAD / ELECTRIX → Herstellerverwaltung</strong>. Verbinde zuerst die <strong>Lokale ELECTRIX API</strong>. Die Seite zeigt den Pfad der aktiven Artikeldatenbank und ihre Hersteller. Suche mit <strong>Hersteller suchen</strong> oder blättere mit <strong>Vorherige Seite</strong> und <strong>Nächste Seite</strong>.</p>
+        <p>Wähle im linken Navigator unter <strong>PTC Windchill</strong>, <strong>Autodesk Vault Professional</strong> oder <strong>3DEXPERIENCE</strong> den Menüpunkt <strong>Herstellerverwaltung</strong>. Verbinde zuerst die <strong>Lokale ELECTRIX API</strong>. Die Seite zeigt den Pfad der aktiven Artikeldatenbank und ihre Hersteller. Suche mit <strong>Hersteller suchen</strong> oder blättere mit <strong>Vorherige Seite</strong> und <strong>Nächste Seite</strong>.</p>
         <ol>
           <li>Wähle <strong>Neuer Hersteller</strong>, gib den Namen und bei Bedarf Kontakt-, Adress- oder weitere Herstellerdaten ein und klicke <strong>Hersteller speichern</strong>. ELECTRIX vergibt die Hersteller-ID.</li>
           <li>Öffne einen vorhandenen Hersteller mit <strong>Bearbeiten</strong>. <strong>Hersteller speichern</strong> überträgt die geänderten Felder direkt an ELECTRIX.</li>
-          <li>Wähle in der Zeile des Herstellers <strong>Löschen</strong>, prüfe Name und ID und klicke <strong>Löschen bestätigen</strong>. Ist der Hersteller noch einem Artikel zugeordnet, blockiert ELECTRIX das Löschen. Ändere oder entferne in diesem Fall zuerst die Zuordnung.</li>
+          <li>Wähle in der Zeile des Herstellers <strong>Löschen</strong>. Der Dialog prüft die Artikelzuordnungen in der aktiven Datenbank. Bei Treffern öffnet die verlinkte <strong>ELECTRIX-Artikelnummer</strong> die Live-Artikeldetails. Mit <strong>Zurück zu den Artikelzuordnungen</strong> kommst du zur Liste zurück.</li>
+          <li><strong>Löschen bestätigen</strong> ist verfügbar, sobald die Prüfung keine Zuordnung findet. Ändere oder entferne vorhandene Zuordnungen zuerst und wähle anschließend <strong>Artikelzuordnungen neu laden</strong>.</li>
         </ol>
         <p>Die Oberfläche zeigt die Rückmeldung von ELECTRIX an. Wenn ein anderes Projekt die aktive Artikeldatenbank gewechselt hat, brich die Bearbeitung ab und wähle <strong>Liste neu laden</strong>.</p>
       </section>

@@ -167,11 +167,12 @@
 
       <section id="hersteller">
         <h2>View, create, edit, and delete manufacturers</h2>
-        <p>In Windchill, Vault, or 3DEXPERIENCE, open <strong>WSCAD / ELECTRIX → Manufacturer Management</strong>. Connect to the <strong>Local ELECTRIX API</strong> first. The page shows the active article database path and its manufacturers. Use <strong>Search manufacturers</strong> to search or browse with <strong>Previous page</strong> and <strong>Next page</strong>.</p>
+        <p>In the left navigation, open <strong>Manufacturer Management</strong> under <strong>PTC Windchill</strong>, <strong>Autodesk Vault Professional</strong>, or <strong>3DEXPERIENCE</strong>. Connect to the <strong>Local ELECTRIX API</strong> first. The page shows the active article database path and its manufacturers. Use <strong>Search manufacturers</strong> to search or browse with <strong>Previous page</strong> and <strong>Next page</strong>.</p>
         <ol>
           <li>Select <strong>New manufacturer</strong>, enter the name and any contact, address, or other manufacturer information, then select <strong>Save manufacturer</strong>. ELECTRIX assigns the manufacturer ID.</li>
           <li>Use <strong>Edit</strong> to open an existing manufacturer. <strong>Save manufacturer</strong> sends the changed fields directly to ELECTRIX.</li>
-          <li>Select <strong>Delete</strong> in the manufacturer's row, check the name and ID, then select <strong>Confirm deletion</strong>. ELECTRIX blocks deletion while the manufacturer is assigned to an article. Change or remove the assignment first.</li>
+          <li>Select <strong>Delete</strong> in the manufacturer's row. The dialog checks for article assignments in the active database. Select a linked <strong>ELECTRIX article number</strong> to see live article details. Select <strong>Back to article assignments</strong> to return to the list.</li>
+          <li><strong>Confirm deletion</strong> becomes available once the check finds no assignments. Change or remove existing assignments first, then select <strong>Reload article assignments</strong>.</li>
         </ol>
         <p>The mockup displays the ELECTRIX response. If another project changed the active article database, cancel editing and select <strong>Reload list</strong>.</p>
       </section>

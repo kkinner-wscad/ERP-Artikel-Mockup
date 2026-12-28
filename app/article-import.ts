@@ -197,11 +197,12 @@ export async function loadSource(call: ApiCall): Promise<Source> {
   return { database, fields: Array.from(new Map(fields.map(field => [field.key, field])).values()), userFields: structure.userFields };
 }
 
-async function readPages(call: ApiCall, route: string) {
+async function readPages(call: ApiCall, route: string, signal?: AbortSignal) {
   const items: unknown[] = [];
   let totalCount = 0;
   let totalPages = 1;
   for (let page = 1; page <= totalPages; page++) {
+    signal?.throwIfAborted();
     const data = await request(call, route + "?pageNumber=" + page + "&pageSize=" + batchSize);
     const count = data.totalCount;
     const pages = data.totalPages;
@@ -251,16 +252,64 @@ function readValue(part: JsonObject, key: string, manufacturers: Map<number, str
   throw new Error("Der Wert des Feldes " + key + " hat einen unerwarteten Datentyp.");
 }
 
+async function readArticleNumbers(call: ApiCall, signal?: AbortSignal) {
+  const numbers = await readPages(call, "/parts", signal);
+  if (!numbers.every((item): item is string => typeof item === "string" && Boolean(item.trim())) ||
+      new Set(numbers).size !== numbers.length) {
+    throw new Error("Die Artikelliste enthält leere oder doppelte Artikelnummern.");
+  }
+  return numbers;
+}
+
+async function readArticleDetails(call: ApiCall, numbers: string[]) {
+  const result = await request(call, "/parts/details", "POST", { numbers });
+  if (!Array.isArray(result.parts) || !Array.isArray(result.notFound)) {
+    throw new Error("ELECTRIX hat ein unerwartetes Format für Artikeldetails geliefert.");
+  }
+  const found = new Map(result.parts.map(part => [object(part).number, object(part)] as const));
+  const missing = new Set(result.notFound);
+  const requested = new Set<unknown>(numbers);
+  if (found.size !== result.parts.length ||
+      [...found.keys(), ...missing].some(number => !requested.has(number)) ||
+      numbers.some(number => found.has(number) === missing.has(number))) {
+    throw new Error("Die Artikeldetails lassen sich nicht eindeutig der Anfrage zuordnen.");
+  }
+  return found;
+}
+
+export async function readManufacturerArticles(call: ApiCall, source: SourceDatabase, manufacturerId: number,
+  progress: (done: number, total: number) => void, signal: AbortSignal, sourceChanged: string) {
+  await assertSource(call, source, sourceChanged);
+  const numbers = await readArticleNumbers(call, signal);
+  const matches: { number: string; description: string }[] = [];
+  for (let offset = 0; offset < numbers.length; offset += batchSize) {
+    signal.throwIfAborted();
+    progress(offset, numbers.length);
+    await assertSource(call, source, sourceChanged);
+    signal.throwIfAborted();
+    const batch = numbers.slice(offset, offset + batchSize);
+    const found = await readArticleDetails(call, batch);
+    for (const number of batch) {
+      const part = found.get(number);
+      if (!part || (part.manufacturerId !== null && !Number.isInteger(part.manufacturerId))) {
+        throw new Error("ELECTRIX hat keine vollständigen Angaben zur Herstellerzuordnung geliefert.");
+      }
+      if (part.manufacturerId !== manufacturerId) continue;
+      const description = part.description1 || part.typeName;
+      matches.push({ number, description: typeof description === "string" ? description : "" });
+    }
+  }
+  signal.throwIfAborted();
+  await assertSource(call, source, sourceChanged);
+  return matches;
+}
+
 export async function readInventory(call: ApiCall, source: SourceDatabase, mapping: Mapping,
   progress: (message: string, params?: Record<string, number>) => void, language: "de" | "en" = "de",
   selectedNumbers?: ReadonlySet<string>) {
   await assertSource(call, source);
   progress("Artikelnummern werden geladen …");
-  const numbers = await readPages(call, "/parts");
-  if (!numbers.every((item): item is string => typeof item === "string" && Boolean(item.trim())) ||
-      new Set(numbers).size !== numbers.length) {
-    throw new Error("Die Artikelliste enthält leere oder doppelte Artikelnummern.");
-  }
+  const numbers = await readArticleNumbers(call);
   const items = selectedNumbers ? numbers.filter(number => selectedNumbers.has(number)) : numbers;
 
   const manufacturers = new Map<number, string>();
@@ -278,18 +327,7 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
     const numbers = items.slice(offset, offset + batchSize);
     progress("Artikeldetails werden geladen ({done} / {total}) …", { done: offset, total: items.length });
     await assertSource(call, source);
-    const result = await request(call, "/parts/details", "POST", { numbers });
-    if (!Array.isArray(result.parts) || !Array.isArray(result.notFound)) {
-      throw new Error("ELECTRIX hat ein unerwartetes Format für Artikeldetails geliefert.");
-    }
-    const found = new Map(result.parts.map(part => [object(part).number, object(part)] as const));
-    const missing = new Set(result.notFound);
-    const requested = new Set<unknown>(numbers);
-    if (found.size !== result.parts.length ||
-        [...found.keys(), ...missing].some(number => !requested.has(number)) ||
-        numbers.some(number => found.has(number) === missing.has(number))) {
-      throw new Error("Die Artikeldetails lassen sich nicht eindeutig der Anfrage zuordnen.");
-    }
+    const found = await readArticleDetails(call, numbers);
     for (const number of numbers) {
       const article: SourceArticle = { sourceNumber: number, values: {}, source, sourceMapping: mapping };
       const part = found.get(number);
