@@ -19,9 +19,17 @@ Die Reihenfolge gilt für alle Profile. Die Tabelle nennt die sichtbaren Bezeich
 | 4 | Stücklisten | Projektstücklisten / Project bills of materials | Projektstücklisten / Project bills of materials | Projektstücklisten / Project bills of materials | Projektstücklisten / Project bills of materials |
 | 5 | Hilfe | Begriffshilfe / Terminology help | Begriffshilfe / Terminology help | Begriffshilfe / Terminology help | Begriffshilfe / Terminology help |
 
-Der erste Menüpunkt und das Logo öffnen die Kachelübersicht mit denselben vier Zielen in derselben Reihenfolge wie im Menü. Die Kacheln verwenden die Bezeichnungen und Farben des jeweiligen Profils. Der zweite Menüpunkt öffnet die Artikelliste. In 3DEXPERIENCE steht dort unter **Engineering Items** der **Product Structure Editor** unterhalb der Artikelliste.
+Der erste Menüpunkt und das Logo öffnen die Kachelübersicht mit denselben vier Zielen in derselben Reihenfolge wie im Menü. Die Kacheln verwenden die Bezeichnungen und Farben des jeweiligen Profils.
 
-Die Herstellerverwaltung gehört in den ERP-Bereich und arbeitet im Live-Modus mit der aktiven ELECTRIX-Artikeldatenbank. Über die Begriffshilfe lässt sich das Benutzerhandbuch in der gewählten Sprache öffnen.
+| Ansicht | Einheitlicher Aufbau in Windchill, Vault und 3DEXPERIENCE |
+| --- | --- |
+| Artikelbereich | Aktionen für neue Artikel, Erstimport und Spalten, Suche und Filter nach Quelldatenbank, sortierbare Artikelliste, Vorschau unter der Liste und Eigenschaften daneben. Die Bereiche lassen sich ein- und ausblenden. Bei schmalen Fenstern stehen die Eigenschaften unter der Liste. |
+| Strukturansicht im Artikelbereich | Unter dem Artikelbereich steht die Vorschau gespeicherter Projektstücklisten. Sie heißt **Struktur** in Windchill, **Stückliste** in Vault und **ENOVIA · Product Structure Editor** in 3DEXPERIENCE. |
+| Herstellerverwaltung | Liste, Suche und Formulare zum Anlegen und Bearbeiten. Der Löschdialog zeigt verknüpfte Artikel. Im Live-Modus gilt die aktive ELECTRIX-Artikeldatenbank. |
+| Projektstücklisten | Liste, Projektfilter, Import, Vorschau, Verlauf und Archiv. Die Begriffe und Nummernformate für Versionen bzw. Revisionen folgen dem Profil. |
+| Begriffshilfe | Profilauswahl, Begriffstabelle, Feldzuordnung und Zugang zum Benutzerhandbuch in der gewählten Sprache. |
+
+Die drei Profile verwenden dieselbe Kopfzeile im Arbeitsbereich mit Bereichsbezeichnung und Seitentitel. Die Farben und Begriffe folgen dem jeweiligen Profil. Die generische ERP-Listenansicht behält ihre eigene Artikelansicht.
 
 ## WSCAD / ELECTRIX
 
@@ -34,7 +42,7 @@ Die Herstellerverwaltung gehört in den ERP-Bereich und arbeitet im Live-Modus m
 | 5 | ELECTRIX-Materialliste | ELECTRIX material list |
 | 6 | Verbindung | Connection |
 
-Unter **Verbindung** lässt sich der QA-Modus einschalten. **QA-Bereich** erscheint dann als eigener Einstieg in der Kopfzeile.
+Alle sechs Seiten verwenden in den drei Profilen dieselben Inhalte und Bedienelemente. Unter **Verbindung** lässt sich der QA-Modus einschalten. **QA-Bereich** erscheint dann als eigener Einstieg in der Kopfzeile.
 
 ## Pflege
 

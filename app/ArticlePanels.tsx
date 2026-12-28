@@ -3,12 +3,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useLanguage } from "./i18n";
 
-const storageKey = "erp-vault-article-properties-width";
 const min = 224;
 const max = 760;
 
-export default function VaultArticlePanels({ children }: { children: [ReactNode, ReactNode] }) {
+export default function ArticlePanels({ profileId, propertiesId, propertiesVisible, children }: {
+  profileId: string;
+  propertiesId: string;
+  propertiesVisible: boolean;
+  children: [ReactNode, ReactNode];
+}) {
   const { t } = useLanguage();
+  const storageKey = `erp-${profileId}-article-properties-width`;
   const container = useRef<HTMLDivElement>(null);
   const position = useRef(272);
   const [width, setWidth] = useState(272);
@@ -18,7 +23,7 @@ export default function VaultArticlePanels({ children }: { children: [ReactNode,
       const saved = Number(localStorage.getItem(storageKey));
       if (saved >= min && saved <= max) { position.current = saved; setWidth(saved); }
     } catch { /* The default remains usable. */ }
-  }, []);
+  }, [storageKey]);
 
   function resize(value: number, save: boolean) {
     const available = container.current?.clientWidth ?? max;
@@ -30,9 +35,10 @@ export default function VaultArticlePanels({ children }: { children: [ReactNode,
     }
   }
 
-  return <div ref={container} className="vault-inventory" style={{ "--vault-properties-width": `${width}px` } as CSSProperties}>
+  return <div ref={container} className="article-panels" data-properties={propertiesVisible}
+    style={{ "--article-properties-width": `${width}px` } as CSSProperties}>
     {children[0]}
-    <div className="vault-panel-resize" role="separator" aria-controls="vault-item-properties" aria-orientation="vertical"
+    <div className="article-panel-resize" role="separator" aria-controls={propertiesId} aria-orientation="vertical" hidden={!propertiesVisible}
       tabIndex={0} aria-label={t("Breite der Eigenschaften ändern")} aria-valuenow={width} aria-valuemin={min} aria-valuemax={max}
       onPointerDown={event => {
         if (event.button !== 0) return;

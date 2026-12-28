@@ -100,7 +100,7 @@ const windchillTerms: Term[] = [
   { concept: ["Objektattribute", "Object attributes"], wording: ["Name · Version", "Name · Version"],
     note: ["Name bezeichnet das Teil. Version ist eine eigene Angabe. Das Mockup zeigt keine Windchill-Version an, weil es keine Windchill-Versionsdaten hat.", "Name identifies the part by name. Version is a separate attribute. The mockup has no Windchill version data to display."], references: [windchillStructure, windchillQuickstart] },
   { concept: ["Objektansicht", "Object view"], wording: ["Teile-Informationsseite · Details · Struktur", "Part Information Page · Details · Structure"],
-    note: ["Informationen anzeigen öffnet die Objektseite. Details zeigt Attribute. Struktur zeigt die Teilestruktur.", "View Information opens the object page. Details shows attributes. Structure shows the part structure."], references: [windchillInfo, windchillPart, windchillStructure] },
+    note: ["Informationen anzeigen wählt im Mockup das Teil für die Teile-Informationsseite unter der Liste aus. Details zeigt die Attribute. Struktur zeigt im Mockup gespeicherte Projektstücklisten.", "In the mockup, View Information selects a part for the Part Information Page below the list. Details shows its attributes. Structure shows saved project bills of materials."], references: [windchillInfo, windchillPart, windchillStructure] },
 ];
 
 const vaultTerms: Term[] = [
@@ -125,7 +125,7 @@ const erpTerms: Term[] = [
 
 const experienceTerms: Term[] = [
   { concept: ["Arbeitsoberfläche", "Workspace"], wording: ["3DDashboard · Widget", "3DDashboard · Widget"],
-    note: ["Das 3DDashboard enthält Registerkarten mit Widgets. Im Mockup zeigen die Widgets die Artikelliste und die Eigenschaften der Auswahl.", "A 3DDashboard contains tabs with widgets. The mockup uses widgets for the item list and the selected item's properties."], references: [experienceDashboard] },
+    note: ["Das 3DDashboard enthält Registerkarten mit Widgets. Im Mockup öffnet 3DDashboard die Kachelübersicht. Engineering Items zeigt die Artikelliste, die Eigenschaften und den Product Structure Editor.", "A 3DDashboard contains tabs with widgets. In the mockup, 3DDashboard opens the start tiles. Engineering Items shows the item list, properties, and the Product Structure Editor."], references: [experienceDashboard] },
   { concept: ["Objekt und Kennung", "Object and identifier"], wording: ["Engineering Item · Enterprise Item Number", "Engineering Item · Enterprise Item Number"],
     note: ["Die Enterprise Item Number (EIN) ist eine konfigurierbare Kennung. Im Mockup dient die vorhandene sechsstellige ERP-Nummer als EIN.", "The Enterprise Item Number (EIN) is a configurable identifier. The mockup displays its existing six-digit ERP number as the EIN."], references: [experienceNumbering] },
   { concept: ["Objekttitel", "Object title"], wording: ["Titel", "Title"],
@@ -148,6 +148,7 @@ export default function TerminologyHelp({ activeProfile }: { activeProfile: Prof
   const term = query.trim().toLocaleLowerCase(language);
   const results = group.terms.filter(row => [row.concept, row.wording, row.note].flat()
     .some(value => value.toLocaleLowerCase(language).includes(term)));
+  const occurrenceReference = selected === "plm" ? windchillOccurrences : selected === "vault" ? vaultOccurrences : null;
   return (
     <section className="page-stack terminology-help">
       <article className="panel import-section">
@@ -186,15 +187,13 @@ export default function TerminologyHelp({ activeProfile }: { activeProfile: Prof
         {!results.length && <p>{t("Keine passenden Begriffe gefunden.")}</p>}
       </article>
       {selected !== "erp" && <ArticleMappingHelp profileId={selected} />}
-      {(selected === "plm" || selected === "vault") && <article className="panel import-section">
+      {selected !== "erp" && <article className="panel import-section">
         <h3>{t("Geplante Übernahme von Verbauungsdaten")}</h3>
         <p>{t("AOK, Referenzkennzeichen und Symboltexte gehören zur konkreten Verwendung eines Artikels im Projekt. Eine Stücklistenposition kann mehrere Verbauungen desselben Artikels enthalten.")}</p>
-        <p>{t(selected === "plm"
+        {occurrenceReference && <><p>{t(selected === "plm"
           ? "Windchill dokumentiert den Referenz-Designator am Vorkommen. Die Zuordnung von AOK und Symboltexten erfordert projektspezifische Eigenschaften."
           : "Vault dokumentiert konfigurierbare Eigenschaften an Stücklistenpositionen. Für die ELECTRIX-Verbauung ist ein eigenes Mapping vorgesehen.")}</p>
-        <a href={selected === "plm" ? windchillOccurrences.url : vaultOccurrences.url}>
-          {selected === "plm" ? windchillOccurrences.title : vaultOccurrences.title}
-        </a>
+        <a href={occurrenceReference.url}>{occurrenceReference.title}</a></>}
       </article>}
       <article className="panel import-section">
         <h3>ELECTRIX</h3>

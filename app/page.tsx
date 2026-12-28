@@ -347,7 +347,6 @@ export default function Home() {
   const fieldNames = fieldNamesByProfile[profileId] ?? {};
   const customFields = customFieldsByProfile[profileId] ?? [];
   const Shell = profile.Shell;
-  const experienceArticleView = profileId === "experience" && view === "parts";
   const bomServer = materialListServer(environment, baseUrl);
   const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} fieldNames={fieldNames} customFields={customFields} onImport={() => go("import")}
     connection={{ mode: environment, address: baseUrl, callApi: callWscad, reservedNumbers: parts.map(part => part.partNumber) }}
@@ -370,13 +369,12 @@ export default function Home() {
         callApi={callWscad} profile={profile} fieldNames={fieldNames} customFields={customFields} onRenameField={renameField} onSaveCustomField={saveCustomField}
         onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
         demoCleanupDisabled={!demoReady || directBusy} />}
-      {experienceArticleView ? <div className="experience-article-stack">
+      {view === "parts" && <div className="page-stack">
         {articleMaster}
-        <ProductStructureWidget key={`${environment}:${bomServer}`} mode={environment} server={bomServer} onManage={() => go("erp-bom")} />
-      </div> : view === "parts" && <>
-        {articleMaster}
+        {profile.catalog && <ProductStructureWidget key={`${environment}:${bomServer}`} mode={environment} server={bomServer}
+          profile={profile} title={profile.catalog.structureTitle} onManage={() => go("erp-bom")} />}
         {environment === "mock" && profile.id === "erp" && <PartsView numberLabel={profile.itemNumber} parts={filteredParts} query={query} setQuery={setQuery} statusFilter={statusFilter} setStatusFilter={setStatusFilter} onEdit={openUpdate} onCreate={openCreate} />}
-      </>}
+      </div>}
       {view === "help" && <TerminologyHelp activeProfile={profileId} />}
       {view === "actions" && <DirectArticleActions mode={directMode} setMode={changeDirectMode} form={directForm} setForm={setDirectForm}
         response={directResponse} busy={directBusy || (environment === "mock" && !demoReady)} run={runDirect} environment={environment}

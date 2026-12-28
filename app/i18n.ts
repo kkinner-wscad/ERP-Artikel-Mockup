@@ -187,6 +187,8 @@ const english: Record<string, string> = {
   "Für diese Umgebung sind noch keine Projektstücklisten gespeichert.": "No project bills of materials have been saved for this environment.",
   "Für diese Umgebung sind noch keine aktiven Projektstücklisten gespeichert.": "No active project bills of materials have been saved for this environment.",
   "Projektstückliste": "Project bill of materials",
+  "Stückliste": "Bill of Materials",
+  "Alle Artikel": "All items",
   "Projektstücklisten verwalten": "Manage project bills of materials",
   "Projektstücklisten werden geladen …": "Loading project bills of materials …",
   "Stücklistenstand wird geladen …": "Loading bill of materials version …",

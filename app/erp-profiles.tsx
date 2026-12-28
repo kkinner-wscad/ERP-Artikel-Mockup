@@ -18,10 +18,10 @@ type Profile = {
   itemNumber: string;
   itemNumberEnglish?: string;
   fieldLabels: Partial<Record<string, string>>;
-  catalog: { presentation: "information" | "preview" | "widgets" | "inline"; details: string; panelTitle: string; recordAction: string };
+  catalog: { details: string; panelTitle: string; recordAction: string; searchLabel: string; allSourcesLabel: string; structureTitle: string } | null;
 };
 export type ErpProfile = Profile;
-export const ExperienceSearchContext = createContext("");
+export const ExperienceSearchContext = createContext<{ term: string } | null>(null);
 
 function Tabs({ items, current, onNavigate }: NavProps) {
   const { t } = useLanguage();
@@ -66,25 +66,28 @@ export const erpProfiles = {
   plm: {
     id: "plm", label: "PTC Windchill", brand: "Windchill · Mockup", Shell: WindchillShell,
     itemNumber: "Nummer", fieldLabels: { description: "Name" },
-    catalog: { presentation: "information", details: "Details", panelTitle: "Teile-Informationsseite", recordAction: "Informationen anzeigen" },
+    catalog: { details: "Details", panelTitle: "Teile-Informationsseite", recordAction: "Informationen anzeigen",
+      searchLabel: "Artikelbestand durchsuchen", allSourcesLabel: "Alle Teile", structureTitle: "Struktur" },
     navigation: erpNavigation("Startseite", "Ordnerinhalt"),
   },
   vault: {
     id: "vault", label: "Autodesk Vault Professional", brand: "Vault Professional · Mockup", Shell: VaultShell,
     itemNumber: "Artikelnummer", itemNumberEnglish: "Item Number", fieldLabels: { description: "Titel" },
-    catalog: { presentation: "preview", details: "Allgemein", panelTitle: "Vorschaufenster", recordAction: "Artikel auswählen" },
+    catalog: { details: "Allgemein", panelTitle: "Vorschaufenster", recordAction: "Artikel auswählen",
+      searchLabel: "Stammdaten durchsuchen", allSourcesLabel: "Alle Artikel", structureTitle: "Stückliste" },
     navigation: erpNavigation("Übersicht", "Stammdaten"),
   },
   experience: {
     id: "experience", label: "3DEXPERIENCE", brand: "3DEXPERIENCE · Mockup", Shell: ExperienceShell,
     itemNumber: "Enterprise Item Number", fieldLabels: { description: "Titel" },
-    catalog: { presentation: "widgets", details: "Details", panelTitle: "Eigenschaften", recordAction: "Artikel auswählen" },
+    catalog: { details: "Details", panelTitle: "Vorschau", recordAction: "Artikel auswählen",
+      searchLabel: "Engineering Items suchen", allSourcesLabel: "Alle Artikel", structureTitle: "ENOVIA · Product Structure Editor" },
     navigation: erpNavigation("3DDashboard", "Engineering Items"),
   },
   erp: {
     id: "erp", label: "ERP · Listenansicht", brand: "ERP Control", Shell: ErpShell,
     itemNumber: "TeileID", fieldLabels: {},
-    catalog: { presentation: "inline", details: "Details", panelTitle: "Artikeldetails", recordAction: "Artikeldetails anzeigen" },
+    catalog: null,
     navigation: erpNavigation("Übersicht", "Artikelstamm"),
   },
 } satisfies Record<string, Profile>;
@@ -176,10 +179,20 @@ function ProfileNavigator({ id, visible, ...props }: NavigatorProps & { id: stri
   </aside>;
 }
 
-function WindchillShell(props: ShellProps) {
-  const { profile, view, onNavigate, children } = props;
+function WorkspaceHeading({ profile, view, onNavigate }: Pick<ShellProps, "profile" | "view" | "onNavigate">) {
   const { t } = useLanguage();
   const { area, page } = locationFor(profile, view);
+  const areaView = area === profile.label ? "dashboard" : "integration";
+  return <div className="profile-workspace-heading">
+    {view === areaView ? <span className="profile-workspace-area">{t(area)}</span>
+      : <button type="button" className="profile-workspace-area" onClick={() => onNavigate(areaView)}>{t(area)}</button>}
+    <h1 className="profile-page-title">{t(page)}</h1>
+  </div>;
+}
+
+function WindchillShell(props: ShellProps) {
+  const { profile, onNavigate, children } = props;
+  const { t } = useLanguage();
   const navigator = useNavigatorPreference("plm");
   return <div className="profile-shell profile-plm" data-navigator={navigator.visible}>
     <header className="profile-header windchill-header">
@@ -194,24 +207,17 @@ function WindchillShell(props: ShellProps) {
     </header>
     <ProfileNavigator id="windchill-navigator" visible={navigator.visible} {...navigationProps(props)} />
     <main className="workspace profile-content windchill-content">
-      <div className="windchill-location">
-        {view === "dashboard" ? <span>{t(area)}</span> : <button type="button" onClick={() => onNavigate(area === profile.label ? "dashboard" : "integration")}>{t(area)}</button>}
-        <span aria-hidden="true">›</span><span>{t(page)}</span>
-      </div>
-      <h1 className="profile-page-title">{t(page)}</h1>
+      <WorkspaceHeading {...props} />
       {children}
     </main>
   </div>;
 }
 
 function VaultShell(props: ShellProps) {
-  const { profile, view, onNavigate, children } = props;
+  const { profile, onNavigate, children } = props;
   const { t } = useLanguage();
-  const { area, page } = locationFor(profile, view);
   const navigator = useNavigatorPreference("vault");
-  const [previewVisible, setPreviewVisible] = useState(true);
-  const [propertiesVisible, setPropertiesVisible] = useState(true);
-  return <div className="profile-shell profile-vault" data-navigator={navigator.visible} data-preview={previewVisible} data-properties={propertiesVisible}>
+  return <div className="profile-shell profile-vault" data-navigator={navigator.visible}>
     <header className="profile-header vault-titlebar">
       <HeaderBrand navigatorId="vault-navigator" navigator={navigator}>
         <button type="button" className="profile-brand vault-brand" aria-label={`${profile.brand} — ${t("Übersicht")}`} onClick={() => onNavigate("dashboard")}>
@@ -224,31 +230,19 @@ function VaultShell(props: ShellProps) {
       </HeaderBrand>
       <ProfileTools {...props} />
     </header>
-    <div className="vault-commandbar" role="group" aria-label={t("Ansicht")}>
-      <button type="button" aria-pressed={previewVisible} disabled={view !== "parts"} onClick={() => setPreviewVisible(!previewVisible)}>
-        <span className="vault-pane-icon vault-pane-bottom" aria-hidden="true" />{t("Vorschaufenster")}
-      </button>
-      <button type="button" aria-pressed={propertiesVisible} aria-controls={view === "parts" ? "vault-item-properties" : undefined}
-        disabled={view !== "parts"} onClick={() => setPropertiesVisible(visible => !visible)}>
-        <span className="vault-pane-icon vault-pane-right" aria-hidden="true" />{t("Eigenschaften")}
-      </button>
-    </div>
     <ProfileNavigator id="vault-navigator" visible={navigator.visible} {...navigationProps(props)} />
     <main className="workspace profile-content vault-content">
-      <div className="vault-view-tab"><span className="vault-pane-icon" aria-hidden="true" /><h1 className="profile-page-title">{t(page)}</h1>
-        {area !== profile.label && <span className="vault-view-area">{area}</span>}
-      </div>
+      <WorkspaceHeading {...props} />
       {children}
     </main>
   </div>;
 }
 
 function ExperienceShell(props: ShellProps) {
-  const { profile, view, onNavigate, children } = props;
+  const { profile, onNavigate, children } = props;
   const { t } = useLanguage();
-  const { area, page } = locationFor(profile, view);
   const [searchText, setSearchText] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState<{ term: string } | null>(null);
   const [compact, setCompact] = useState(false);
   const navigator = useNavigatorPreference("experience", !compact);
   useEffect(() => {
@@ -270,13 +264,13 @@ function ExperienceShell(props: ShellProps) {
       </HeaderBrand>
       <form className="experience-search" role="search" onSubmit={event => {
         event.preventDefault();
-        setQuery(searchText.trim());
+        setQuery({ term: searchText.trim() });
         onNavigate("parts");
       }}>
         <input type="search" aria-label={t("Engineering Items suchen")} placeholder={t("Engineering Items suchen")} value={searchText}
           onChange={event => {
             setSearchText(event.target.value);
-            if (!event.target.value) setQuery("");
+            if (!event.target.value) setQuery({ term: "" });
           }} />
         <button type="submit" aria-label={t("Suchen")}><span className="experience-search-icon" aria-hidden="true" /></button>
       </form>
@@ -285,16 +279,8 @@ function ExperienceShell(props: ShellProps) {
     <div className="experience-workspace" data-navigator={navigator.visible}>
       <ProfileNavigator id="experience-navigator" visible={navigator.visible} {...navigationProps(props)} />
       <main className="workspace profile-content experience-content">
-        <div className="experience-workspace-heading">
-          <span className="experience-location">{t(area)}</span>
-          <h1 className="profile-page-title">{t(page)}</h1>
-        </div>
-        <ExperienceSearchContext.Provider value={query}>
-          {view === "parts" || view === "dashboard" ? children : <section className="experience-widget experience-route-widget" aria-label={t(page)}>
-            <div className="experience-widget-heading"><span aria-hidden="true" /><strong>{t(page)}</strong></div>
-            <div className="experience-widget-body">{children}</div>
-          </section>}
-        </ExperienceSearchContext.Provider>
+        <WorkspaceHeading {...props} />
+        <ExperienceSearchContext.Provider value={query}>{children}</ExperienceSearchContext.Provider>
       </main>
     </div>
   </div>;
