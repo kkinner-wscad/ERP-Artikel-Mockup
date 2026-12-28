@@ -269,8 +269,7 @@ function ExperienceShell(props: ShellProps) {
       </form>
       <ProfileTools {...props} />
     </header>
-    <div className="experience-tabbar">
-      <nav className="experience-tabs" aria-label="3DDashboard"><Tabs {...navigationProps(props)} /></nav>
+    <div className="experience-commandbar">
       <button type="button" className="experience-navigator-toggle" aria-controls="experience-navigator"
         aria-expanded={navigator.visible} onClick={navigator.toggle}>{t("Navigator")}</button>
     </div>

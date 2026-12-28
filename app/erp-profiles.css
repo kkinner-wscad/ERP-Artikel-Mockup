@@ -248,12 +248,10 @@
 .experience-header .profile-tools label { gap: .35rem; }
 .experience-header .profile-tools select { max-width: 14rem; padding: .3rem; }
 .experience-header .secondary { border-radius: 4px; padding: .4rem .55rem; }
-.experience-tabbar { position: relative; z-index: 19; display: flex; align-items: stretch; justify-content: space-between; gap: .5rem; padding: 0 1rem; background: #fff; border-bottom: 1px solid #b6ccde; }
-.experience-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: .15rem; }
-.experience-tabbar button { padding: .7rem .75rem .6rem; color: #214766; background: transparent; border: 0; border-bottom: 3px solid transparent; font-size: .85rem; font-weight: 600; }
-.experience-tabbar button[aria-current], .experience-tabbar button[aria-expanded="true"] { color: #085e91; border-bottom-color: #0783bd; background: #ecf7fd; }
-.experience-tabbar button:hover { background: var(--experience-pale); }
-.experience-navigator-toggle { margin-inline-start: auto; }
+.experience-commandbar { display: flex; padding: 0 1rem; background: #fff; border-bottom: 1px solid #b6ccde; }
+.experience-navigator-toggle { padding: .7rem .75rem .6rem; color: #214766; background: transparent; border: 0; border-bottom: 3px solid transparent; font-size: .85rem; font-weight: 600; }
+.experience-navigator-toggle[aria-expanded="true"] { color: #085e91; border-bottom-color: #0783bd; background: #ecf7fd; }
+.experience-navigator-toggle:hover { background: var(--experience-pale); }
 .experience-workspace { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "content"; min-width: 0; }
 .experience-workspace[data-navigator="true"] { grid-template-columns: clamp(13rem, 19vw, 17rem) minmax(0, 1fr); grid-template-areas: "navigator content"; }
 .experience-content { grid-area: content; }
@@ -324,7 +322,6 @@
   .profile-plm .catalog-toolbar .import-search { margin-inline-start: 0; }
   .experience-header { align-items: stretch; }
   .experience-search { flex-basis: auto; width: 100%; }
-  .experience-tabbar { flex-wrap: wrap; }
   .experience-catalog { grid-template-columns: minmax(0, 1fr); }
   .experience-catalog > .experience-widget { min-height: 13rem; }
 }
