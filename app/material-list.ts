@@ -317,14 +317,16 @@ export async function readSavedLists(mode: ImportMode, server: string): Promise<
   } finally { db.close(); }
 }
 
-export async function clearSavedProjectData(): Promise<void> {
+export async function clearSavedProjectData(includeProjects: boolean): Promise<void> {
   const db = await openLists();
   try {
     await new Promise<void>((resolve, reject) => {
-      const stores = ["erpLists", "projects", "bomHistory"];
+      const stores = includeProjects ? ["erpLists", "projects", "bomHistory"] : ["erpLists", "bomHistory"];
       const transaction = db.transaction(stores, "readwrite");
       transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(new Error("Die lokalen Projekte und Stücklisten konnten nicht gelöscht werden."));
+      transaction.onabort = () => reject(new Error(includeProjects
+        ? "Die lokalen Projekte und Stücklisten konnten nicht gelöscht werden."
+        : "Die lokalen Projektstücklisten und ihre Historie konnten nicht gelöscht werden."));
       for (const store of stores) transaction.objectStore(store).clear();
     });
   } finally { db.close(); }
@@ -391,6 +393,16 @@ export async function setBomStatus(id: number, change: { archived: boolean; reas
   } finally { db.close(); }
 }
 
+function putWithErpId(store: IDBObjectStore, entry: object, id: number | undefined, onSaved: (id: number) => void) {
+  function write(nextId: number) {
+    const request = store.put({ ...entry, id: nextId });
+    request.onsuccess = () => onSaved(nextId);
+  }
+  if (id !== undefined) { write(id); return; }
+  const latest = store.openKeyCursor(null, "prev");
+  latest.onsuccess = () => write(latest.result ? Number(latest.result.primaryKey) + 1 : 1);
+}
+
 export async function saveMaterialList(list: MaterialListImport, increment: "revision" | "iteration"): Promise<SavedMaterialList> {
   const db = await openLists();
   try {
@@ -408,9 +420,7 @@ export async function saveMaterialList(list: MaterialListImport, increment: "rev
       const existingProject = projects.index("source").getKey([project.mode, project.server, project.source.id]);
       existingProject.onsuccess = () => {
         const id = existingProject.result as number | undefined;
-        const updatedProject = projects.put(id === undefined ? project : { ...project, id });
-        updatedProject.onsuccess = () => {
-          const projectId = updatedProject.result as number;
+        putWithErpId(projects, project, id, projectId => {
           const existingList = lists.index("source").get([projectId, list.report.structureIdentifier, list.report.name]);
           existingList.onsuccess = () => {
             const previous = existingList.result as SavedMaterialList | undefined;
@@ -430,10 +440,9 @@ export async function saveMaterialList(list: MaterialListImport, increment: "rev
               };
             }
             const entry = { ...list, projectId, version, archiveHistory: previous?.archiveHistory };
-            const written = lists.put(previous ? { ...entry, id: previous.id } : entry);
-            written.onsuccess = () => { saved = { ...entry, id: written.result as number }; };
+            putWithErpId(lists, entry, previous?.id, listId => { saved = { ...entry, id: listId }; });
           };
-        };
+        });
       };
     });
   } finally { db.close(); }

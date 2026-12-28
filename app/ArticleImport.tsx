@@ -17,7 +17,7 @@ import { erpNumberTarget, erpNumberTargetFields, saveErpNumberTarget, transferEr
 import { categoryNameForSource, electrixCategoryName } from "./electrix-categories";
 import ArticleColumnSettings from "./ArticleColumnSettings";
 import ArticlePanels from "./ArticlePanels";
-import ErpReset, { type ErpResetAction } from "./ErpReset";
+import ErpReset, { type ErpResetAction, type ErpResetOptions } from "./ErpReset";
 import ArticleMappingTransfer from "./ArticleMappingTransfer";
 import type { ArticleMappingBackup } from "./article-mapping-backup";
 import ResponseNotice from "./ResponseNotice";
@@ -286,7 +286,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   onUseLive: () => void;
   onClearDemo: () => Promise<void>;
   demoCleanupDisabled: boolean;
-  onReset: (action: ErpResetAction, includeProjects: boolean) => Promise<void>;
+  onReset: (action: ErpResetAction, options: ErpResetOptions) => Promise<void>;
   onExportMapping: () => ArticleMappingBackup;
   onImportMapping: (backup: ArticleMappingBackup) => void;
 }) {

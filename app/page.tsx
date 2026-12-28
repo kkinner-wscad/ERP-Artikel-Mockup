@@ -21,7 +21,7 @@ import { articleMappingStoragePrefix, clearAllArticleData, clearDemoArticleData,
 import { erpNumberTargetStoragePrefix } from "./erp-number-transfer";
 import { captureMappingBackup, customFieldsStorageKey, fieldNamesStorageKey, restoreMappingBackup,
   type ArticleMappingBackup } from "./article-mapping-backup";
-import type { ErpResetAction } from "./ErpReset";
+import type { ErpResetAction, ErpResetOptions } from "./ErpReset";
 import { articleRequest, blankDirectForm, demoManufacturers, type DirectForm, type DirectMode } from "./part-database-actions";
 import { LanguageContext, translate, useLanguage, type Language } from "./i18n";
 import { erpProfiles, isProfileId, type ProfileId, type View } from "./erp-profiles";
@@ -350,11 +350,23 @@ export default function Home() {
     clearDemoView();
   }
 
-  async function resetErp(action: ErpResetAction, includeProjects: boolean) {
+  async function resetErp(action: ErpResetAction, options: ErpResetOptions) {
     setNotice(null);
+    const completed: string[] = [];
     try {
-      if (action === "mapping") {
-        await clearStoredArticleMappings();
+      if (action === "data") {
+        await clearAllArticleData();
+        clearDemoView();
+        completed.push(t("Der lokale ERP-Artikelbestand wurde geleert."));
+        if (options.projects || options.billsOfMaterials) {
+          await clearSavedProjectData(options.projects);
+          completed.push(t(options.projects
+            ? "ERP-Projekte, Projektstücklisten und ihre Historie wurden gelöscht."
+            : "Projektstücklisten und ihre Historie wurden gelöscht."));
+        }
+      }
+      if (action === "mapping" || options.mapping) {
+        if (action === "mapping") await clearStoredArticleMappings();
         for (const key of Object.keys(localStorage)) {
           if (key === fieldNamesStorageKey || key === customFieldsStorageKey ||
               key.startsWith(articleMappingStoragePrefix) || key.startsWith(erpNumberTargetStoragePrefix)) {
@@ -363,22 +375,12 @@ export default function Home() {
         }
         setFieldNamesByProfile({});
         setCustomFieldsByProfile({});
-        setNotice({ tone: "success", text: "Alle gespeicherten Artikel-Mappings wurden gelöscht." });
-      } else {
-        await clearAllArticleData();
-        clearDemoView();
-        if (includeProjects) {
-          try { await clearSavedProjectData(); }
-          catch {
-            throw new Error("Die Artikel wurden gelöscht. Projekte und Stücklisten konnten nicht gelöscht werden. Du kannst den Vorgang erneut ausführen.");
-          }
-        }
-        setNotice({ tone: "success", text: includeProjects
-          ? "ERP-Artikel, Projekte, Stücklisten und ihre Historie wurden gelöscht."
-          : "Der lokale ERP-Artikelbestand wurde geleert." });
+        completed.push(t("Alle gespeicherten Artikel-Mappings wurden gelöscht."));
       }
+      setNotice({ tone: "success", text: completed.join(" ") });
     } catch (reason) {
-      setNotice({ tone: "error", text: reason instanceof Error ? reason.message : "Das Zurücksetzen ist fehlgeschlagen." });
+      const error = t(reason instanceof Error ? reason.message : "Das Zurücksetzen ist fehlgeschlagen.");
+      setNotice({ tone: "error", text: [...completed, error].join(" ") });
     } finally {
       setResetRevision(revision => revision + 1);
     }

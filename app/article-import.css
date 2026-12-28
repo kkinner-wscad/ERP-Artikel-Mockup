@@ -35,7 +35,9 @@
 .material-status-dialog { width: min(32rem, calc(100vw - 2rem)); }
 .material-status-dialog form { display: grid; gap: .85rem; padding: 1.25rem; }
 .material-status-dialog label { display: grid; gap: .4rem; }
-.material-status-dialog .erp-reset-projects { display: flex; align-items: flex-start; }
+.erp-reset-options { display: grid; gap: .55rem; }
+.material-status-dialog .erp-reset-options label { display: flex; align-items: flex-start; gap: .55rem; }
+.erp-reset-options p { padding-inline-start: 1.55rem; color: var(--muted); }
 .material-status-dialog textarea { width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: 6px; color: inherit; font: inherit; resize: vertical; }
 .material-status-history p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .material-status-history li + li { margin-top: .45rem; }
