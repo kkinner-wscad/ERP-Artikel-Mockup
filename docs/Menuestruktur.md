@@ -48,6 +48,8 @@ Unter **Erstimport aus ELECTRIX → ERP-Testbestand zurücksetzen** leert **ERP-
 
 Unter **Erstimport aus ELECTRIX → Artikel-Mapping sichern** liegen **Mapping als JSON exportieren** und **Mapping aus JSON importieren**. Die Sicherung enthält gespeicherte Zuordnungen aus allen Quellen, angepasste Feldnamen und eigene ERP-Zielfelder je Profil sowie ERP-Nummernziele. Der Import ersetzt Zuordnungen für dieselbe Quelle und ergänzt Einstellungen aus der Datei. Einträge anderer Quellen bleiben erhalten. Zuordnungen werden anhand der ursprünglichen Quelle erkannt. Im API-Modus gehört die Serveradresse dazu.
 
+Unter **Erstimport aus ELECTRIX → Felder zuordnen** hat die feste ERP-Nummer die erste Zuordnungszeile. Ein explizit gewähltes Quellfeld wird je Quelle gespeichert und in der Mapping-Sicherung mitgeführt. Beim API-Import ist ein bereits konfiguriertes ELECTRIX-Zielfeld für die ERP-Nummer der Vorschlag. Die **Importvorschau** zeigt vorhandene ERP-Nummern und kennzeichnet Dubletten sowie Abweichungen von gespeicherten ERP-Nummern als Konflikte. Bei leerem Quellwert wird für einen neuen Artikel eine freie Nummer vergeben.
+
 ## Pflege
 
 Die gemeinsame Reihenfolge steht in [app/erp-profiles.tsx](../app/erp-profiles.tsx), die englischen Bezeichnungen in [app/i18n.ts](../app/i18n.ts). Bei Änderungen an Position, Namen oder Verhalten die Menüstruktur und die betroffenen Stellen in beiden Handbüchern im selben Commit aktualisieren. [Deutsches Benutzerhandbuch](../public/benutzerhandbuch.html) · [English user guide](../public/user-guide.html)

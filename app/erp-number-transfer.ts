@@ -1,5 +1,6 @@
 import { assertSource, databasePath, readInventory, type ApiCall, type ErpArticle, type SourceDatabase } from "./article-import";
 import { articleApi } from "./erp-article-fields";
+import { erpNumberKey } from "./erp-number";
 
 type UserField = { name: string; maxLength?: number };
 
@@ -50,9 +51,10 @@ export async function transferErpNumbers(call: ApiCall, source: SourceDatabase, 
     const value = article.values.identity;
     if (issue) throw new Error("Das ELECTRIX-Zielfeld konnte nicht für alle Artikel geprüft werden.");
     if (typeof value !== "string" || !value.trim()) continue;
-    const numbers = owner.get(value) ?? new Set<string>();
+    const key = erpNumberKey(value);
+    const numbers = owner.get(key) ?? new Set<string>();
     numbers.add(article.sourceNumber);
-    owner.set(value, numbers);
+    owner.set(key, numbers);
   }
 
   const result: TransferResult = { written: 0, unchanged: 0, conflicts: [], failed: [] };
@@ -68,11 +70,13 @@ export async function transferErpNumbers(call: ApiCall, source: SourceDatabase, 
       continue;
     }
     const existing = row.article.values.identity;
-    const numbers = owner.get(erpNumber);
-    if ((existing !== null && existing !== erpNumber && (typeof existing !== "string" || existing.trim())) ||
+    const key = erpNumberKey(erpNumber);
+    const numbers = owner.get(key);
+    const currentKey = typeof existing === "string" ? erpNumberKey(existing) : "";
+    if ((existing != null && typeof existing !== "string") || (currentKey && currentKey !== key) ||
         (numbers && (numbers.size > 1 || !numbers.has(number)))) {
       result.conflicts.push(number);
-    } else if (existing === erpNumber) {
+    } else if (currentKey === key) {
       result.unchanged++;
     } else {
       changes.push({ number, createIfMissing: false, changes: { userFields: { [field]: erpNumber } } });

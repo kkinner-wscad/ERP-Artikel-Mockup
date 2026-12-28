@@ -83,8 +83,9 @@
             </ul>
           </li>
           <li>Under <strong>Map fields</strong>, edit the suggested <strong>ERP target names</strong> on the left. Clear a standard field name to restore its suggestion. To add a field, enter a name and select <strong>Add ERP target field</strong>. In <strong>ELECTRIX source field</strong> on the right, search by name or by a key such as <code>orderNumber</code>. Click a result or use the arrow keys and Enter. Escape closes the list and keeps the current mapping. <strong>Do not import</strong> skips the value.</li>
-          <li>Click <strong>Create import preview</strong>. The preview shows new and identical articles, conflicts, and invalid rows. The comparison uses the ELECTRIX article number as the key and preserves leading zeros.</li>
-          <li>Click <strong>Import &lt;count&gt; new articles</strong> to save the new rows. Identical articles are skipped. For a conflict, the preview shows the difference and the stored article stays as it is.</li>
+          <li>In the first mapping row, select the source field for the fixed ERP number, such as the <code>ERP-ITEM/PART NO</code> user field. For API imports, the mockup suggests the target field already selected under <strong>Send the ERP number to ELECTRIX</strong>. Your own selection applies to each source. For a SQLite file, select the corresponding column. Choose <strong>Assigned automatically</strong> if the source contains no ERP numbers.</li>
+          <li>Select <strong>Create import preview</strong>. Existing ERP numbers are shown with their leading zeros. On import, the ERP assigns a free six-digit number to new articles with a blank source value. The preview flags duplicates in the source, ERP numbers already assigned to another article, and numbers that differ from a saved article's fixed ERP number. Duplicate checks ignore letter case. The ELECTRIX article number is shown separately and is used to match existing articles.</li>
+          <li>Click <strong>Import &lt;count&gt; new articles</strong> to save new rows without conflicts. Saved ERP numbers stay fixed. The import reads ELECTRIX and saves data in the browser.</li>
           <li>For existing articles from the same source, select <strong>Import additional fields for … articles</strong> to fill missing custom field values while preserving saved values and article numbers.</li>
           <li>To add a new user-defined field to existing articles, select <strong>Load source via API</strong>. Create an <strong>ERP target field</strong> if needed and map the new ELECTRIX user field to it. Click <strong>Fill this field only</strong> next to the mapping, then confirm <strong>Import field for … articles</strong>. This fills only missing and empty cells for the selected field in existing articles. If those articles came from a SQLite copy with the same filename, confirm the displayed active database before opening the preview.</li>
         </ol>
@@ -102,7 +103,7 @@
           <li><strong>Clear ERP data</strong> deletes all local demo and live articles. You can also select <strong>ERP projects</strong>, <strong>Project bills of materials and history</strong>, and <strong>Article mapping</strong>. ERP projects include their bills of materials and history. Select everything to start with empty ERP data and the default mapping suggestions. Local numbering starts over for the cleared data. Interface and connection settings are retained.</li>
           <li><strong>Delete all article mappings</strong> removes mappings for every source, custom ERP target fields, customized field names, and ERP number targets. Article values are retained. Reload the source to see the defaults and configure the mapping again.</li>
         </ul>
-        <p>Both actions apply to the current browser. ERP numbers already sent to ELECTRIX stay there. After a fresh import, an ERP number that was assigned differently may be reported as a conflict during transfer.</p>
+        <p>Both actions apply to the current browser. ERP numbers already sent to ELECTRIX stay there and can be recovered in a fresh import by mapping the corresponding source field.</p>
       </section>
 
       <section id="artikel">
@@ -120,7 +121,7 @@
           <li>Click a column header once to sort in ascending order, then click again for descending order.</li>
           <li>Open <strong>Customize columns</strong> to select visible columns and move them up or down with the arrow buttons. The dialog includes custom ERP fields and additional standard fields such as <strong>Order number</strong> and <strong>List price</strong>. The ERP article number stays visible so you can open a record. <strong>Apply</strong> saves visibility and order per profile and view. <strong>Restore defaults</strong> resets the selection and order in the dialog.</li>
           <li>You can also drag a visible column header or focus it and press <kbd>Alt</kbd> + <kbd>←</kbd> or <kbd>Alt</kbd> + <kbd>→</kbd> to move it.</li>
-          <li>Select the ERP number to open the details. The ELECTRIX article number is shown separately. The mockup assigns demo article numbers starting at <code>100001</code> and imported article numbers starting at <code>200001</code>.</li>
+          <li>Select the ERP number to open the details. The ELECTRIX article number is shown separately. The mockup assigns demo article numbers starting at <code>100001</code> and numbers for imports without an existing ERP number starting at <code>200001</code>.</li>
         </ul>
       </section>
 

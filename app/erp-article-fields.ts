@@ -55,7 +55,9 @@ export function articleMapping(mode: ImportMode, address: string, article: ErpAr
   const liveMapping = savedArticleMapping(mode, address, target);
   const baseline = article.sourceDetails?.article || (fileMapping && !liveMapping)
     ? { ...sqliteMapping, ...fileMapping } : defaultMapping;
-  return { ...baseline, ...article.sourceMapping, ...liveMapping };
+  const mapping = { ...baseline, ...article.sourceMapping, ...liveMapping };
+  delete mapping.erpNumber;
+  return mapping;
 }
 
 function writePath(source: string, userFields: Map<string, FieldType>) {

@@ -83,8 +83,9 @@
             </ul>
           </li>
           <li>Unter <strong>Felder zuordnen</strong> kannst du die vorgeschlagenen <strong>ERP-Zielfeldnamen</strong> überschreiben. Ein leeres Namensfeld setzt bei Standardfeldern den Vorschlag wieder ein. Für weitere Felder einen Namen eingeben und <strong>ERP-Zielfeld hinzufügen</strong> wählen. Rechts in <strong>ELECTRIX-Quellfeld</strong> nach einem Namen oder technischen Schlüssel wie <code>orderNumber</code> suchen. Den Treffer per Klick oder mit Pfeiltasten und Enter auswählen. Escape schließt die Liste und behält die bisherige Zuordnung. <strong>Nicht übernehmen</strong> lässt den Wert aus.</li>
-          <li><strong>Importvorschau erstellen</strong>. Sie zeigt neue und identische Artikel, Konflikte sowie fehlerhafte Zeilen. Die ELECTRIX-Artikelnummer dient beim Vergleich als Schlüssel und behält führende Nullen.</li>
-          <li><strong>Neue Artikel übernehmen</strong> speichert nur neue Zeilen. Ein identischer Artikel wird übersprungen. Bei einem Konflikt zeigt die Vorschau die Abweichung und der gespeicherte Artikel bleibt bestehen.</li>
+          <li>Ordne in der ersten Zeile der Feldzuordnung das Quellfeld für die feste ERP-Nummer zu, etwa das Benutzerfeld <code>ERP-ITEM/PART NO</code>. Beim API-Import schlägt das Mockup ein bereits unter <strong>ERP-Nummer an ELECTRIX übergeben</strong> gewähltes Zielfeld vor. Deine eigene Auswahl gilt je Quelle. Bei einer SQLite-Datei wählst du die entsprechende Spalte. Wähle <strong>Automatisch vergeben</strong>, wenn die Quelle keine ERP-Nummern enthält.</li>
+          <li><strong>Importvorschau erstellen</strong>. Vorhandene ERP-Nummern werden mit führenden Nullen angezeigt. Für neue Artikel mit leerem Quellfeld vergibt das ERP beim Import eine freie sechsstellige Nummer. Die Vorschau meldet Dubletten in der Quelle, bereits anderweitig vergebene ERP-Nummern und Abweichungen von einer bereits gespeicherten ERP-Nummer. Beim Dublettenvergleich wird die Groß- und Kleinschreibung ignoriert. Die ELECTRIX-Artikelnummer bleibt separat sichtbar und dient zur Wiedererkennung bestehender Artikel.</li>
+          <li><strong>Neue Artikel übernehmen</strong> speichert die neuen Zeilen ohne Konflikte. Bereits gespeicherte ERP-Nummern bleiben fest. Der Import liest ELECTRIX und speichert im Browser.</li>
           <li>Für bereits importierte Artikel aus derselben Quelle kannst du <strong>Zusätzliche Felder bei … Artikeln übernehmen</strong> wählen. Das ergänzt fehlende Werte eigener Felder und bewahrt gespeicherte Werte sowie Artikelnummern.</li>
           <li>Um ein neues Benutzerfeld zu ergänzen, lade die aktuelle Quelle über <strong>Quelle über API laden</strong>. Lege bei Bedarf ein <strong>ERP-Zielfeld</strong> an und ordne ihm das neue ELECTRIX-Benutzerfeld zu. Klicke neben dieser Zuordnung auf <strong>Nur dieses Feld ergänzen</strong> und bestätige anschließend <strong>Feld bei … Artikeln übernehmen</strong>. Die Aktion befüllt nur fehlende und leere Werte dieses Felds bei bestehenden Artikeln. Wenn die Artikel aus einer SQLite-Kopie mit demselben Dateinamen stammen, kannst du vor der Vorschau die angezeigte aktive Datenbank bestätigen.</li>
         </ol>
@@ -102,7 +103,7 @@
           <li><strong>ERP-Bestand leeren</strong> löscht alle lokalen Artikel aus Demo und Live. Zusätzlich kannst du <strong>ERP-Projekte</strong>, <strong>Projektstücklisten und Historie</strong> sowie <strong>Artikel-Mapping</strong> auswählen. ERP-Projekte schließen ihre Stücklisten und deren Historie ein. Mit allen Häkchen startest du mit einem leeren ERP-Datenbestand und den Standardvorschlägen fürs Mapping. Die lokalen Nummernkreise beginnen für die geleerten Bestände erneut. Oberflächen- und Verbindungseinstellungen bleiben erhalten.</li>
           <li><strong>Alle Artikel-Mappings löschen</strong> entfernt die Zuordnungen aller Quellen, eigene ERP-Zielfelder, angepasste Feldnamen und die Zielfelder für ERP-Nummern. Die Artikelwerte bleiben erhalten. Lade die Quelle erneut, um die Standardvorschläge zu sehen und das Mapping neu zu beginnen.</li>
         </ul>
-        <p>Beide Aktionen wirken nur im aktuellen Browser. Bereits an ELECTRIX übertragene ERP-Nummern bleiben dort erhalten. Nach einem Neuimport kann eine abweichend vergebene ERP-Nummer bei der Übertragung als Konflikt erscheinen.</p>
+        <p>Beide Aktionen wirken nur im aktuellen Browser. Bereits an ELECTRIX übertragene ERP-Nummern bleiben dort erhalten und können über das passende Quellfeld beim Neuimport wieder übernommen werden.</p>
       </section>
 
       <section id="artikel">
@@ -120,7 +121,7 @@
           <li>Einen angezeigten Spaltenkopf einmal für aufsteigende und erneut für absteigende Sortierung anklicken.</li>
           <li>Unter <strong>Spalten anpassen</strong> wählst du die sichtbaren Spalten und verschiebst sie mit den Pfeiltasten im Dialog nach oben oder unten. Dazu gehören eigene ERP-Felder und zusätzliche Standardfelder wie <strong>Bestellnummer</strong> und <strong>Listenpreis</strong>. Die ERP-Artikelnummer bleibt zum Öffnen der Artikel sichtbar. Mit <strong>Anwenden</strong> speicherst du Sichtbarkeit und Reihenfolge je Profil und Ansicht. <strong>Standard wiederherstellen</strong> setzt die Auswahl und Reihenfolge im Dialog zurück.</li>
           <li>Sichtbare Spalten lassen sich auch direkt am Spaltenkopf ziehen oder mit <kbd>Alt</kbd> + <kbd>←</kbd> bzw. <kbd>Alt</kbd> + <kbd>→</kbd> verschieben.</li>
-          <li>Die ERP-Nummer öffnet die Details. Die ELECTRIX-Artikelnummer bleibt separat sichtbar. Das Mockup vergibt Nummern für Demo-Artikel ab <code>100001</code> und für importierte Artikel ab <code>200001</code>.</li>
+          <li>Die ERP-Nummer öffnet die Details. Die ELECTRIX-Artikelnummer bleibt separat sichtbar. Das Mockup vergibt Nummern für Demo-Artikel ab <code>100001</code> und beim Import ohne vorhandene ERP-Nummer ab <code>200001</code>.</li>
         </ul>
       </section>
 

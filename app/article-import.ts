@@ -1,4 +1,4 @@
-import { formatErpNumber, importNumberStart } from "./erp-number";
+import { erpNumberKey, formatErpNumber, importNumberStart, readErpNumber } from "./erp-number";
 import { categoryNameFields, electrixCategoryName, isCategoryNameField } from "./electrix-categories";
 import partDatabaseSpec from "../public/wscad-part-database.openapi.json";
 
@@ -29,10 +29,11 @@ export type SourceArticle = {
 export type ErpArticle = SourceArticle & { erpNumber: string };
 // Keep the existing primary key so an upgrade preserves earlier imports and their source numbers.
 type StoredArticle = Omit<ErpArticle, "sourceNumber"> & { number: string };
-export type ImportCandidate = { article: SourceArticle; issue?: string; warnings?: string[] };
+export type ImportCandidate = { article: SourceArticle; requestedErpNumber?: string; issue?: string; warnings?: string[] };
 export type ImportRow = ImportCandidate & {
   status: "new" | "existing" | "conflict" | "invalid";
   erpNumber?: string;
+  numberConflict?: { text: string; params?: Record<string, string> };
   differences: { field: string; current: ImportValue | undefined; incoming: ImportValue }[];
   detailChanges?: string[];
   additionalValues?: Record<string, ImportValue>;
@@ -224,7 +225,7 @@ async function readPages(call: ApiCall, route: string, signal?: AbortSignal) {
   return items;
 }
 
-function readValue(part: JsonObject, key: string, manufacturers: Map<number, string>, language: "de" | "en"): ImportValue {
+function readValue(part: JsonObject, key: string, manufacturers: Map<number, string>, language: "de" | "en") {
   if (isCategoryNameField(key)) return electrixCategoryName(key, part.categoryId, part.subCategoryId, language);
   let value: unknown;
   if (key === "manufacturerName") {
@@ -247,6 +248,10 @@ function readValue(part: JsonObject, key: string, manufacturers: Map<number, str
       return current.map(row => object(row)[segment] ?? null);
     }, part);
   }
+  return value;
+}
+
+function importValue(value: unknown, key: string): ImportValue {
   if (value == null) return null;
   if (typeof value === "string" || typeof value === "boolean" ||
       (typeof value === "number" && Number.isFinite(value))) return value;
@@ -315,7 +320,8 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
   const items = selectedNumbers ? numbers.filter(number => selectedNumbers.has(number)) : numbers;
 
   const manufacturers = new Map<number, string>();
-  const mappedFields = Object.entries(mapping).filter(([, key]) => key);
+  const { erpNumber: numberField, ...sourceMapping } = mapping;
+  const mappedFields = Object.entries(sourceMapping).filter(([, key]) => key);
   if (items.length && Object.values(mapping).includes("manufacturerName")) {
     progress("Hersteller werden geladen …");
     for (const entry of await readPages(call, "/manufacturers")) {
@@ -331,20 +337,22 @@ export async function readInventory(call: ApiCall, source: SourceDatabase, mappi
     await assertSource(call, source);
     const found = await readArticleDetails(call, numbers);
     for (const number of numbers) {
-      const article: SourceArticle = { sourceNumber: number, values: {}, source, sourceMapping: mapping };
+      const article: SourceArticle = { sourceNumber: number, values: {}, source, sourceMapping };
       const part = found.get(number);
+      let requestedErpNumber: string | undefined;
       try {
         if (!part) throw new Error("ELECTRIX hat zu dieser Nummer keine Artikeldetails geliefert.");
+        if (numberField) requestedErpNumber = readErpNumber(readValue(part, numberField, manufacturers, language));
         for (const [target, key] of mappedFields) {
-          const value = readValue(part, key, manufacturers, language);
+          const value = importValue(readValue(part, key, manufacturers, language), key);
           if (target === "listPrice" && value !== null && typeof value !== "number") {
             throw new Error("Der zugeordnete Wert für Listenpreis ist keine Zahl.");
           }
           article.values[target] = value;
         }
-        rows.push({ article });
+        rows.push({ article, requestedErpNumber });
       } catch (error) {
-        rows.push({ article, issue: error instanceof Error ? error.message : "Artikel konnte nicht zugeordnet werden." });
+        rows.push({ article, requestedErpNumber, issue: error instanceof Error ? error.message : "Artikel konnte nicht zugeordnet werden." });
       }
     }
   }
@@ -369,13 +377,39 @@ export function needsAdditionalValue(values: ErpArticle["values"], key: string, 
   return !Object.hasOwn(values, key) || (supplement?.key === key && (values[key] === null || values[key] === ""));
 }
 
-export function previewImport(inventory: ImportCandidate[], existing: ErpArticle[], supplement?: FieldSupplement): ImportRow[] {
+export function previewImport(inventory: ImportCandidate[], existing: ErpArticle[], supplement?: FieldSupplement,
+  reservedNumbers: readonly string[] = []): ImportRow[] {
   const stored = new Map(existing.map(article => [article.sourceNumber, article]));
-  return inventory.map(candidate => {
-    const { article, issue } = candidate;
-    if (issue) return { ...candidate, differences: [], status: "invalid" };
+  const storedNumbers = new Map(existing.map(article => [erpNumberKey(article.erpNumber), article.sourceNumber]));
+  const reserved = new Set(reservedNumbers.map(erpNumberKey));
+  const sourceCounts = new Map<string, number>();
+  for (const { requestedErpNumber } of inventory) {
+    if (!requestedErpNumber) continue;
+    const key = erpNumberKey(requestedErpNumber);
+    sourceCounts.set(key, (sourceCounts.get(key) ?? 0) + 1);
+  }
+  return inventory.map(({ article, requestedErpNumber, issue, warnings }) => {
+    const candidate = { article, requestedErpNumber, issue, warnings };
     const previous = stored.get(article.sourceNumber);
-    if (!previous) return { ...candidate, differences: [], status: "new" };
+    if (requestedErpNumber) {
+      const key = erpNumberKey(requestedErpNumber);
+      const owner = storedNumbers.get(key);
+      const conflict = { ...candidate, erpNumber: requestedErpNumber, differences: [], status: "conflict" as const };
+      if ((sourceCounts.get(key) ?? 0) > 1) return {
+        ...conflict, numberConflict: { text: "Diese ERP-Nummer kommt in der Quelle mehrfach vor." },
+      };
+      if (owner !== undefined && owner !== article.sourceNumber) return {
+        ...conflict, numberConflict: { text: "Diese ERP-Nummer gehört bereits zum ELECTRIX-Artikel {number}.", params: { number: owner } },
+      };
+      if (!previous && reserved.has(key)) return {
+        ...conflict, numberConflict: { text: "Diese ERP-Nummer ist im ERP-Bestand bereits vergeben." },
+      };
+      if (previous && erpNumberKey(previous.erpNumber) !== key) return {
+        ...conflict, numberConflict: { text: "Dieser Artikel hat bereits die feste ERP-Nummer {number}.", params: { number: previous.erpNumber } },
+      };
+    }
+    if (issue) return { ...candidate, erpNumber: requestedErpNumber, differences: [], status: "invalid" };
+    if (!previous) return { ...candidate, erpNumber: requestedErpNumber, differences: [], status: "new" };
     const canAddFields = canSupplementArticle(previous, article.source, supplement);
     const valuesToAdd = Object.entries(article.values).filter(([field, value]) =>
       canAddFields && (supplement ? field === supplement.key : isCustomTargetKey(field)) &&
@@ -507,7 +541,11 @@ export async function readErpArticles(mode: ImportMode): Promise<ErpArticle[]> {
   } finally { db.close(); }
 }
 
-export async function saveNewArticles(mode: ImportMode, articles: SourceArticle[]) {
+export async function saveNewArticles(mode: ImportMode, articles: (SourceArticle & { requestedErpNumber?: string })[],
+  { reservedNumbers = [], unavailableForAllocation = [] }: {
+    reservedNumbers?: readonly string[];
+    unavailableForAllocation?: readonly string[];
+  } = {}) {
   const db = await openStore();
   try {
     return await new Promise<ErpArticle[]>((resolve, reject) => {
@@ -519,12 +557,30 @@ export async function saveNewArticles(mode: ImportMode, articles: SourceArticle[
         ? "Der ERP-Bestand wurde zwischenzeitlich geändert. Bitte die Vorschau neu erstellen."
         : "Der Import konnte nicht im lokalen ERP-Testbestand gespeichert werden."));
       const store = transaction.objectStore(mode);
-      const latest = store.index("erpNumber").openKeyCursor(null, "prev");
-      latest.onsuccess = () => {
-        let next = latest.result ? Number(latest.result.key) + 1 : importNumberStart;
+      const used = new Set(reservedNumbers.map(erpNumberKey));
+      const scan = store.index("erpNumber").openKeyCursor();
+      scan.onsuccess = () => {
+        const cursor = scan.result;
+        if (cursor) {
+          used.add(erpNumberKey(String(cursor.key)));
+          cursor.continue();
+          return;
+        }
         try {
-          for (const { sourceNumber, ...article } of articles) {
-            const erpNumber = formatErpNumber(next++);
+          for (const { requestedErpNumber } of articles) {
+            if (!requestedErpNumber) continue;
+            const key = erpNumberKey(requestedErpNumber);
+            if (used.has(key)) throw new Error("Der ERP-Bestand wurde zwischenzeitlich geändert. Bitte die Vorschau neu erstellen.");
+            used.add(key);
+          }
+          for (const number of unavailableForAllocation) used.add(erpNumberKey(number));
+          let next = importNumberStart;
+          function allocate() {
+            while (used.has(String(next))) next++;
+            return formatErpNumber(next++);
+          }
+          for (const { sourceNumber, requestedErpNumber, ...article } of articles) {
+            const erpNumber = requestedErpNumber ?? allocate();
             store.add({ ...article, erpNumber, number: sourceNumber } satisfies StoredArticle);
             saved.push({ ...article, erpNumber, sourceNumber });
           }

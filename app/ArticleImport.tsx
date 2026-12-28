@@ -191,11 +191,12 @@ function normalizeFieldSearch(text: string) {
   return text.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "");
 }
 
-function SourceFieldPicker({ targetName, fields, value, disabled, onSelect }: {
+function SourceFieldPicker({ targetName, fields, value, disabled, emptyLabel = "Nicht übernehmen", onSelect }: {
   targetName: string;
   fields: SourceField[];
   value: string;
   disabled: boolean;
+  emptyLabel?: string;
   onSelect: (key: string) => void;
 }) {
   const { t } = useLanguage();
@@ -203,14 +204,14 @@ function SourceFieldPicker({ targetName, fields, value, disabled, onSelect }: {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(-1);
-  const options = [{ key: "", text: t("Nicht übernehmen"), search: t("Nicht übernehmen") },
+  const options = [{ key: "", text: t(emptyLabel), search: t(emptyLabel) },
     ...fields.map(field => {
       const [name, ...qualifiers] = field.label.split(" · ");
       const localized = [t(name), ...qualifiers].join(" · ");
       const text = localized === field.key ? localized : `${localized} (${field.key})`;
       return { key: field.key, text, search: text + " " + field.label };
     })];
-  const selected = options.find(option => option.key === value) ?? options[0];
+  const selected = options.find(option => option.key === value);
   const terms = normalizeFieldSearch(query ?? "").trim().split(/\s+/).filter(Boolean);
   const matches = options.filter(option => {
     const searchable = normalizeFieldSearch(option.search);
@@ -234,7 +235,7 @@ function SourceFieldPicker({ targetName, fields, value, disabled, onSelect }: {
       aria-label={t("ELECTRIX-Quellfeld für {field}", { field: targetName })}
       aria-expanded={open} aria-controls={open ? listId : undefined} aria-autocomplete="list"
       aria-activedescendant={highlighted ? listId + "-" + active : undefined}
-      placeholder={t("ELECTRIX-Quellfeld suchen …")} value={open ? query : selected.text}
+      placeholder={t("ELECTRIX-Quellfeld suchen …")} value={open ? query : selected?.text ?? t("{field} · Feld nicht verfügbar", { field: value })}
       onFocus={() => setQuery("")} onBlur={close}
       onClick={() => { if (!open) setQuery(""); }}
       onChange={event => { setQuery(event.currentTarget.value); setActive(-1); }}
@@ -273,13 +274,14 @@ function SourceFieldPicker({ targetName, fields, value, disabled, onSelect }: {
   </div>;
 }
 
-export default function ArticleImport({ mode, address, callApi, profile, fieldNames, customFields, onRenameField, onSaveCustomField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled, onReset, onExportMapping, onImportMapping }: {
+export default function ArticleImport({ mode, address, callApi, profile, fieldNames, customFields, demoNumbers, onRenameField, onSaveCustomField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled, onReset, onExportMapping, onImportMapping }: {
   mode: ImportMode;
   address: string;
   callApi: ApiCall;
   profile: ErpProfile;
   fieldNames: TargetFieldNames;
   customFields: CustomTargetField[];
+  demoNumbers: readonly string[];
   onRenameField: (key: TargetFieldKey, name: string) => void;
   onSaveCustomField: (field: CustomTargetField) => void;
   onSettings: () => void;
@@ -333,6 +335,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     articles.some(article => isUnlinkedSqliteCopy(article, source.database)));
   const numberTargetFields = erpNumberTargetFields(source?.userFields);
   const validNumberTarget = numberTargetFields.some(field => field.name === numberTarget);
+  const numberSource = mapping.erpNumber ?? (numberTarget ? "user:" + numberTarget : "");
+  const reservedNumbers = mode === "mock" ? demoNumbers : [];
   const eligibleNumbers = source && mode === "live" && !fileSource
     ? articles.filter(article => canSupplementArticle(article, source.database, { key: "erpNumber", allowSqliteCopy: confirmedCopy })) : [];
 
@@ -417,6 +421,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     try {
       saveErpNumberTarget(address, source.database, field);
       setNumberTarget(field);
+      if (mapping.erpNumber === undefined) clearPreview();
     } catch (error) {
       setMessage({ text: errorMessage(error), error: true });
     }
@@ -446,6 +451,12 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
       const supplement = field ? { key: field, allowSqliteCopy: canConfirmCopy && confirmedCopy } : undefined;
       const activeMapping: Mapping = field ? { [field]: mappedSource(field) } :
         Object.fromEntries([...targetFields, ...customFields].map(({ key }) => [key, mappedSource(key)]));
+      if (!field && numberSource) {
+        if (!source.fields.some(item => item.key === numberSource)) {
+          throw new Error("Das zugeordnete ELECTRIX-Quellfeld für die ERP-Nummer ist nicht verfügbar. Wähle im Mapping ein verfügbares Feld oder die automatische Nummernvergabe.");
+        }
+        activeMapping.erpNumber = numberSource;
+      }
       const existing = await readErpArticles(mode);
       const selectedNumbers = supplement ? new Set(existing.filter(article =>
         canSupplementArticle(article, source.database, supplement) && needsAdditionalValue(article.values, supplement.key, supplement))
@@ -456,7 +467,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
         : await readInventory(call, source.database, activeMapping, (text, params) => setBusy({ text, params }), language, selectedNumbers);
       setArticles(existing);
       setFieldPreview(supplement ?? null);
-      setRows(previewImport(inventory, existing, supplement));
+      setRows(previewImport(inventory, existing, supplement, reservedNumbers));
     } catch (error) {
       setMessage({ text: errorMessage(error), error: true });
     } finally { setBusy(null); }
@@ -471,7 +482,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
       const count = await fillAdditionalFields(mode, fieldUpdates, fieldPreview ?? undefined);
       const existing = await readErpArticles(mode);
       setArticles(existing);
-      setRows(rows => rows && previewImport(rows, existing, fieldPreview ?? undefined));
+      setRows(rows => rows && previewImport(rows, existing, fieldPreview ?? undefined, reservedNumbers));
       setMessage(fieldPreview
         ? { text: "Feld {field} bei {count} Artikeln ergänzt.", params: { field: label(fieldPreview.key), count } }
         : { text: "Zusätzliche Felder bei {count} Artikeln ergänzt.", params: { count } });
@@ -482,14 +493,18 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
 
   async function importNew() {
     if (!source || !rows) return;
-    const incoming = rows.filter(row => row.status === "new").map(row => row.article);
+    const incoming = rows.filter(row => row.status === "new")
+      .map(({ article, requestedErpNumber }) => ({ ...article, requestedErpNumber }));
     if (!incoming.length) return;
     setMessage(null);
     setBusy({ text: "Quelle wird vor der Übernahme erneut geprüft …" });
     let saved: ErpArticle[];
     try {
       if (!fileSource) await assertSource(call, source.database);
-      saved = await saveNewArticles(mode, incoming);
+      saved = await saveNewArticles(mode, incoming, {
+        reservedNumbers,
+        unavailableForAllocation: rows.flatMap(row => row.requestedErpNumber ? [row.requestedErpNumber] : []),
+      });
     } catch (error) {
       clearPreview();
       setMessage({ text: errorMessage(error), error: true });
@@ -498,7 +513,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
     }
     const updated = [...articles, ...saved].sort((a, b) => a.erpNumber.localeCompare(b.erpNumber));
     setArticles(updated);
-    if (fieldUpdates.length) setRows(previewImport(rows, updated));
+    if (fieldUpdates.length || counts.conflict || counts.invalid) setRows(previewImport(rows, updated, undefined, reservedNumbers));
     else clearPreview();
     setMessage({ text: "{count} Artikel in den lokalen ERP-Testbestand übernommen.", params: { count: saved.length } });
     setBusy(null);
@@ -613,11 +628,16 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
 
       {source && <article className="panel import-section">
         <h3>{t("Felder zuordnen")}</h3>
-        <p>{t("Das ERP vergibt bei der Übernahme eine sechsstellige Nummer. Die ELECTRIX-Artikelnummer bleibt separat erhalten.")}</p>
+        <p>{t("Eine vorhandene Nummer aus dem zugeordneten Quellfeld wird als feste ERP-Nummer übernommen. Bei leerem Feld vergibt das ERP eine neue sechsstellige Nummer.")}</p>
         <p>{t("Ändere die ERP-Zielfeldnamen links. Leere den Namen eines Standardfelds, um den Vorschlag wiederherzustellen.")}</p>
         <table className="import-mapping">
           <thead><tr><th scope="col">{t("ERP-Zielfeld")}</th><th scope="col">{t("ELECTRIX-Quellfeld")}</th></tr></thead>
           <tbody>
+            <tr>
+              <th scope="row">{label("erpNumber")}</th>
+              <td><SourceFieldPicker targetName={label("erpNumber")} value={numberSource} disabled={Boolean(busy)}
+                fields={source.fields} emptyLabel="Automatisch vergeben" onSelect={value => changeMapping("erpNumber", value)} /></td>
+            </tr>
             {[...standardTargetKeys.filter(key => key !== "erpNumber"), ...customFields.map(field => field.key)].map(key => (
               <tr key={key}><td>{isCustomTargetKey(key)
                 ? <TargetFieldName suggestion={label(key)} disabled={Boolean(busy)} onSave={name => { if (name) renameCustomField(name, key); }} />
@@ -667,7 +687,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
         {fieldPreview
           ? <p>{t("Nur fehlende oder leere Werte dieses Feldes werden in vorhandenen ERP-Artikeln ergänzt.")}</p>
           : <p>{t("{new} neu · {existing} identisch · {conflict} Konflikte · {invalid} fehlerhaft.", counts)}
-              {counts.conflict > 0 && " " + t("Bei Konflikten bleibt der vorhandene ERP-Artikel bestehen.")}</p>}
+              {counts.conflict > 0 && " " + t("Beim Import neuer Artikel werden Zeilen mit Konflikten übersprungen.")}</p>}
         {fieldUpdates.length > 0 && <p>{t("Zusätzliche Felder werden beim Ergänzen nur mit fehlenden Werten aus derselben Quelle befüllt.")}</p>}
         <div className="import-table-scroll">
           <table>
@@ -676,7 +696,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
               <th scope="row">{row.article.sourceNumber}</th>
               <td>{row.erpNumber ?? (row.status === "new" ? t("Bei Übernahme") : "–")}</td>
               <td>{t(fieldPreview ? "Feld ergänzen" : statuses[row.status])}</td><td>
-                {!fieldPreview && ((row.issue && t(row.issue)) || (row.differences.length || row.detailChanges?.length ? (
+                {!fieldPreview && ((row.numberConflict && t(row.numberConflict.text, row.numberConflict.params)) ||
+                  (row.issue && t(row.issue)) || (row.differences.length || row.detailChanges?.length ? (
                   <ul className="import-differences">{row.differences.map(change => (
                     <li key={change.field}>{label(change.field)}: ERP {formatValue(change.current, t)} · ELECTRIX {formatValue(change.incoming, t)}</li>
                   ))}{row.detailChanges?.map(section => <li key={section}>{t(sqliteDetailLabels[section] ?? section)}</li>)}</ul>

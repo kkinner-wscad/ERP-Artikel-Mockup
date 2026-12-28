@@ -16,8 +16,8 @@ import QaWorkspace from "./QaWorkspace";
 import type { QaResponse } from "./qa-trace";
 import { useQaTrace } from "./use-qa-trace";
 import TerminologyHelp from "./TerminologyHelp";
-import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
-import { articleMappingStoragePrefix, clearAllArticleData, clearDemoArticleData, clearStoredArticleMappings, wereDemoArticlesCleared } from "./article-import";
+import { demoNumberStart, erpNumberKey, formatErpNumber, importNumberStart } from "./erp-number";
+import { articleMappingStoragePrefix, clearAllArticleData, clearDemoArticleData, clearStoredArticleMappings, readErpArticles, wereDemoArticlesCleared } from "./article-import";
 import { erpNumberTargetStoragePrefix } from "./erp-number-transfer";
 import { captureMappingBackup, customFieldsStorageKey, fieldNamesStorageKey, restoreMappingBackup,
   type ArticleMappingBackup } from "./article-mapping-backup";
@@ -41,8 +41,9 @@ const plannedEndpoints = ([
   ["POST", "/api/v1/parts/replacements/execute", "Artikelersetzung ausführen"],
 ] as const).map(([method, path, summary]): ApiEndpoint => ({ method, path, summary, tag: "Parts-Erweiterung", contract: "Geplant" }));
 
-function nextDemoErpNumber(parts: Part[]) {
-  const next = parts.reduce((max, part) => Math.max(max, Number(part.erpNumber)), demoNumberStart - 1) + 1;
+function nextDemoErpNumber(parts: Part[], reservedNumbers: Set<string>) {
+  let next = parts.reduce((max, part) => Math.max(max, Number(part.erpNumber)), demoNumberStart - 1) + 1;
+  while (reservedNumbers.has(String(next))) next++;
   if (next >= importNumberStart) throw new Error("Der ERP-Nummernkreis ist ausgeschöpft.");
   return formatErpNumber(next);
 }
@@ -218,7 +219,7 @@ export default function Home() {
     setNotice(null);
   }
 
-  function runDemoArticle(request: ReturnType<typeof articleRequest>, mode: DirectMode) {
+  async function runDemoArticle(request: ReturnType<typeof articleRequest>, mode: DirectMode) {
     const sameNumber = (part: Part) => part.partNumber.trim().toLowerCase() === request.number.toLowerCase();
     const existing = parts.find(sameNumber);
     const responseFor = (httpStatus: number, data: unknown) => ({ httpStatus, payload: { ok: httpStatus < 400, status: httpStatus, data } });
@@ -227,7 +228,8 @@ export default function Home() {
 
     const changes = request.changes;
     const manufacturer = demoManufacturers.find(item => item.id === changes.manufacturerId);
-    const current = existing ?? { id: Date.now(), partNumber: request.number, erpNumber: nextDemoErpNumber(parts), name: "",
+    const knownNumbers = existing ? new Set<string>() : new Set((await readErpArticles("mock")).map(article => erpNumberKey(article.erpNumber)));
+    const current = existing ?? { id: Date.now(), partNumber: request.number, erpNumber: nextDemoErpNumber(parts, knownNumbers), name: "",
       manufacturer: "", category: "Ohne Klassifikation", price: 0, currency: "EUR", revision: "A", status: "Freigabe ausstehend" as const, changedAt: "Gerade eben" };
     const saved: Part = mode === "check" ? current : {
       ...current, name: changes.description1 ?? current.name, description2: changes.description2 ?? current.description2,
@@ -251,7 +253,7 @@ export default function Home() {
     try {
       const request = articleRequest(directMode, directForm);
       const { method, path, body, number } = request;
-      const result = environment === "mock" ? runDemoArticle(request, directMode) : await callWscad(path, method, body);
+      const result = environment === "mock" ? await runDemoArticle(request, directMode) : await callWscad(path, method, body);
       setDirectResponse(JSON.stringify({ requested: { method, path, body }, response: result }, null, 2));
       const status = result.httpStatus;
       const problem = (result.payload as { data?: { code?: string } } | null)?.data?.code;
@@ -418,6 +420,7 @@ export default function Home() {
         endpointCount={apiEndpoints.filter(endpoint => endpoint.contract === "Vorhanden").length} />}
       {view === "import" && <ArticleImport key={`${environment}:${baseUrl}:${resetRevision}`} mode={environment} address={baseUrl}
         callApi={callWscad} profile={profile} fieldNames={fieldNames} customFields={customFields} onRenameField={renameField} onSaveCustomField={saveCustomField}
+        demoNumbers={environment === "mock" ? parts.map(part => part.erpNumber) : []}
         onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
         demoCleanupDisabled={!demoReady || directBusy} onReset={resetErp}
         onExportMapping={() => captureMappingBackup(localStorage, fieldNamesByProfile, customFieldsByProfile)}

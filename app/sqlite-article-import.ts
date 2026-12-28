@@ -1,6 +1,7 @@
 import type { Database } from "sql.js";
 import type { ImportCandidate, ImportValue, Mapping, SourceDatabase, SourceDetails, SourceField } from "./article-import";
 import { categoryNameFields, electrixCategoryName, isCategoryNameField } from "./electrix-categories";
+import { readErpNumber } from "./erp-number";
 
 type Row = Record<string, ImportValue>;
 
@@ -160,22 +161,32 @@ export function readSqliteSource(db: Database, name: string): SqliteSource {
 }
 
 export function mapSqliteInventory(source: SqliteSource, mapping: Mapping, language: "de" | "en" = "de"): ImportCandidate[] {
-  const mappedFields = Object.entries(mapping).filter(([, key]) => key);
+  const { erpNumber: numberField, ...sourceMapping } = mapping;
+  const mappedFields = Object.entries(sourceMapping).filter(([, key]) => key);
   return source.articles.map(({ number, fields, details, warnings }) => {
-    const values = Object.fromEntries(mappedFields.map(([field, key]) => {
-      if (key === "artNumber") return [field, number];
-      if (isCategoryNameField(key)) return [field, electrixCategoryName(key, fields.artCategory, fields.artSubCategory, language)];
+    function sourceValue(key: string) {
+      if (key === "artNumber") return number;
+      if (isCategoryNameField(key)) return electrixCategoryName(key, fields.artCategory, fields.artSubCategory, language);
       if (cabinetDimensions.includes(key) && !Object.hasOwn(fields, key)) {
         const cabinet = details.articleCabinet ?? [];
-        return [field, cabinet.length > 1 ? JSON.stringify(cabinet.map(row => row[key] ?? null)) : cabinet[0]?.[key] ?? null];
+        return cabinet.length > 1 ? cabinet.map(row => row[key] ?? null) : cabinet[0]?.[key] ?? null;
       }
-      if (!key.startsWith("details:")) return [field, fields[key] ?? null];
-      const records = details[key.slice(8)];
-      return [field, records ? JSON.stringify(records) : null];
+      return key.startsWith("details:") ? details[key.slice(8)] ?? null : fields[key] ?? null;
+    }
+
+    const values = Object.fromEntries(mappedFields.map(([field, key]) => {
+      const value = sourceValue(key);
+      return [field, value !== null && typeof value === "object" ? JSON.stringify(value) : value];
     }));
-    const article = { sourceNumber: number, values, source: source.database, sourceDetails: details, sourceMapping: mapping };
+    const article = { sourceNumber: number, values, source: source.database, sourceDetails: details, sourceMapping };
+    let requestedErpNumber: string | undefined;
+    try {
+      if (numberField) requestedErpNumber = readErpNumber(sourceValue(numberField));
+    } catch (error) {
+      return { article, issue: (error as Error).message, warnings };
+    }
     const issue = values.listPrice != null && typeof values.listPrice !== "number"
       ? "Der zugeordnete Wert für Listenpreis ist keine Zahl." : undefined;
-    return { article, issue, warnings };
+    return { article, requestedErpNumber, issue, warnings };
   });
 }
