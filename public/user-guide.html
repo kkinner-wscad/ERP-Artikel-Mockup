@@ -30,6 +30,7 @@
         <li><a href="#stuecklisten">Project bills of materials</a></li>
         <li><a href="#verlauf">Versions and status</a></li>
         <li><a href="#direkt">Direct article operations</a></li>
+        <li><a href="#hersteller">Manufacturer Management</a></li>
         <li><a href="#konsole">API console</a></li>
         <li><a href="#hilfe">Troubleshooting</a></li>
       </ul>
@@ -59,7 +60,7 @@
             <tr><th scope="row">PTC Windchill</th><td>Open <strong>Folder Contents</strong> from the <strong>Navigator</strong>, select a folder on the left, and click the <strong>Number</strong> in the table. On the Part Information Page, use <strong>Back to Folder Contents</strong> to return to the list. Click the PTC logo to open the <strong>Home page</strong>.</td><td>Number, Name</td></tr>
             <tr><th scope="row">Autodesk Vault Professional</th><td>Select an item row in <strong>Item Master</strong>. The <strong>Preview Pane</strong> below the table shows the item. <strong>Properties</strong> shows its ERP fields and ELECTRIX source on the right, or below the list in narrow windows. Use the command bar to show or hide the <strong>Navigation Pane</strong>, <strong>Preview Pane</strong>, and <strong>Properties</strong>. Click the Vault logo to open the <strong>Overview</strong>.</td><td>Item Number, Title, Description</td></tr>
             <tr><th scope="row">ERP · List view</th><td>Open <strong>Article master</strong>, then select the item ID to see the article details.</td><td>Item ID, Description</td></tr>
-            <tr><th scope="row">3DEXPERIENCE</th><td>Select an item in <strong>3DDashboard</strong> or <strong>Engineering Items</strong> to see its <strong>Properties</strong>. The <strong>Product Structure Editor</strong> widget below the item list displays the line items of a saved project bill of materials. The left-hand <strong>Navigator</strong> groups <strong>3DEXPERIENCE</strong> and <strong>WSCAD / ELECTRIX</strong>. Use <strong>Navigator</strong> at the top left to show or hide it. In narrow windows it opens above the workspace.</td><td>Enterprise Item Number, Title</td></tr>
+            <tr><th scope="row">3DEXPERIENCE</th><td>Select an item in <strong>3DDashboard</strong> or <strong>Engineering Items</strong> to see its <strong>Properties</strong>. The <strong>Product Structure Editor</strong> widget below the item list displays the line items of a saved project bill of materials. The left-hand <strong>Navigator</strong> groups <strong>3DEXPERIENCE</strong> and <strong>WSCAD / ELECTRIX</strong>. Use <strong>Navigator</strong> next to the 3DEXPERIENCE logo to show or hide it. In narrow windows it opens above the workspace.</td><td>Enterprise Item Number, Title</td></tr>
           </tbody>
         </table></div>
         <p>Vendor documentation for the interface patterns: <a href="https://support.ptc.com/help/windchill/plus/r13.1.2.0/en/Windchill_Help_Center/navigation/OviewFolderRefNGUI.html">PTC · Folders page</a> and <a href="https://help.autodesk.com/cloudhelp/2025/ENU/Vault-General/files/GUID-7659AEA4-65F9-470C-A298-620AB2FB40B6.htm">Autodesk · Views and panes</a>.</p>
@@ -162,6 +163,16 @@
         </ol>
         <p>The HTTP response appears next to the form. <code>201 Created</code> confirms creation, and <code>200 OK</code> confirms a read or update. <code>404 PartNotFound</code> indicates a missing number, and <code>409 PartNumberAlreadyExists</code> indicates a duplicate. To test a duplicate in Simulation, create a demo article and use the same number again.</p>
         <p class="note">Live requests read and write the article database currently used by ELECTRIX. Opening a different project can change that database. The article number identifies the article within that database.</p>
+      </section>
+
+      <section id="hersteller">
+        <h2>View, create, and edit manufacturers</h2>
+        <p>In Windchill, Vault, or 3DEXPERIENCE, open <strong>WSCAD / ELECTRIX → Manufacturer Management</strong>. Connect to the <strong>Local ELECTRIX API</strong> first. The page shows the active article database path and its manufacturers. Use <strong>Search manufacturers</strong> to search or browse with <strong>Previous page</strong> and <strong>Next page</strong>.</p>
+        <ol>
+          <li>Select <strong>New manufacturer</strong>, enter the name and any contact, address, or other manufacturer information, then select <strong>Save manufacturer</strong>. ELECTRIX assigns the manufacturer ID.</li>
+          <li>Use <strong>Edit</strong> to open an existing manufacturer. <strong>Save manufacturer</strong> sends the changed fields directly to ELECTRIX.</li>
+        </ol>
+        <p>The mockup displays the ELECTRIX response. If another project changed the active article database, cancel editing and select <strong>Reload list</strong>.</p>
       </section>
 
       <section id="konsole">

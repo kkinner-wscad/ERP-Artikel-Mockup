@@ -1,0 +1,49 @@
+.manufacturer-panel, .manufacturer-editor {
+  display: grid;
+  gap: .9rem;
+}
+
+.manufacturer-panel > .primary {
+  justify-self: start;
+}
+
+.manufacturer-panel p {
+  margin: 0;
+}
+
+.manufacturer-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  gap: .85rem;
+}
+
+.manufacturer-fields label {
+  display: grid;
+  gap: .35rem;
+}
+
+.manufacturer-panel input, .manufacturer-panel textarea {
+  min-width: 0;
+  padding: .5rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+}
+
+.profile-vault .manufacturer-panel input, .profile-vault .manufacturer-panel textarea {
+  background: var(--vault-title);
+}
+
+.manufacturer-panel td {
+  vertical-align: middle;
+}
+
+.manufacturer-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+}

@@ -162,10 +162,11 @@ export async function readDatabase(call: ApiCall): Promise<SourceDatabase> {
   return { name: data.name, databaseType: data.databaseType, isAvailable: true };
 }
 
-export async function assertSource(call: ApiCall, source: SourceDatabase) {
+export async function assertSource(call: ApiCall, source: SourceDatabase,
+  message = "Die aktive Artikeldatenbank hat gewechselt. Bitte die Quelle erneut laden und die Vorschau neu erstellen.") {
   const current = await readDatabase(call);
   if (current.name !== source.name || current.databaseType !== source.databaseType) {
-    throw new Error("Die aktive Artikeldatenbank hat gewechselt. Bitte die Quelle erneut laden und die Vorschau neu erstellen.");
+    throw new Error(message);
   }
 }
 

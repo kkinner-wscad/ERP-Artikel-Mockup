@@ -6,6 +6,7 @@ import ArticleImport, { ImportedArticleMaster } from "./ArticleImport";
 import DirectArticleActions from "./DirectArticleActions";
 import { readApiCatalog, type ApiEndpoint } from "./api-catalog";
 import MaterialList from "./MaterialList";
+import ManufacturerManagement from "./ManufacturerManagement";
 import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import ResponseNotice from "./ResponseNotice";
@@ -380,6 +381,8 @@ export default function Home() {
       {view === "actions" && <DirectArticleActions mode={directMode} setMode={changeDirectMode} form={directForm} setForm={setDirectForm}
         response={directResponse} busy={directBusy || (environment === "mock" && !demoReady)} run={runDirect} environment={environment}
         callApi={callWscad} />}
+      {view === "manufacturers" && <ManufacturerManagement key={`${environment}:${baseUrl}`} mode={environment}
+        callApi={callWscad} onSettings={() => go("settings")} />}
       {view === "projects" && <ProjectsView
         projects={projectListEnvironment === environment ? projects : []}
         selectedId={projectListEnvironment === environment ? projectId : ""}

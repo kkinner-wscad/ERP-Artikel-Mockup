@@ -236,6 +236,9 @@
   --experience-pale: #e4f2fb;
 }
 .experience-header { background: var(--experience-navy); min-height: 3.55rem; padding: .45rem 1rem; gap: .75rem; }
+.experience-header-start { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.experience-header-start .experience-brand { min-width: 0; }
+.experience-header-start .experience-brand img { min-width: 0; }
 .experience-brand { display: flex; align-items: center; gap: .65rem; max-width: 100%; }
 .experience-brand img { display: block; width: min(12rem, 55vw); height: auto; padding: .32rem .48rem; background: #fff; border-radius: 3px; }
 .experience-compass { display: grid; place-items: center; flex: 0 0 2.2rem; height: 2.2rem; border: 1px solid #9ed5f6; border-radius: 50%; color: #fff; background: #167da9; font-size: .75rem; box-shadow: inset 0 0 0 3px #145c88; }
@@ -248,10 +251,8 @@
 .experience-header .profile-tools label { gap: .35rem; }
 .experience-header .profile-tools select { max-width: 14rem; padding: .3rem; }
 .experience-header .secondary { border-radius: 4px; padding: .4rem .55rem; }
-.experience-commandbar { display: flex; padding: 0 1rem; background: #fff; border-bottom: 1px solid #b6ccde; }
-.experience-navigator-toggle { padding: .7rem .75rem .6rem; color: #214766; background: transparent; border: 0; border-bottom: 3px solid transparent; font-size: .85rem; font-weight: 600; }
-.experience-navigator-toggle[aria-expanded="true"] { color: #085e91; border-bottom-color: #0783bd; background: #ecf7fd; }
-.experience-navigator-toggle:hover { background: var(--experience-pale); }
+.experience-header .experience-navigator-toggle { white-space: nowrap; color: #fff; background: #145d83; border-color: #83b7d4; }
+.experience-header .experience-navigator-toggle[aria-expanded="true"], .experience-header .experience-navigator-toggle:hover { color: #064970; background: #e4f2fb; }
 .experience-workspace { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "content"; min-width: 0; }
 .experience-workspace[data-navigator="true"] { grid-template-columns: clamp(13rem, 19vw, 17rem) minmax(0, 1fr); grid-template-areas: "navigator content"; }
 .experience-content { grid-area: content; }

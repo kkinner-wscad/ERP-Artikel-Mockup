@@ -4,7 +4,7 @@ import { createContext, useEffect, useState, type ComponentType, type ReactNode 
 import { useLanguage, type Language } from "./i18n";
 import "./erp-profiles.css";
 
-export type View = "dashboard" | "parts" | "actions" | "projects" | "bom" | "erp-bom" | "settings" | "import" | "help" | "integration";
+export type View = "dashboard" | "parts" | "actions" | "manufacturers" | "projects" | "bom" | "erp-bom" | "settings" | "import" | "help" | "integration";
 export type ProfileId = keyof typeof erpProfiles;
 type NavItem = { view: View; label: string };
 type NavProps = { items: NavItem[]; current: View; onNavigate: (view: View) => void };
@@ -47,6 +47,7 @@ const integrationNavigation: NavItem[] = [
   { view: "integration", label: "Integrationsübersicht" },
   { view: "import", label: "Erstimport aus ELECTRIX" },
   { view: "actions", label: "ELECTRIX-Aufrufe" },
+  { view: "manufacturers", label: "Herstellerverwaltung" },
   { view: "projects", label: "ELECTRIX-Projekte" },
   { view: "bom", label: "ELECTRIX-Materialliste" },
   { view: "settings", label: "Verbindung" },
@@ -250,11 +251,15 @@ function ExperienceShell(props: ShellProps) {
 
   return <div className="profile-shell profile-experience">
     <header className="profile-header experience-header">
-      <button type="button" className="profile-brand experience-brand" aria-label={`${profile.brand} · 3DDashboard`} onClick={() => onNavigate("dashboard")}>
-        <span className="experience-compass" aria-hidden="true">3D</span>
-        {/* eslint-disable-next-line @next/next/no-img-element -- Bundled, fixed-size branding asset. */}
-        <img src="/3dexperience-logo.png" alt="" width={677} height={110} />
-      </button>
+      <div className="experience-header-start">
+        <button type="button" className="profile-brand experience-brand" aria-label={`${profile.brand} · 3DDashboard`} onClick={() => onNavigate("dashboard")}>
+          <span className="experience-compass" aria-hidden="true">3D</span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Bundled, fixed-size branding asset. */}
+          <img src="/3dexperience-logo.png" alt="" width={677} height={110} />
+        </button>
+        <button type="button" className="secondary experience-navigator-toggle" aria-controls="experience-navigator"
+          aria-expanded={navigator.visible} onClick={navigator.toggle}>{t("Navigator")}</button>
+      </div>
       <form className="experience-search" role="search" onSubmit={event => {
         event.preventDefault();
         setQuery(searchText.trim());
@@ -269,10 +274,6 @@ function ExperienceShell(props: ShellProps) {
       </form>
       <ProfileTools {...props} />
     </header>
-    <div className="experience-commandbar">
-      <button type="button" className="experience-navigator-toggle" aria-controls="experience-navigator"
-        aria-expanded={navigator.visible} onClick={navigator.toggle}>{t("Navigator")}</button>
-    </div>
     <div className="experience-workspace" data-navigator={navigator.visible}>
       <aside id="experience-navigator" className="experience-navigator profile-navigator" aria-label={t("Navigator")} hidden={!navigator.visible}>
         <div className="experience-navigator-title"><strong>{t("Navigator")}</strong></div>
