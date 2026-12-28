@@ -7,13 +7,13 @@ import "./erp-profiles.css";
 export type View = "dashboard" | "parts" | "actions" | "manufacturers" | "projects" | "bom" | "erp-bom" | "settings" | "import" | "help" | "integration";
 export type ProfileId = keyof typeof erpProfiles;
 type NavItem = { view: View; label: string };
-type NavProps = { items: NavItem[]; current: View; onNavigate: (view: View) => void };
+type NavProps = { items: readonly NavItem[]; current: View; onNavigate: (view: View) => void };
 type NavigatorProps = NavProps & { profileLabel: string };
 type Profile = {
   id: string;
   label: string;
   brand: string;
-  navigation: NavItem[];
+  navigation: readonly NavItem[];
   Shell: ComponentType<ShellProps>;
   itemNumber: string;
   itemNumberEnglish?: string;
@@ -52,48 +52,40 @@ const integrationNavigation: NavItem[] = [
   { view: "settings", label: "Verbindung" },
 ];
 
-const manufacturerNavigation = { view: "manufacturers", label: "Herstellerverwaltung" } as const;
+function erpNavigation(dashboard: string, parts: string): NavItem[] {
+  return [
+    { view: "dashboard", label: dashboard },
+    { view: "parts", label: parts },
+    { view: "manufacturers", label: "Herstellerverwaltung" },
+    { view: "erp-bom", label: "Projektstücklisten" },
+    { view: "help", label: "Begriffshilfe" },
+  ];
+}
 
 export const erpProfiles = {
   plm: {
     id: "plm", label: "PTC Windchill", brand: "Windchill · Mockup", Shell: WindchillShell,
     itemNumber: "Nummer", fieldLabels: { description: "Name" },
     catalog: { presentation: "information", details: "Details", panelTitle: "Teile-Informationsseite", recordAction: "Informationen anzeigen" },
-    navigation: [
-      { view: "dashboard", label: "Startseite" }, { view: "parts", label: "Ordnerinhalt" },
-      manufacturerNavigation,
-      { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
-    ],
+    navigation: erpNavigation("Startseite", "Ordnerinhalt"),
   },
   vault: {
     id: "vault", label: "Autodesk Vault Professional", brand: "Vault Professional · Mockup", Shell: VaultShell,
     itemNumber: "Artikelnummer", itemNumberEnglish: "Item Number", fieldLabels: { description: "Titel" },
     catalog: { presentation: "preview", details: "Allgemein", panelTitle: "Vorschaufenster", recordAction: "Artikel auswählen" },
-    navigation: [
-      { view: "parts", label: "Stammdaten" }, { view: "dashboard", label: "Übersicht" },
-      manufacturerNavigation,
-      { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
-    ],
+    navigation: erpNavigation("Übersicht", "Stammdaten"),
   },
   experience: {
     id: "experience", label: "3DEXPERIENCE", brand: "3DEXPERIENCE · Mockup", Shell: ExperienceShell,
     itemNumber: "Enterprise Item Number", fieldLabels: { description: "Titel" },
     catalog: { presentation: "widgets", details: "Details", panelTitle: "Eigenschaften", recordAction: "Artikel auswählen" },
-    navigation: [
-      { view: "dashboard", label: "3DDashboard" }, { view: "parts", label: "Engineering Items" },
-      manufacturerNavigation,
-      { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
-    ],
+    navigation: erpNavigation("3DDashboard", "Engineering Items"),
   },
   erp: {
     id: "erp", label: "ERP · Listenansicht", brand: "ERP Control", Shell: ErpShell,
     itemNumber: "TeileID", fieldLabels: {},
     catalog: { presentation: "inline", details: "Details", panelTitle: "Artikeldetails", recordAction: "Artikeldetails anzeigen" },
-    navigation: [
-      { view: "dashboard", label: "Übersicht" }, { view: "parts", label: "Artikelstamm" },
-      manufacturerNavigation,
-      { view: "erp-bom", label: "Projektstücklisten" }, { view: "help", label: "Begriffshilfe" },
-    ],
+    navigation: erpNavigation("Übersicht", "Artikelstamm"),
   },
 } satisfies Record<string, Profile>;
 
@@ -176,6 +168,14 @@ function HeaderBrand({ children, navigatorId, navigator }: {
   </div>;
 }
 
+function ProfileNavigator({ id, visible, ...props }: NavigatorProps & { id: string; visible: boolean }) {
+  const { t } = useLanguage();
+  return <aside id={id} className="profile-navigator" aria-label={t("Navigator")} hidden={!visible}>
+    <div className="profile-navigator-title"><strong>{t("Navigator")}</strong></div>
+    <NavigationGroups {...props} />
+  </aside>;
+}
+
 function WindchillShell(props: ShellProps) {
   const { profile, view, onNavigate, children } = props;
   const { t } = useLanguage();
@@ -192,10 +192,7 @@ function WindchillShell(props: ShellProps) {
       </HeaderBrand>
       <ProfileTools {...props} />
     </header>
-    <aside id="windchill-navigator" className="profile-navigator windchill-navigator" aria-label={t("Navigator")} hidden={!navigator.visible}>
-      <div className="windchill-navigator-title"><strong>{t("Navigator")}</strong></div>
-      <NavigationGroups {...navigationProps(props)} />
-    </aside>
+    <ProfileNavigator id="windchill-navigator" visible={navigator.visible} {...navigationProps(props)} />
     <main className="workspace profile-content windchill-content">
       <div className="windchill-location">
         {view === "dashboard" ? <span>{t(area)}</span> : <button type="button" onClick={() => onNavigate(area === profile.label ? "dashboard" : "integration")}>{t(area)}</button>}
@@ -236,9 +233,7 @@ function VaultShell(props: ShellProps) {
         <span className="vault-pane-icon vault-pane-right" aria-hidden="true" />{t("Eigenschaften")}
       </button>
     </div>
-    <aside id="vault-navigator" className="profile-navigator vault-navigator" aria-label={t("Navigator")} hidden={!navigator.visible}>
-      <NavigationGroups {...navigationProps(props)} />
-    </aside>
+    <ProfileNavigator id="vault-navigator" visible={navigator.visible} {...navigationProps(props)} />
     <main className="workspace profile-content vault-content">
       <div className="vault-view-tab"><span className="vault-pane-icon" aria-hidden="true" /><h1 className="profile-page-title">{t(page)}</h1>
         {area !== profile.label && <span className="vault-view-area">{area}</span>}
@@ -288,10 +283,7 @@ function ExperienceShell(props: ShellProps) {
       <ProfileTools {...props} />
     </header>
     <div className="experience-workspace" data-navigator={navigator.visible}>
-      <aside id="experience-navigator" className="experience-navigator profile-navigator" aria-label={t("Navigator")} hidden={!navigator.visible}>
-        <div className="experience-navigator-title"><strong>{t("Navigator")}</strong></div>
-        <NavigationGroups {...navigationProps(props)} />
-      </aside>
+      <ProfileNavigator id="experience-navigator" visible={navigator.visible} {...navigationProps(props)} />
       <main className="workspace profile-content experience-content">
         <div className="experience-workspace-heading">
           <span className="experience-location">{area === profile.label ? "3DDashboard" : area}</span>
