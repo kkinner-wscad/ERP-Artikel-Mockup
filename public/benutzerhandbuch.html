@@ -38,7 +38,7 @@
       <section id="start">
         <h2>Start und Verbindung</h2>
         <ol>
-          <li>Unter Windows <code>ERP-Artikel-Mockup-starten.cmd</code> doppelklicken. Das Startskript sucht Node.js auch im Windows-Benutzerprofil. Falls Projektpakete fehlen, installiert es sie mit pnpm. Wenn pnpm fehlt, lädt npm es für diesen Schritt. Das Skript bereitet die Anwendung vor und öffnet sie unter <a href="http://localhost:3010/">localhost:3010</a>. Ein weiterer Doppelklick öffnet das bereits laufende Mockup.</li>
+          <li>Das vollständige portable ZIP für Windows x64 entpacken und <code>ERP-Artikel-Mockup-starten.cmd</code> doppelklicken. Die mitgelieferte Laufzeit startet das Mockup unter <a href="http://localhost:3011/">localhost:3011</a>. Aus dem Quellprojekt startet die gleichnamige CMD auf Port <code>3010</code> und installiert bei Bedarf Projektpakete. Ein weiterer Doppelklick öffnet das laufende Mockup.</li>
           <li>Für einen Probelauf unter <strong>WSCAD / ELECTRIX → Verbindung</strong> die <strong>Simulation</strong> wählen. Sie bietet Beispielartikel, Demo-Quellen und eine Demo-Stückliste.</li>
           <li>Für echte API-Aufrufe ELECTRIX starten und in <strong>Verbindung</strong> die lokale Serveradresse eintragen. Der Vorgabewert ist <code>http://localhost:10384</code>.</li>
           <li>Den <strong>API-Zugriffstoken</strong> leer lassen, wenn der ELECTRIX-INI-Schalter den tokenlosen Zugriff erlaubt. Verlangt der Build einen Token, diesen eintragen und <strong>Verbindung prüfen</strong> klicken. Bei Erfolg wechselt das Mockup in den Live-Modus. Der Token wird in der Browsersitzung gehalten.</li>
@@ -164,10 +164,11 @@
       </section>
 
       <section id="konsole">
-        <h2>API-Konsole verwenden</h2>
-        <p>Unter <strong>WSCAD / ELECTRIX → API-Konsole</strong> kannst du nach Endpoint, HTTP-Methode oder Bereich filtern. Wähle eine Operation, ergänze Platzhalter und Query-Parameter im Pfad und trage bei Bedarf den JSON-Body ein. <strong>Request direkt ausführen</strong> zeigt die Antwort an. Über <strong>Kopieren</strong> lässt sie sich übernehmen.</p>
+        <h2>QA-Bereich verwenden</h2>
+        <p>Wähle unter <strong>WSCAD / ELECTRIX → Verbindung</strong> die Option <strong>QA-Modus aktivieren</strong>. Öffne anschließend <strong>QA-Bereich</strong> im Kopf. Das <strong>API-Protokoll</strong> zeigt die letzten 20 Live-Aufrufe seit der Aktivierung mit Methode, URL, Request-Body, HTTP-Status, Antwort-Headern, Dauer und Original-Response-Body. Über <strong>Kopieren</strong> kopierst du den Response-Body. Authentifizierungs- und Cookie-Header sind ausgeblendet.</p>
+        <p>In der <strong>API-Konsole</strong> kannst du nach Endpoint, HTTP-Methode oder Bereich filtern. Wähle eine Operation, ergänze die Platzhalter und Query-Parameter und trage bei Bedarf den JSON-Body ein. <strong>Request direkt ausführen</strong> sendet den Aufruf im Live-Modus an ELECTRIX und zeigt die Antwort im Protokoll an.</p>
         <p>Filtere nach <strong>PartDatabase</strong>, um die 20 Operationen für Artikeldatenbank, Artikel, Hersteller und Benutzerfelder zu sehen. Bei diesen Operationen sind passende Query-Parameter oder JSON-Beispiele vorausgefüllt. Ersetze Platzhalter wie <code>{number}</code> durch den gewünschten Wert.</p>
-        <p><strong>Vorhanden</strong> bezeichnet Einträge in den mitgelieferten OpenAPI-Katalogen. <strong>Geplant</strong> kennzeichnet die vorgesehenen Erweiterungen. Die API-Konsole zeigt in der Simulation eine allgemeine Testantwort. Im Live-Modus hängt die Verfügbarkeit vom gestarteten Build ab.</p>
+        <p>Der Katalog enthält dokumentierte Operationen und mit <strong>Geplant</strong> gekennzeichnete Erweiterungen. Die Verfügbarkeit hängt vom laufenden ELECTRIX-Build ab. Für Kundenpräsentationen blendet <strong>QA-Modus deaktivieren</strong> den Zugang aus und leert das Protokoll. Ein Neuladen der Seite startet ebenfalls mit ausgeschaltetem QA-Modus.</p>
       </section>
 
       <section id="hilfe">

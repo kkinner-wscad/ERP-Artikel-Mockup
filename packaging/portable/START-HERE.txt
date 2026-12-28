@@ -1,0 +1,25 @@
+ERP-Artikel-Mockup | Portables QA-Paket fuer Windows x64
+
+1. Das gesamte ZIP in einen beschreibbaren Ordner entpacken.
+2. ERP-Artikel-Mockup-starten.cmd doppelklicken.
+3. Der Standardbrowser oeffnet http://localhost:3011/.
+4. Zum Beenden ERP-Artikel-Mockup-beenden.cmd doppelklicken.
+
+Node.js und die Anwendungsdateien sind enthalten. Der Start funktioniert offline,
+ohne Installation, ohne Administratorrechte und ohne ChatGPT-Anmeldung.
+Fuer Live-Tests muss ein kompatibles ELECTRIX mit lokaler API auf demselben
+Rechner laufen. In der App unter Verbindung die ELECTRIX-API einstellen,
+Verbindung pruefen und danach QA-Modus aktivieren. QA-Bereich im Kopf oeffnen.
+Beim Deaktivieren verschwindet der QA-Bereich und das Sitzungsprotokoll wird geleert.
+
+Deutsch: public\benutzerhandbuch.html
+English: public\user-guide.html
+QA-Testfall: docs\QA-Test-Artikelanlage-End-to-End.md
+Startprotokolle: work\server.log und work\server-error.log
+
+English
+Extract the entire ZIP into a writable folder and run ERP-Artikel-Mockup-starten.cmd.
+Run ERP-Artikel-Mockup-beenden.cmd to stop the background server.
+The package includes the application and Node.js. Live tests require a compatible
+ELECTRIX installation with its API running on the same PC. To inspect requests and
+responses, enable QA mode under Connection and open QA workspace from the header.

@@ -4,13 +4,16 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { initialParts, Part, projects as demoProjects } from "./mock-data";
 import ArticleImport, { ImportedArticleMaster } from "./ArticleImport";
 import DirectArticleActions from "./DirectArticleActions";
-import { endpointRequest, readApiCatalog, type ApiEndpoint } from "./api-catalog";
+import { readApiCatalog, type ApiEndpoint } from "./api-catalog";
 import MaterialList from "./MaterialList";
 import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import ResponseNotice from "./ResponseNotice";
 import type { ApiCall, CustomTargetField, TargetFieldKey, TargetFieldNames } from "./article-import";
-import { materialListServer, openElectrixProject, projectText, reportDataPath } from "./material-list";
+import { materialListServer, openElectrixProject, projectText } from "./material-list";
+import QaWorkspace from "./QaWorkspace";
+import type { QaResponse } from "./qa-trace";
+import { useQaTrace } from "./use-qa-trace";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
 import { clearDemoArticleData, wereDemoArticlesCleared } from "./article-import";
@@ -102,7 +105,9 @@ export default function Home() {
   const [directMode, setDirectMode] = useState<DirectMode>("check"); const [directForm, setDirectForm] = useState<DirectForm>(initialDirectForm); const [directBusy, setDirectBusy] = useState(false); const [directResponse, setDirectResponse] = useState("Noch kein direkter Aufruf ausgeführt.");
   const [projects, setProjects] = useState<Project[]>(demoProjects); const [projectBusy, setProjectBusy] = useState(false); const [projectId, setProjectId] = useState(demoProjects[0].id); const [projectResponse, setProjectResponse] = useState("Im Demo-Modus stehen Beispielprojekte bereit.");
   const [projectListEnvironment, setProjectListEnvironment] = useState<Environment>("mock");
-  const [apiEndpoints, setApiEndpoints] = useState<ApiEndpoint[]>(plannedEndpoints); const [apiEndpoint, setApiEndpoint] = useState(0); const [apiPath, setApiPath] = useState(plannedEndpoints[0].path); const [apiBody, setApiBody] = useState("{}"); const [apiResponse, setApiResponse] = useState("Noch kein Request ausgeführt."); const [apiBusy, setApiBusy] = useState(false); const [apiSearch, setApiSearch] = useState("");
+  const [apiEndpoints, setApiEndpoints] = useState<ApiEndpoint[]>(plannedEndpoints);
+  const [qaOpen, setQaOpen] = useState(false);
+  const { enabled: qaEnabled, exchanges, setQaEnabled, begin: beginQaTrace, clear: clearQaTrace } = useQaTrace();
   const [baseUrl, setBaseUrl] = useState("http://localhost:10384"); const [tokenName, setTokenName] = useState(""); const [token, setToken] = useState(""); const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>("disconnected");
 
   useEffect(() => {
@@ -120,11 +125,7 @@ export default function Home() {
       }
       const available = [...existing.values()].sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
       const endpoints = [...available, ...plannedEndpoints.filter(endpoint => !existing.has(`${endpoint.method} ${endpoint.path}`))];
-      const request = endpointRequest(endpoints[0]);
       setApiEndpoints(endpoints);
-      setApiEndpoint(0);
-      setApiPath(request.path);
-      setApiBody(request.body);
       if (results.some(result => result.status === "rejected")) {
         setNotice({ tone: "warning", text: "Mindestens ein mitgelieferter OpenAPI-Katalog konnte nicht geladen werden." });
       }
@@ -163,30 +164,41 @@ export default function Home() {
   }
 
   const filteredParts = useMemo(() => parts.filter((part) => { const term = query.trim().toLowerCase(); return (!term || [part.partNumber, part.erpNumber, part.name, part.manufacturer].some((value) => value.toLowerCase().includes(term))) && (statusFilter === "Alle Status" || part.status === statusFilter); }), [parts, query, statusFilter]);
-  const filteredEndpoints = useMemo(() => apiEndpoints.map((endpoint, index) => ({ endpoint, index })).filter(({ endpoint }) => !apiSearch.trim() || `${endpoint.method} ${endpoint.path} ${endpoint.tag}`.toLowerCase().includes(apiSearch.toLowerCase())), [apiEndpoints, apiSearch]);
-  const activeEndpoint = apiEndpoints[apiEndpoint] ?? plannedEndpoints[0];
-
   function go(next: View) { setView(next); setNotice(null); }
-  const callWscad = useCallback<ApiCall>(async (path, method = "GET", body) => {
-    const requestBody = JSON.stringify({ baseUrl, token, path, method, body });
-    const response = await fetch("/api/wscad", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: requestBody,
-    }).catch(() => {
-      throw new Error("Der Browser erreicht das lokale ERP-Mockup nicht. Prüfe, ob es läuft, und versuche es erneut.");
-    });
-    if (response.status === 401) {
+  const requestElectrix = useCallback(async (path: string, method = "GET", body?: unknown) => {
+    const finish = beginQaTrace(baseUrl, path, method, body);
+    try {
+      const requestBody = JSON.stringify({ baseUrl, token, path, method, body, captureResponse: Boolean(finish) });
+      const response = await fetch("/api/wscad", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: requestBody,
+      }).catch(() => {
+        throw new Error("Der Browser erreicht das lokale ERP-Mockup nicht. Prüfe, ob es läuft, und versuche es erneut.");
+      });
+      const payload = await response.json().catch(() => {
+        if (response.status === 401) return {};
+        throw new Error("Das lokale ERP-Mockup hat keine lesbare API-Antwort geliefert.");
+      }) as { status?: number; qaResponse?: QaResponse; error?: string } | null;
+      const { qaResponse, ...normalPayload } = payload ?? {};
+      const traceId = finish?.(qaResponse ? { response: qaResponse }
+        : { error: normalPayload.error ?? `HTTP ${response.status}` });
+      return { httpStatus: typeof normalPayload.status === "number" ? normalPayload.status : response.status,
+        payload: payload === null ? null : normalPayload, traceId };
+    } catch (reason) {
+      finish?.({ error: reason instanceof Error ? reason.message : String(reason) });
+      throw reason;
+    }
+  }, [baseUrl, token, beginQaTrace]);
+  const callWscad = useCallback<ApiCall>(async (path, method, body) => {
+    const result = await requestElectrix(path, method, body);
+    if (result.httpStatus === 401) {
       setConnectionStatus("error");
       throw new Error(token.trim()
         ? "Der ELECTRIX API-Zugriffstoken ist ungültig oder abgelaufen."
         : "Diese ELECTRIX API verlangt einen Zugriffstoken. Bitte einen Token eintragen oder den INI-Schalter prüfen.");
     }
-    const payload: unknown = await response.json().catch(() => {
-      throw new Error("Das lokale ERP-Mockup hat keine lesbare API-Antwort geliefert.");
-    });
-    const upstreamStatus = payload && typeof payload === "object" && "status" in payload ? payload.status : undefined;
-    return { httpStatus: typeof upstreamStatus === "number" ? upstreamStatus : response.status, payload };
-  }, [baseUrl, token]);
+    return result;
+  }, [requestElectrix, token]);
   function openCreate() { setDirectMode("create"); setDirectForm(blankDirectForm); setDirectResponse("Artikelnummer und Stammdaten eingeben. Der POST wird unmittelbar ausgeführt."); go("actions"); }
   function openUpdate(part: Part) {
     setDirectMode("update");
@@ -315,31 +327,6 @@ export default function Home() {
     } finally { setProjectBusy(false); }
   }
 
-  async function runApi() {
-    setApiBusy(true);
-    setNotice(null);
-    setApiResponse("Request läuft …");
-    try {
-      if (/\{[^}]+\}/.test(apiPath)) throw new Error(t("Ersetze die Platzhalter im Anfragepfad."));
-      const { method, contract } = activeEndpoint;
-      const parsedBody = ["GET", "DELETE"].includes(method) || apiPath.split("?", 1)[0] === reportDataPath
-        ? undefined : JSON.parse(apiBody || "{}");
-      const request = { method, path: apiPath, body: parsedBody };
-      if (environment === "mock") {
-        setApiResponse(JSON.stringify({ mock: true, request, httpStatus: 200, contract, data: { accepted: true } }, null, 2));
-        setNotice({ tone: "success", text: "Demo-Request abgeschlossen (HTTP 200)." });
-      } else {
-        const result = await callWscad(apiPath, method, parsedBody);
-        setApiResponse(JSON.stringify({ request, response: result }, null, 2));
-        setNotice({ tone: result.httpStatus >= 200 && result.httpStatus < 300 ? "success" : "error",
-          text: t("ELECTRIX antwortet mit HTTP {status}.", { status: result.httpStatus }) });
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Request fehlgeschlagen";
-      setApiResponse(JSON.stringify({ error: message }, null, 2));
-      setNotice({ tone: "error", text: message });
-    } finally { setApiBusy(false); }
-  }
   async function testConnection() { if (!baseUrl.trim()) { setConnectionStatus("error"); setNotice({ tone: "error", text: "Die Serveradresse ist erforderlich." }); return; } setConnectionStatus("testing"); setNotice({ tone: "info", text: "Die Verbindung wird geprüft …" }); try { const result = await callWscad("/api/v1/projects?pagenumber=1&pagesize=1"); if (result.httpStatus >= 400) { setConnectionStatus("error"); setNotice({ tone: "error", text: t("Verbindung fehlgeschlagen (HTTP {status}).", { status: result.httpStatus }) }); return; } const normalizedToken = token.trim().replace(/^Bearer\s+/i, "").trim(); localStorage.setItem("erp-electrix-base-url", baseUrl.trim()); localStorage.setItem("erp-electrix-token-name", tokenName.trim()); if (normalizedToken) sessionStorage.setItem("erp-electrix-token", normalizedToken); else sessionStorage.removeItem("erp-electrix-token"); setToken(normalizedToken); setEnvironment("live"); setConnectionStatus("connected"); setNotice({ tone: "success", text: normalizedToken ? "Die ELECTRIX API ist mit Token verbunden." : "Die ELECTRIX API ist ohne Token verbunden." }); } catch (error) { setConnectionStatus("error"); setNotice({ tone: "error", text: error instanceof Error ? error.message : "Die lokale ELECTRIX API ist nicht erreichbar." }); } }
   function logout() { sessionStorage.removeItem("erp-electrix-token"); setToken(""); setConnectionStatus("disconnected"); setEnvironment("mock"); setNotice({ tone: "info", text: "Die API-Sitzung wurde beendet. Der Token wurde aus dem Browser entfernt." }); }
 
@@ -367,6 +354,7 @@ export default function Home() {
   return (
     <LanguageContext.Provider value={language}>
     <Shell profile={profile} view={view} onNavigate={go} onProfileChange={changeProfile} onLanguageChange={changeLanguage}
+      onOpenQa={qaEnabled ? () => setQaOpen(true) : undefined}
       connectionLabel={environment === "mock" ? "Demo" : connectionStatus === "connected" ? t("Live verbunden") : t("Live · Verbindung prüfen")}
       onToggleConnection={() => {
         if (environment === "live") setEnvironment("mock");
@@ -402,14 +390,18 @@ export default function Home() {
         profileId={profile.id}
         workspace={view === "erp-bom" ? profile : undefined}
         demoArticles={environment === "mock" ? parts.map(part => ({ sourceNumber: part.partNumber, erpNumber: part.erpNumber })) : []} />}
-      {view === "api" && <ApiView endpoints={apiEndpoints} filtered={filteredEndpoints} selected={apiEndpoint} select={(index) => {
-        const request = endpointRequest(apiEndpoints[index]);
-        setApiEndpoint(index);
-        setApiPath(request.path);
-        setApiBody(request.body);
-      }} path={apiPath} setPath={setApiPath} search={apiSearch} setSearch={setApiSearch} body={apiBody} setBody={setApiBody} response={apiResponse} run={runApi} busy={apiBusy} />}
       {view === "settings" && <Settings environment={environment} setEnvironment={setEnvironment} baseUrl={baseUrl} setBaseUrl={(value) => { setBaseUrl(value); setConnectionStatus("disconnected"); }} tokenName={tokenName} setTokenName={setTokenName} token={token} setToken={(value) => { setToken(value); setConnectionStatus("disconnected"); }} status={connectionStatus} test={testConnection} logout={logout} />}
+      {view === "settings" && <section className="panel qa-settings">
+        <label><input type="checkbox" checked={qaEnabled} onChange={event => {
+          setQaEnabled(event.currentTarget.checked);
+          setQaOpen(false);
+        }} /> {t("QA-Modus aktivieren")}</label>
+        <p>{t("Erfasst Live-API-Aufrufe nur in dieser Sitzung. Beim Deaktivieren wird das Protokoll geleert.")}</p>
+      </section>}
     </Shell>
+    {qaEnabled && qaOpen && <QaWorkspace endpoints={apiEndpoints} exchanges={exchanges} environment={environment}
+      address={baseUrl} run={requestElectrix} onClear={clearQaTrace} onClose={() => setQaOpen(false)}
+      onDisable={() => { setQaOpen(false); setQaEnabled(false); }} />}
     </LanguageContext.Provider>
   );
 }
@@ -458,7 +450,6 @@ function ProjectsView({ projects, selectedId, setSelectedId, response, busy, loa
 }
 
 
-function ApiView({ endpoints, filtered, selected, select, path, setPath, search, setSearch, body, setBody, response, run, busy }: { endpoints: ApiEndpoint[]; filtered: { endpoint: ApiEndpoint; index: number }[]; selected: number; select: (value: number) => void; path: string; setPath: (value: string) => void; search: string; setSearch: (value: string) => void; body: string; setBody: (value: string) => void; response: string; run: () => void; busy: boolean }) { const { t } = useLanguage(); const endpoint = endpoints[selected] ?? plannedEndpoints[0]; return <section className="page-stack"><div className="section-intro"><div><h2>{t("Vollständige API-Konsole")}</h2><p>{t("OpenAPI-Operationen und geplante Parts-Erweiterungen auswählen und ausführen.")}</p></div><span className="direction-badge neutral">{endpoints.filter((item) => item.contract === "Vorhanden").length} {t("vorhanden")} · {endpoints.filter((item) => item.contract === "Geplant").length} {t("geplant")}</span></div><label className="search-field api-search"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("Endpoint, Methode oder Bereich filtern")} /></label><div className="api-layout"><aside className="endpoint-list">{filtered.map(({ endpoint: item, index }) => <button key={`${item.method}-${item.path}-${index}`} className={selected === index ? "active" : ""} onClick={() => select(index)}><span className={`method ${item.method.toLowerCase()}`}>{item.method}</span><div><strong>{item.path}</strong><small>{t(item.tag)} · {t(item.contract)}</small></div></button>)}</aside><article className="api-workbench"><header><div><span className={`method ${endpoint.method.toLowerCase()}`}>{endpoint.method}</span><code>{endpoint.path}</code></div><span className={endpoint.contract === "Vorhanden" ? "contract existing" : "contract planned"}>{t(endpoint.contract)}</span></header><p>{t(endpoint.summary)}</p><label>{t("Request-Pfad inklusive Query-Parameter")}<input value={path} onChange={(event) => setPath(event.target.value)} /></label>{!["GET", "DELETE"].includes(endpoint.method) && path.split("?", 1)[0] !== reportDataPath && <label>Request Body<textarea spellCheck={false} value={body} onChange={(event) => setBody(event.target.value)} /></label>}<button className="primary" onClick={run} disabled={busy}>{busy ? t("Wird ausgeführt …") : t("Request direkt ausführen")}</button><div className="response-box"><div><strong>Response</strong><button onClick={() => navigator.clipboard?.writeText(response)}>{t("Kopieren")}</button></div><pre>{t(response)}</pre></div></article></div></section>; }
 
 function Settings({ environment, setEnvironment, baseUrl, setBaseUrl, tokenName, setTokenName, token, setToken, status, test, logout }: { environment: Environment; setEnvironment: (value: Environment) => void; baseUrl: string; setBaseUrl: (value: string) => void; tokenName: string; setTokenName: (value: string) => void; token: string; setToken: (value: string) => void; status: ConnectionStatus; test: () => void; logout: () => void }) { const { t } = useLanguage(); return <section className="page-stack"><div className="section-intro"><div><h2>{t("Verbindung zur ELECTRIX API")}</h2><p>{t("Die lokale API kann mit dem entsprechenden ELECTRIX INI-Schalter ohne Token verwendet werden. Falls der Ziel-Build eine Anmeldung verlangt, kann optional ein API-Zugriffstoken eingetragen werden.")}</p></div><span className={`login-state ${status}`}>{status === "connected" ? t("Verbunden") : status === "testing" ? t("Wird geprüft …") : status === "error" ? t("Nicht verbunden") : t("Getrennt")}</span></div><div className="settings-grid"><article className="panel"><PanelHeading eyebrow={t("Betriebsart")} title={t("Umgebung")} /><div className="mode-cards"><button className={environment === "mock" ? "active" : ""} onClick={() => setEnvironment("mock")}><span>DEMO</span><strong>{t("Simulation")}</strong><small>{t("Fachliche Antworten inklusive 409 testen.")}</small></button><button className={environment === "live" ? "active" : ""} onClick={() => setEnvironment("live")}><span>LIVE</span><strong>{t("Lokale ELECTRIX API")}</strong><small>{t("Endpoints direkt mit oder ohne Token aufrufen.")}</small></button></div><div className="auth-explainer"><strong>{t("So funktioniert die Verbindung")}</strong><ol><li>{t("Serveradresse der lokalen ELECTRIX API eintragen.")}</li><li>{t("Token leer lassen, wenn der INI-Schalter den tokenlosen Zugriff erlaubt.")}</li><li>{t("Optional einen Token eintragen und „Verbindung prüfen“ ausführen.")}</li></ol></div></article><article className="panel connection-form"><PanelHeading eyebrow={t("Lokale ELECTRIX API")} title={t("Verbinden")} /><label>{t("Serveradresse")}<input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} placeholder="http://localhost:10384" /></label><label>{t("Tokenname")} <small>{t("(optional, nur zur Anzeige)")}</small><input value={tokenName} onChange={(event) => setTokenName(event.target.value)} placeholder={t("z. B. ERP Testclient")} /></label><label>{t("API-Zugriffstoken")} <small>(optional)</small><input type="password" value={token} onChange={(event) => setToken(event.target.value)} placeholder={t("Leer lassen für tokenlosen Zugriff")} autoComplete="off" /></label><div className="connection-actions"><button className="primary" onClick={test} disabled={status === "testing"}>{status === "testing" ? t("Verbindung wird geprüft …") : t("Verbindung prüfen")}</button>{token && <button className="secondary" onClick={logout}>{t("Token entfernen")}</button>}</div><p className="security-note">{t("Ist ein Token eingetragen, wird er nur im Sitzungsspeicher dieses Browsers gehalten und als")} <code>Authorization: Bearer …</code> {t("übertragen. Ohne Token wird kein Authorization-Header gesendet. Der lokale Proxy erlaubt ausschließlich localhost, 127.0.0.1 und ::1 mit Pfaden unter /api/v1/.")}</p></article></div></section>; }
 

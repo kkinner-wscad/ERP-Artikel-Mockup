@@ -4,7 +4,7 @@ import { createContext, useRef, useState, type ComponentType, type ReactNode } f
 import { useLanguage, type Language } from "./i18n";
 import "./erp-profiles.css";
 
-export type View = "dashboard" | "parts" | "actions" | "projects" | "bom" | "erp-bom" | "api" | "settings" | "import" | "help" | "integration";
+export type View = "dashboard" | "parts" | "actions" | "projects" | "bom" | "erp-bom" | "settings" | "import" | "help" | "integration";
 export type ProfileId = keyof typeof erpProfiles;
 type NavItem = { view: View; label: string };
 type NavProps = { items: NavItem[]; current: View; onNavigate: (view: View) => void };
@@ -49,7 +49,7 @@ const integrationNavigation: NavItem[] = [
   { view: "actions", label: "ELECTRIX-Aufrufe" },
   { view: "projects", label: "ELECTRIX-Projekte" },
   { view: "bom", label: "ELECTRIX-Materialliste" },
-  { view: "api", label: "API-Konsole" }, { view: "settings", label: "Verbindung" },
+  { view: "settings", label: "Verbindung" },
 ];
 
 export const erpProfiles = {
@@ -103,10 +103,11 @@ type ShellProps = {
   onLanguageChange: (language: Language) => void;
   connectionLabel: string;
   onToggleConnection: () => void;
+  onOpenQa?: () => void;
   children: ReactNode;
 };
 
-function ProfileTools({ profile, onProfileChange, onLanguageChange, connectionLabel, onToggleConnection }: Omit<ShellProps, "view" | "onNavigate" | "children">) {
+function ProfileTools({ profile, onProfileChange, onLanguageChange, connectionLabel, onToggleConnection, onOpenQa }: Omit<ShellProps, "view" | "onNavigate" | "children">) {
   const { language, t } = useLanguage();
   return <div className="profile-tools">
     <label>{t("Oberfläche")}
@@ -124,6 +125,7 @@ function ProfileTools({ profile, onProfileChange, onLanguageChange, connectionLa
       </select>
     </label>
     <button type="button" className="secondary" onClick={onToggleConnection}>ELECTRIX · {connectionLabel}</button>
+    {onOpenQa && <button type="button" className="secondary" onClick={onOpenQa}>{t("QA-Bereich")}</button>}
   </div>;
 }
 

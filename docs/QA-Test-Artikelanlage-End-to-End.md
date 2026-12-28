@@ -6,7 +6,7 @@ Dieser Test prüft die direkten Artikelaktionen im ERP-Mockup gegen die PartData
 
 1. Einen ELECTRIX-Build mit PartDatabase API starten und eine separate, beschreibbare QA-Artikeldatenbank verwenden. Ein Projektwechsel kann die verwendete Datenbank ändern.
 2. Im ERP-Mockup unter **WSCAD / ELECTRIX → Verbindung** die Adresse eintragen, bei Bedarf einen Token ergänzen und **Verbindung prüfen** wählen.
-3. In der **API-Konsole** nach **PartDatabase** filtern. `GET /api/v1/part-database` ausführen und die gemeldete Datenbank mit der erwarteten QA-Datenbank abgleichen. `GET /api/v1/part-database/parts/structure` zeigt die verfügbaren Felder.
+3. Unter **Verbindung** den **QA-Modus aktivieren**. Im Kopf **QA-Bereich → API-Konsole** öffnen und nach **PartDatabase** filtern. `GET /api/v1/part-database` ausführen und die gemeldete Datenbank mit der erwarteten QA-Datenbank abgleichen. `GET /api/v1/part-database/parts/structure` zeigt die verfügbaren Felder. Im **API-Protokoll** stehen auch die Live-Aufrufe der ERP-Bedienoberfläche.
 4. Eine neue Testnummer wählen, zum Beispiel `QA-ERP-20261222-001`. Für den Herstellertest einen bereits in der QA-Datenbank vorhandenen Hersteller verwenden.
 
 ## Testschritte

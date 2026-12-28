@@ -14,11 +14,23 @@ Die HTML-Anleitung gibt es auf [Deutsch](public/benutzerhandbuch.html) und [Engl
 - echte ELECTRIX-Projekte laden und öffnen
 - Artikelstamm per SQLite-Datei oder über die Artikeldatenbank-API übernehmen
 - vorhandene Materiallisten als JSON abrufen und als lokale ERP-Projektstücklisten mit Historie verwalten
-- vorhandene und geplante Operationen in der API-Konsole auswählen und testen
+- Live-Aufrufe und Originalantworten im optionalen QA-Bereich prüfen sowie Operationen aus der API-Konsole senden
 
 ## Start
 
 `ERP-Artikel-Mockup-starten.cmd` doppelklicken. Anschließend öffnet sich `http://localhost:3010` und der Server läuft im Hintergrund. `ERP-Artikel-Mockup-beenden.cmd` beendet ihn. Es ist keine ChatGPT-Anmeldung erforderlich.
+
+## Portables QA-Paket
+
+Auf einem Windows-x64-Entwicklungsrechner mit installierten Projektabhängigkeiten und einer Node.js-Distribution mit `LICENSE` ausführen:
+
+```powershell
+node packaging/build-portable.mjs
+```
+
+Das fertige ZIP liegt unter `outputs/ERP-Artikel-Mockup-QA-Windows-x64.zip`. QA entpackt das vollständige Archiv und startet die enthaltene CMD. Das Paket läuft auf `http://localhost:3011` mit eigener Browser-Datenhaltung und mitgelieferter Node.js-Laufzeit. Live-Tests benötigen auf dem QA-Rechner ein kompatibles ELECTRIX mit laufender API.
+
+Unter **Verbindung → QA-Modus aktivieren** erscheint **QA-Bereich** im Kopf. Dort zeigt **API-Protokoll** die Originalantworten der letzten 20 Live-Aufrufe der geöffneten Seite. **API-Konsole** sendet zusätzlich einzelne Anfragen aus den mitgelieferten OpenAPI-Katalogen. Wenn du für eine Präsentation **QA-Modus deaktivieren** wählst, verschwindet der Zugang und das Protokoll wird geleert.
 
 ## Erstimport und Oberflächenprofile
 
