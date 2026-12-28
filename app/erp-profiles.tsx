@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useLanguage, type Language } from "./i18n";
 import "./erp-profiles.css";
 
@@ -138,20 +138,44 @@ function locationFor(profile: Profile, view: View) {
   return { area: page ? profile.label : "WSCAD / ELECTRIX", page: page?.label ?? integrationNavigation.find(item => item.view === view)?.label ?? "" };
 }
 
+function useNavigatorPreference(profileId: "plm" | "vault" | "experience", defaultVisible = true) {
+  const [preference, setPreference] = useState<boolean | null>(null);
+  const key = `erp-profile-navigator:${profileId}`;
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved === "true" || saved === "false") setPreference(saved === "true");
+    } catch { /* The navigator can still be toggled for this view. */ }
+  }, [key]);
+
+  const visible = preference ?? defaultVisible;
+  function toggle() {
+    const next = !visible;
+    setPreference(next);
+    try { localStorage.setItem(key, String(next)); } catch { /* Browser storage is optional. */ }
+  }
+  return { visible, toggle };
+}
+
 function WindchillShell(props: ShellProps) {
   const { profile, view, onNavigate, children } = props;
   const { t } = useLanguage();
   const { area, page } = locationFor(profile, view);
-  return <div className="profile-shell profile-plm">
+  const navigator = useNavigatorPreference("plm");
+  return <div className="profile-shell profile-plm" data-navigator={navigator.visible}>
     <header className="profile-header windchill-header">
       <button type="button" className="profile-brand windchill-brand" aria-label={`PTC ${profile.brand} — ${t("Startseite")}`} onClick={() => onNavigate("dashboard")}>
         {/* eslint-disable-next-line @next/next/no-img-element -- Bundled, fixed-size branding asset. */}
         <img src="/ptc-logo.png" alt="" width={448} height={174} />
         <span>{profile.brand}</span>
       </button>
-      <ProfileTools {...props} />
+      <div className="windchill-header-tools">
+        <button type="button" className="secondary" aria-controls="windchill-navigator"
+          aria-expanded={navigator.visible} onClick={navigator.toggle}>{t("Navigator")}</button>
+        <ProfileTools {...props} />
+      </div>
     </header>
-    <aside className="profile-navigator windchill-navigator" aria-label={t("Navigator")}>
+    <aside id="windchill-navigator" className="profile-navigator windchill-navigator" aria-label={t("Navigator")} hidden={!navigator.visible}>
       <div className="windchill-navigator-title"><strong>{t("Navigator")}</strong></div>
       <NavigationGroups {...navigationProps(props)} />
     </aside>
@@ -170,10 +194,10 @@ function VaultShell(props: ShellProps) {
   const { profile, view, onNavigate, children } = props;
   const { t } = useLanguage();
   const { area, page } = locationFor(profile, view);
-  const [navigatorVisible, setNavigatorVisible] = useState(true);
+  const navigator = useNavigatorPreference("vault");
   const [previewVisible, setPreviewVisible] = useState(true);
   const [propertiesVisible, setPropertiesVisible] = useState(true);
-  return <div className="profile-shell profile-vault" data-navigator={navigatorVisible} data-preview={previewVisible} data-properties={propertiesVisible}>
+  return <div className="profile-shell profile-vault" data-navigator={navigator.visible} data-preview={previewVisible} data-properties={propertiesVisible}>
     <header className="profile-header vault-titlebar">
       <button type="button" className="profile-brand vault-brand" aria-label={`${profile.brand} — ${t("Übersicht")}`} onClick={() => onNavigate("dashboard")}>
         <span className="vault-wordmark">
@@ -185,7 +209,7 @@ function VaultShell(props: ShellProps) {
       <ProfileTools {...props} />
     </header>
     <div className="vault-commandbar" role="group" aria-label={t("Ansicht")}>
-      <button type="button" aria-pressed={navigatorVisible} onClick={() => setNavigatorVisible(!navigatorVisible)}>
+      <button type="button" aria-controls="vault-navigator" aria-expanded={navigator.visible} onClick={navigator.toggle}>
         <span className="vault-pane-icon" aria-hidden="true" />{t("Navigationsfenster")}
       </button>
       <button type="button" aria-pressed={previewVisible} disabled={view !== "parts"} onClick={() => setPreviewVisible(!previewVisible)}>
@@ -196,9 +220,9 @@ function VaultShell(props: ShellProps) {
         <span className="vault-pane-icon vault-pane-right" aria-hidden="true" />{t("Eigenschaften")}
       </button>
     </div>
-    {navigatorVisible && <aside className="profile-navigator vault-navigator" aria-label={t("Navigationsfenster")}>
+    <aside id="vault-navigator" className="profile-navigator vault-navigator" aria-label={t("Navigationsfenster")} hidden={!navigator.visible}>
       <NavigationGroups {...navigationProps(props)} />
-    </aside>}
+    </aside>
     <main className="workspace profile-content vault-content">
       <div className="vault-view-tab"><span className="vault-pane-icon" aria-hidden="true" /><h1 className="profile-page-title">{t(page)}</h1>
         {area !== profile.label && <span className="vault-view-area">{area}</span>}
@@ -214,7 +238,15 @@ function ExperienceShell(props: ShellProps) {
   const { area, page } = locationFor(profile, view);
   const [searchText, setSearchText] = useState("");
   const [query, setQuery] = useState("");
-  const integrationMenu = useRef<HTMLDetailsElement>(null);
+  const [compact, setCompact] = useState(false);
+  const navigator = useNavigatorPreference("experience", !compact);
+  useEffect(() => {
+    const breakpoint = window.matchMedia("(max-width: 950px)");
+    function updateLayout() { setCompact(breakpoint.matches); }
+    updateLayout();
+    breakpoint.addEventListener("change", updateLayout);
+    return () => breakpoint.removeEventListener("change", updateLayout);
+  }, []);
 
   return <div className="profile-shell profile-experience">
     <header className="profile-header experience-header">
@@ -239,28 +271,27 @@ function ExperienceShell(props: ShellProps) {
     </header>
     <div className="experience-tabbar">
       <nav className="experience-tabs" aria-label="3DDashboard"><Tabs {...navigationProps(props)} /></nav>
-      <details className="experience-menu" ref={integrationMenu}>
-        <summary className={area === "WSCAD / ELECTRIX" ? "active" : undefined}>WSCAD / ELECTRIX</summary>
-        <nav className="experience-menu-items" aria-label="WSCAD / ELECTRIX">
-          <Tabs items={integrationNavigation} current={view} onNavigate={next => {
-            if (integrationMenu.current) integrationMenu.current.open = false;
-            onNavigate(next);
-          }} />
-        </nav>
-      </details>
+      <button type="button" className="experience-navigator-toggle" aria-controls="experience-navigator"
+        aria-expanded={navigator.visible} onClick={navigator.toggle}>{t("Navigator")}</button>
     </div>
-    <main className="workspace profile-content experience-content">
-      <div className="experience-workspace-heading">
-        <span className="experience-location">{area === profile.label ? "3DDashboard" : area}</span>
-        <h1 className="profile-page-title">{t(page)}</h1>
-      </div>
-      <ExperienceSearchContext.Provider value={query}>
-        {view === "parts" || view === "dashboard" ? children : <section className="experience-widget experience-route-widget" aria-label={t(page)}>
-          <div className="experience-widget-heading"><span aria-hidden="true" /><strong>{t(page)}</strong></div>
-          <div className="experience-widget-body">{children}</div>
-        </section>}
-      </ExperienceSearchContext.Provider>
-    </main>
+    <div className="experience-workspace" data-navigator={navigator.visible}>
+      <aside id="experience-navigator" className="experience-navigator profile-navigator" aria-label={t("Navigator")} hidden={!navigator.visible}>
+        <div className="experience-navigator-title"><strong>{t("Navigator")}</strong></div>
+        <NavigationGroups {...navigationProps(props)} />
+      </aside>
+      <main className="workspace profile-content experience-content">
+        <div className="experience-workspace-heading">
+          <span className="experience-location">{area === profile.label ? "3DDashboard" : area}</span>
+          <h1 className="profile-page-title">{t(page)}</h1>
+        </div>
+        <ExperienceSearchContext.Provider value={query}>
+          {view === "parts" || view === "dashboard" ? children : <section className="experience-widget experience-route-widget" aria-label={t(page)}>
+            <div className="experience-widget-heading"><span aria-hidden="true" /><strong>{t(page)}</strong></div>
+            <div className="experience-widget-body">{children}</div>
+          </section>}
+        </ExperienceSearchContext.Provider>
+      </main>
+    </div>
   </div>;
 }
 

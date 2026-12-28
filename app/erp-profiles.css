@@ -85,7 +85,10 @@
   --windchill-pale: #e8f4dc;
   --windchill-line: #c4d6bb;
 }
+.profile-plm[data-navigator="false"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "header" "main"; }
 .windchill-header { grid-area: header; min-height: 3.5rem; border-bottom: 4px solid var(--windchill-green); background: #fbfdf8; color: var(--profile-ink); }
+.windchill-header-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+.windchill-header-tools > button[aria-expanded="true"] { border-color: #83aa6d; background: var(--windchill-pale); }
 .windchill-brand { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; text-align: left; }
 .windchill-brand img { display: block; width: 4.35rem; height: auto; }
 .windchill-navigator { grid-area: navigator; padding: 0; background: #eff5e9; border-color: var(--windchill-line); }
@@ -155,7 +158,7 @@
 .vault-titlebar .profile-tools select { border-radius: 2px; padding: .25rem .4rem; }
 .vault-commandbar { grid-area: commands; display: flex; flex-wrap: wrap; gap: .35rem; padding: .35rem .75rem; background: var(--vault-toolbar); border-bottom: 1px solid var(--line); }
 .vault-commandbar button { display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .55rem; color: var(--ink); border: 1px solid var(--line); border-radius: 2px; background: var(--vault-pane); font-size: .8rem; }
-.vault-commandbar button[aria-pressed="true"] { background: #405772; border-color: #7698b8; }
+.vault-commandbar button:is([aria-pressed="true"], [aria-expanded="true"]) { background: #405772; border-color: #7698b8; }
 .vault-commandbar button:disabled { opacity: .55; }
 .vault-pane-icon { display: inline-block; flex: 0 0 auto; width: .86rem; height: .7rem; border: 1px solid #89bade; border-left-width: 4px; background: #273443; }
 .vault-pane-bottom { border-left-width: 1px; border-bottom-width: 4px; }
@@ -247,13 +250,17 @@
 .experience-header .secondary { border-radius: 4px; padding: .4rem .55rem; }
 .experience-tabbar { position: relative; z-index: 19; display: flex; align-items: stretch; justify-content: space-between; gap: .5rem; padding: 0 1rem; background: #fff; border-bottom: 1px solid #b6ccde; }
 .experience-tabs { display: flex; flex-wrap: wrap; align-items: stretch; gap: .15rem; }
-.experience-tabbar button, .experience-tabbar summary { padding: .7rem .75rem .6rem; color: #214766; background: transparent; border: 0; border-bottom: 3px solid transparent; font-size: .85rem; font-weight: 600; }
-.experience-tabbar button[aria-current], .experience-tabbar summary.active { color: #085e91; border-bottom-color: #0783bd; background: #ecf7fd; }
-.experience-tabbar button:hover, .experience-tabbar summary:hover { background: var(--experience-pale); }
-.experience-menu { position: relative; align-self: stretch; }
-.experience-menu summary { cursor: pointer; white-space: nowrap; }
-.experience-menu[open] .experience-menu-items { position: absolute; inset: 100% 0 auto auto; z-index: 1; display: grid; min-width: 15rem; border: 1px solid #adc7dc; background: #fff; box-shadow: 0 5px 15px #1a47642b; }
-.experience-menu-items button { text-align: start; padding: .55rem .65rem; border: 0; }
+.experience-tabbar button { padding: .7rem .75rem .6rem; color: #214766; background: transparent; border: 0; border-bottom: 3px solid transparent; font-size: .85rem; font-weight: 600; }
+.experience-tabbar button[aria-current], .experience-tabbar button[aria-expanded="true"] { color: #085e91; border-bottom-color: #0783bd; background: #ecf7fd; }
+.experience-tabbar button:hover { background: var(--experience-pale); }
+.experience-navigator-toggle { margin-inline-start: auto; }
+.experience-workspace { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "content"; min-width: 0; }
+.experience-workspace[data-navigator="true"] { grid-template-columns: minmax(0, 1fr) clamp(13rem, 19vw, 17rem); grid-template-areas: "content navigator"; }
+.experience-content { grid-area: content; }
+.experience-navigator { grid-area: navigator; min-width: 0; min-height: 0; border: 0; border-inline-start: 1px solid #b7cde0; background: #f5f9fc; padding: 0 0 .6rem; }
+.experience-navigator-title { padding: .65rem .8rem; color: #12466a; background: #d7ecf9; border-bottom: 1px solid #b7cde0; }
+.experience-navigator .profile-nav-group { padding: .55rem .45rem; border: 0; border-radius: 0; background: transparent; }
+.experience-navigator .profile-nav-integration { margin-top: 0; border-top: 1px solid #c6d9e8; }
 .experience-content { padding: 1rem 1rem 2rem; }
 .experience-workspace-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .7rem; margin-bottom: .85rem; }
 .experience-location { padding: .2rem .4rem; color: #095781; background: #d7ecf9; border-radius: 2px; font-size: .77rem; font-weight: 650; }
@@ -298,6 +305,9 @@
   .vault-item-properties { max-height: none; }
   .experience-header { flex-wrap: wrap; }
   .experience-search { flex-basis: 12rem; }
+  .experience-workspace[data-navigator="true"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "navigator" "content"; }
+  .experience-navigator { border-inline-start: 0; border-bottom: 1px solid #b7cde0; }
+  .experience-navigator .profile-nav-items { display: flex; flex-wrap: wrap; }
 }
 
 @media (max-width: 760px) {
@@ -308,13 +318,13 @@
   .profile-navigator { min-height: auto; padding: .5rem 1rem; border-right: 0; }
   .profile-navigator > strong { display: none; }
   .profile-navigator .profile-nav-items { display: flex; flex-wrap: wrap; }
+  .experience-navigator { padding: 0 0 .45rem; }
   .profile-tabs { padding: .5rem 1rem; }
   .profile-plm .windchill-folder-pane { border-right: 0; border-bottom: 1px solid var(--windchill-line); }
   .profile-plm .catalog-toolbar .import-search { margin-inline-start: 0; }
   .experience-header { align-items: stretch; }
   .experience-search { flex-basis: auto; width: 100%; }
   .experience-tabbar { flex-wrap: wrap; }
-  .experience-menu[open] .experience-menu-items { inset-inline: 0 auto; }
   .experience-catalog { grid-template-columns: minmax(0, 1fr); }
   .experience-catalog > .experience-widget { min-height: 13rem; }
 }
