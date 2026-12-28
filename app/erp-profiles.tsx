@@ -163,6 +163,19 @@ function useNavigatorPreference(profileId: "plm" | "vault" | "experience", defau
   return { visible, toggle };
 }
 
+function HeaderBrand({ children, navigatorId, navigator }: {
+  children: ReactNode;
+  navigatorId: string;
+  navigator: ReturnType<typeof useNavigatorPreference>;
+}) {
+  const { t } = useLanguage();
+  return <div className="profile-header-brand">
+    {children}
+    <button type="button" className="profile-navigator-toggle" aria-controls={navigatorId}
+      aria-expanded={navigator.visible} onClick={navigator.toggle}>{t("Navigator")}</button>
+  </div>;
+}
+
 function WindchillShell(props: ShellProps) {
   const { profile, view, onNavigate, children } = props;
   const { t } = useLanguage();
@@ -170,16 +183,14 @@ function WindchillShell(props: ShellProps) {
   const navigator = useNavigatorPreference("plm");
   return <div className="profile-shell profile-plm" data-navigator={navigator.visible}>
     <header className="profile-header windchill-header">
-      <button type="button" className="profile-brand windchill-brand" aria-label={`PTC ${profile.brand} — ${t("Startseite")}`} onClick={() => onNavigate("dashboard")}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- Bundled, fixed-size branding asset. */}
-        <img src="/ptc-logo.png" alt="" width={448} height={174} />
-        <span>{profile.brand}</span>
-      </button>
-      <div className="windchill-header-tools">
-        <button type="button" className="secondary" aria-controls="windchill-navigator"
-          aria-expanded={navigator.visible} onClick={navigator.toggle}>{t("Navigator")}</button>
-        <ProfileTools {...props} />
-      </div>
+      <HeaderBrand navigatorId="windchill-navigator" navigator={navigator}>
+        <button type="button" className="profile-brand windchill-brand" aria-label={`PTC ${profile.brand} — ${t("Startseite")}`} onClick={() => onNavigate("dashboard")}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Bundled, fixed-size branding asset. */}
+          <img src="/ptc-logo.png" alt="" width={448} height={174} />
+          <span>{profile.brand}</span>
+        </button>
+      </HeaderBrand>
+      <ProfileTools {...props} />
     </header>
     <aside id="windchill-navigator" className="profile-navigator windchill-navigator" aria-label={t("Navigator")} hidden={!navigator.visible}>
       <div className="windchill-navigator-title"><strong>{t("Navigator")}</strong></div>
@@ -205,19 +216,18 @@ function VaultShell(props: ShellProps) {
   const [propertiesVisible, setPropertiesVisible] = useState(true);
   return <div className="profile-shell profile-vault" data-navigator={navigator.visible} data-preview={previewVisible} data-properties={propertiesVisible}>
     <header className="profile-header vault-titlebar">
-      <button type="button" className="profile-brand vault-brand" aria-label={`${profile.brand} — ${t("Übersicht")}`} onClick={() => onNavigate("dashboard")}>
-        <span className="vault-wordmark">
-          {/* eslint-disable-next-line @next/next/no-img-element -- Bundled branding with a fixed crop. */}
-          <img src="/vault-professional-logo.png" alt="" width={1024} height={1024} />
-        </span>
-        <span>Mockup</span>
-      </button>
+      <HeaderBrand navigatorId="vault-navigator" navigator={navigator}>
+        <button type="button" className="profile-brand vault-brand" aria-label={`${profile.brand} — ${t("Übersicht")}`} onClick={() => onNavigate("dashboard")}>
+          <span className="vault-wordmark">
+            {/* eslint-disable-next-line @next/next/no-img-element -- Bundled branding with a fixed crop. */}
+            <img src="/vault-professional-logo.png" alt="" width={1024} height={1024} />
+          </span>
+          <span>Mockup</span>
+        </button>
+      </HeaderBrand>
       <ProfileTools {...props} />
     </header>
     <div className="vault-commandbar" role="group" aria-label={t("Ansicht")}>
-      <button type="button" aria-controls="vault-navigator" aria-expanded={navigator.visible} onClick={navigator.toggle}>
-        <span className="vault-pane-icon" aria-hidden="true" />{t("Navigationsfenster")}
-      </button>
       <button type="button" aria-pressed={previewVisible} disabled={view !== "parts"} onClick={() => setPreviewVisible(!previewVisible)}>
         <span className="vault-pane-icon vault-pane-bottom" aria-hidden="true" />{t("Vorschaufenster")}
       </button>
@@ -226,7 +236,7 @@ function VaultShell(props: ShellProps) {
         <span className="vault-pane-icon vault-pane-right" aria-hidden="true" />{t("Eigenschaften")}
       </button>
     </div>
-    <aside id="vault-navigator" className="profile-navigator vault-navigator" aria-label={t("Navigationsfenster")} hidden={!navigator.visible}>
+    <aside id="vault-navigator" className="profile-navigator vault-navigator" aria-label={t("Navigator")} hidden={!navigator.visible}>
       <NavigationGroups {...navigationProps(props)} />
     </aside>
     <main className="workspace profile-content vault-content">
@@ -256,15 +266,13 @@ function ExperienceShell(props: ShellProps) {
 
   return <div className="profile-shell profile-experience">
     <header className="profile-header experience-header">
-      <div className="experience-header-start">
+      <HeaderBrand navigatorId="experience-navigator" navigator={navigator}>
         <button type="button" className="profile-brand experience-brand" aria-label={`${profile.brand} · 3DDashboard`} onClick={() => onNavigate("dashboard")}>
           <span className="experience-compass" aria-hidden="true">3D</span>
           {/* eslint-disable-next-line @next/next/no-img-element -- Bundled, fixed-size branding asset. */}
           <img src="/3dexperience-logo.png" alt="" width={677} height={110} />
         </button>
-        <button type="button" className="secondary experience-navigator-toggle" aria-controls="experience-navigator"
-          aria-expanded={navigator.visible} onClick={navigator.toggle}>{t("Navigator")}</button>
-      </div>
+      </HeaderBrand>
       <form className="experience-search" role="search" onSubmit={event => {
         event.preventDefault();
         setQuery(searchText.trim());

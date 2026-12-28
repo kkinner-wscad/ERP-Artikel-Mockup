@@ -310,7 +310,6 @@ const english: Record<string, string> = {
   "Artikel auswählen": "Select item",
   "ELECTRIX-Demoartikel ändern": "Edit ELECTRIX demo article",
   "Beispieldaten": "Sample data",
-  "Navigationsfenster": "Navigation pane",
   "Erstimport aus ELECTRIX": "Initial import from ELECTRIX",
   "ELECTRIX-Aufrufe": "ELECTRIX requests",
   "ELECTRIX-Materialliste": "ELECTRIX material list",
