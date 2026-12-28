@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { assertSource, databasePath, readDatabase, type ApiCall, type ImportMode, type SourceDatabase } from "./article-import";
 import { articleResponse } from "./erp-article-fields";
 import { useLanguage } from "./i18n";
@@ -22,6 +22,7 @@ type Values = Partial<Record<Field, string>>;
 type Manufacturer = { id: number; values: Values };
 type Listing = { source: SourceDatabase; rows: Manufacturer[]; total: number; pages: number };
 type Editor = { source: SourceDatabase; current: Manufacturer | null; values: Values };
+type DeleteTarget = { manufacturer: Manufacturer; source: SourceDatabase };
 type Notice = { tone: "error" | "success"; text: string };
 const fieldEntries = Object.entries(manufacturerFields) as [Field, string][];
 
@@ -54,6 +55,10 @@ export default function ManufacturerManagement({ mode, callApi, onSettings }: {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const deleteHeadingId = useId();
+  const deleteDescriptionId = useId();
   const operation = useRef(false);
 
   useEffect(() => {
@@ -150,6 +155,45 @@ export default function ManufacturerManagement({ mode, callApi, onSettings }: {
     }
   }
 
+  function confirmDelete(manufacturer: Manufacturer) {
+    if (!listing || operation.current) return;
+    setNotice(null);
+    setDeleteTarget({ manufacturer, source: listing.source });
+    deleteDialog.current?.showModal();
+  }
+
+  async function remove(event: FormEvent) {
+    event.preventDefault();
+    if (!deleteTarget || !listing || operation.current) return;
+    const { manufacturer, source } = deleteTarget;
+    operation.current = true;
+    setBusy(true);
+    try {
+      await assertSource(callApi, source, sourceChanged);
+      const { httpStatus, payload } = await callApi(`${route}/${manufacturer.id}`, "DELETE");
+      const name = manufacturer.values.name || String(manufacturer.id);
+      const problem = payload as { data?: { code?: unknown; detail?: unknown; title?: unknown }; error?: unknown } | null;
+      const code = problem?.data?.code;
+      if (httpStatus === 409 && (!code || code === "ManufacturerInUse")) {
+        setNotice({ tone: "error", text: t("„{name}“ kann nicht gelöscht werden, weil der Hersteller noch mindestens einem Artikel zugeordnet ist. Ändere oder entferne zuerst die Zuordnung.", { name }) });
+      } else if (httpStatus === 204) {
+        const page = listing.rows.length === 1 ? Math.max(1, request.page - 1) : request.page;
+        loadList(request.term, page);
+        setNotice({ tone: "success", text: t("Hersteller „{name}“ gelöscht (HTTP 204).", { name }) });
+      } else {
+        const detail = problem?.data?.detail ?? problem?.data?.title ?? problem?.error;
+        const message = t("Der Hersteller konnte nicht gelöscht werden (HTTP {status}).", { status: httpStatus });
+        setNotice({ tone: "error", text: typeof detail === "string" ? `${message} ${detail}` : message });
+      }
+    } catch (error) {
+      setNotice({ tone: "error", text: errorText(error) });
+    } finally {
+      deleteDialog.current?.close();
+      operation.current = false;
+      setBusy(false);
+    }
+  }
+
   if (mode === "mock") return <section className="panel manufacturer-panel">
     <p>{t("Verbinde das Mockup mit ELECTRIX, um Hersteller in der aktiven Artikeldatenbank anzuzeigen und zu bearbeiten.")}</p>
     <button type="button" className="primary" onClick={onSettings}>{t("Zur Verbindung")}</button>
@@ -206,12 +250,19 @@ export default function ManufacturerManagement({ mode, callApi, onSettings }: {
             <table aria-label={t("Herstellerliste")}>
               <thead><tr>{["Hersteller-ID", "Herstellername", "Kurzname", "Internes Kürzel", "Aktionen"].map(label =>
                 <th scope="col" key={label}>{t(label)}</th>)}</tr></thead>
-              <tbody>{listing.rows.map(({ id, values }) => <tr key={id}>
-                <td>{id}</td><td>{values.name || "—"}</td><td>{values.shortName || "—"}</td><td>{values.abbreviation || "—"}</td>
-                <td><button type="button" className="secondary" disabled={busy}
-                  aria-label={t("Hersteller {name} bearbeiten", { name: values.name || String(id) })}
-                  onClick={() => void edit(id)}>{t("Bearbeiten")}</button></td>
-              </tr>)}</tbody>
+              <tbody>{listing.rows.map(manufacturer => {
+                const { id, values } = manufacturer;
+                const name = values.name || String(id);
+                return <tr key={id}>
+                  <td>{id}</td><td>{values.name || "—"}</td><td>{values.shortName || "—"}</td><td>{values.abbreviation || "—"}</td>
+                  <td><div className="manufacturer-row-actions">
+                    <button type="button" className="secondary" disabled={busy} aria-label={t("Hersteller {name} bearbeiten", { name })}
+                      onClick={() => void edit(id)}>{t("Bearbeiten")}</button>
+                    <button type="button" className="secondary" disabled={busy} aria-haspopup="dialog"
+                      aria-label={t("Hersteller {name} löschen", { name })} onClick={() => confirmDelete(manufacturer)}>{t("Löschen")}</button>
+                  </div></td>
+                </tr>;
+              })}</tbody>
             </table>
           </div> : <p>{t("Keine Hersteller gefunden.")}</p>}
           <div className="manufacturer-pages">
@@ -226,5 +277,22 @@ export default function ManufacturerManagement({ mode, callApi, onSettings }: {
         </>}
       </>}
     </div>
+    <dialog ref={deleteDialog} className="project-details-dialog manufacturer-delete-dialog"
+      aria-labelledby={deleteHeadingId} aria-describedby={deleteDescriptionId}
+      onCancel={event => { if (operation.current) event.preventDefault(); }}
+      onClose={() => setDeleteTarget(null)}>
+      <header><h2 id={deleteHeadingId}>{t("Hersteller löschen")}</h2></header>
+      <form className="project-details-body manufacturer-panel" onSubmit={remove} aria-busy={busy}>
+        <p id={deleteDescriptionId}>{deleteTarget && t("Hersteller „{name}“ (ID {id}) aus der aktiven Artikeldatenbank löschen?",
+          { name: deleteTarget.manufacturer.values.name || "—", id: deleteTarget.manufacturer.id })}</p>
+        <div className="manufacturer-row-actions">
+          <button type="button" className="secondary" autoFocus disabled={busy}
+            onClick={() => deleteDialog.current?.close()}>{t("Abbrechen")}</button>
+          <button type="submit" className="secondary manufacturer-delete-confirm" disabled={busy}>
+            {t(busy ? "Wird gelöscht …" : "Löschen bestätigen")}
+          </button>
+        </div>
+      </form>
+    </dialog>
   </section>;
 }

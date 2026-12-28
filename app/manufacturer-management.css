@@ -41,9 +41,26 @@
   vertical-align: middle;
 }
 
-.manufacturer-pages {
+.manufacturer-pages, .manufacturer-row-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: .65rem;
+}
+
+.manufacturer-delete-dialog > header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.manufacturer-delete-dialog .manufacturer-delete-confirm,
+.profile-vault .manufacturer-delete-dialog .manufacturer-delete-confirm {
+  color: #fff;
+  background: #a12031;
+  border-color: #a12031;
+}
+
+.manufacturer-delete-dialog .manufacturer-delete-confirm:hover,
+.profile-vault .manufacturer-delete-dialog .manufacturer-delete-confirm:hover {
+  background: #811824;
 }
