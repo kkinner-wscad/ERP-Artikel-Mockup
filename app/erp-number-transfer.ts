@@ -13,8 +13,10 @@ export function erpNumberTargetFields(definitions: unknown): UserField[] {
   });
 }
 
+export const erpNumberTargetStoragePrefix = "erp-electrix-number-target:";
+
 function storageKey(address: string, database: SourceDatabase) {
-  return "erp-electrix-number-target:" + JSON.stringify([address.trim().replace(/\/+$/, ""), database.databaseType, database.name]);
+  return erpNumberTargetStoragePrefix + JSON.stringify([address.trim().replace(/\/+$/, ""), database.databaseType, database.name]);
 }
 
 export function erpNumberTarget(address: string, database: SourceDatabase) {

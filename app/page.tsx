@@ -11,13 +11,15 @@ import ProductStructureWidget from "./ProductStructureWidget";
 import ProjectDetailsDialog from "./ProjectDetailsDialog";
 import ResponseNotice from "./ResponseNotice";
 import type { ApiCall, CustomTargetField, TargetFieldKey, TargetFieldNames } from "./article-import";
-import { materialListServer, openElectrixProject, projectText } from "./material-list";
+import { clearSavedProjectData, materialListServer, openElectrixProject, projectText } from "./material-list";
 import QaWorkspace from "./QaWorkspace";
 import type { QaResponse } from "./qa-trace";
 import { useQaTrace } from "./use-qa-trace";
 import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
-import { clearDemoArticleData, wereDemoArticlesCleared } from "./article-import";
+import { articleMappingStoragePrefix, clearAllArticleData, clearDemoArticleData, clearStoredArticleMappings, wereDemoArticlesCleared } from "./article-import";
+import { erpNumberTargetStoragePrefix } from "./erp-number-transfer";
+import type { ErpResetAction } from "./ErpReset";
 import { articleRequest, blankDirectForm, demoManufacturers, type DirectForm, type DirectMode } from "./part-database-actions";
 import { LanguageContext, translate, useLanguage, type Language } from "./i18n";
 import { erpProfiles, isProfileId, type ProfileId, type View } from "./erp-profiles";
@@ -103,6 +105,7 @@ export default function Home() {
   const [environment, setEnvironmentState] = useState<Environment>("mock"); const [query, setQuery] = useState(""); const [statusFilter, setStatusFilter] = useState("Alle Status"); const [notice, setNotice] = useState<Notice>(null);
   const [parts, setParts] = useState<Part[]>([]);
   const [demoReady, setDemoReady] = useState(false);
+  const [resetRevision, setResetRevision] = useState(0);
   const [directMode, setDirectMode] = useState<DirectMode>("check"); const [directForm, setDirectForm] = useState<DirectForm>(initialDirectForm); const [directBusy, setDirectBusy] = useState(false); const [directResponse, setDirectResponse] = useState("Noch kein direkter Aufruf ausgeführt.");
   const [projects, setProjects] = useState<Project[]>(demoProjects); const [projectBusy, setProjectBusy] = useState(false); const [projectId, setProjectId] = useState(demoProjects[0].id); const [projectResponse, setProjectResponse] = useState("Im Demo-Modus stehen Beispielprojekte bereit.");
   const [projectListEnvironment, setProjectListEnvironment] = useState<Environment>("mock");
@@ -331,8 +334,7 @@ export default function Home() {
   async function testConnection() { if (!baseUrl.trim()) { setConnectionStatus("error"); setNotice({ tone: "error", text: "Die Serveradresse ist erforderlich." }); return; } setConnectionStatus("testing"); setNotice({ tone: "info", text: "Die Verbindung wird geprüft …" }); try { const result = await callWscad("/api/v1/projects?pagenumber=1&pagesize=1"); if (result.httpStatus >= 400) { setConnectionStatus("error"); setNotice({ tone: "error", text: t("Verbindung fehlgeschlagen (HTTP {status}).", { status: result.httpStatus }) }); return; } const normalizedToken = token.trim().replace(/^Bearer\s+/i, "").trim(); localStorage.setItem("erp-electrix-base-url", baseUrl.trim()); localStorage.setItem("erp-electrix-token-name", tokenName.trim()); if (normalizedToken) sessionStorage.setItem("erp-electrix-token", normalizedToken); else sessionStorage.removeItem("erp-electrix-token"); setToken(normalizedToken); setEnvironment("live"); setConnectionStatus("connected"); setNotice({ tone: "success", text: normalizedToken ? "Die ELECTRIX API ist mit Token verbunden." : "Die ELECTRIX API ist ohne Token verbunden." }); } catch (error) { setConnectionStatus("error"); setNotice({ tone: "error", text: error instanceof Error ? error.message : "Die lokale ELECTRIX API ist nicht erreichbar." }); } }
   function logout() { sessionStorage.removeItem("erp-electrix-token"); setToken(""); setConnectionStatus("disconnected"); setEnvironment("mock"); setNotice({ tone: "info", text: "Die API-Sitzung wurde beendet. Der Token wurde aus dem Browser entfernt." }); }
 
-  async function clearDemoArticles() {
-    await clearDemoArticleData();
+  function clearDemoView() {
     setParts([]);
     if (environment === "mock") {
       setDirectForm(blankDirectForm);
@@ -340,6 +342,45 @@ export default function Home() {
       setDirectResponse("Noch kein direkter Aufruf ausgeführt.");
     } else {
       setDirectForm(current => current === initialDirectForm ? blankDirectForm : current);
+    }
+  }
+
+  async function clearDemoArticles() {
+    await clearDemoArticleData();
+    clearDemoView();
+  }
+
+  async function resetErp(action: ErpResetAction, includeProjects: boolean) {
+    setNotice(null);
+    try {
+      if (action === "mapping") {
+        await clearStoredArticleMappings();
+        for (const key of Object.keys(localStorage)) {
+          if (key === fieldNamesStorageKey || key === customFieldsStorageKey ||
+              key.startsWith(articleMappingStoragePrefix) || key.startsWith(erpNumberTargetStoragePrefix)) {
+            localStorage.removeItem(key);
+          }
+        }
+        setFieldNamesByProfile({});
+        setCustomFieldsByProfile({});
+        setNotice({ tone: "success", text: "Alle gespeicherten Artikel-Mappings wurden gelöscht." });
+      } else {
+        await clearAllArticleData();
+        clearDemoView();
+        if (includeProjects) {
+          try { await clearSavedProjectData(); }
+          catch {
+            throw new Error("Die Artikel wurden gelöscht. Projekte und Stücklisten konnten nicht gelöscht werden. Du kannst den Vorgang erneut ausführen.");
+          }
+        }
+        setNotice({ tone: "success", text: includeProjects
+          ? "ERP-Artikel, Projekte, Stücklisten und ihre Historie wurden gelöscht."
+          : "Der lokale ERP-Artikelbestand wurde geleert." });
+      }
+    } catch (reason) {
+      setNotice({ tone: "error", text: reason instanceof Error ? reason.message : "Das Zurücksetzen ist fehlgeschlagen." });
+    } finally {
+      setResetRevision(revision => revision + 1);
     }
   }
 
@@ -365,10 +406,10 @@ export default function Home() {
       {view === "dashboard" && <ProfileHome profile={profile} go={go} />}
       {view === "integration" && <Dashboard go={go} parts={parts}
         endpointCount={apiEndpoints.filter(endpoint => endpoint.contract === "Vorhanden").length} />}
-      {view === "import" && <ArticleImport key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl}
+      {view === "import" && <ArticleImport key={`${environment}:${baseUrl}:${resetRevision}`} mode={environment} address={baseUrl}
         callApi={callWscad} profile={profile} fieldNames={fieldNames} customFields={customFields} onRenameField={renameField} onSaveCustomField={saveCustomField}
         onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
-        demoCleanupDisabled={!demoReady || directBusy} />}
+        demoCleanupDisabled={!demoReady || directBusy} onReset={resetErp} />}
       {view === "parts" && <div className="page-stack">
         {articleMaster}
         {profile.catalog && <ProductStructureWidget key={`${environment}:${bomServer}`} mode={environment} server={bomServer}

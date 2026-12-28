@@ -44,6 +44,8 @@ Die drei Profile verwenden dieselbe Kopfzeile im Arbeitsbereich mit Bereichsbeze
 
 Alle sechs Seiten verwenden in den drei Profilen dieselben Inhalte und Bedienelemente. Unter **Verbindung** lässt sich der QA-Modus einschalten. **QA-Bereich** erscheint dann als eigener Einstieg in der Kopfzeile.
 
+Unter **Erstimport aus ELECTRIX → ERP-Testbestand zurücksetzen** gibt es zwei unabhängig bestätigte Aktionen. **ERP-Bestand leeren** löscht die lokalen Artikel in Demo und Live, optional auch ERP-Projekte, Projektstücklisten und ihre Historie. **Alle Artikel-Mappings löschen** löscht die gespeicherten Artikelzuordnungen, eigenen ERP-Zielfelder, Feldnamen und ERP-Nummernziele. Der nächste Erstimport startet mit den Standardvorschlägen. Beide Aktionen wirken nur im Mockup des aktuellen Browsers.
+
 ## Pflege
 
 Die gemeinsame Reihenfolge steht in [app/erp-profiles.tsx](../app/erp-profiles.tsx), die englischen Bezeichnungen in [app/i18n.ts](../app/i18n.ts). Bei Änderungen an Position, Namen oder Verhalten die Menüstruktur und die betroffenen Stellen in beiden Handbüchern im selben Commit aktualisieren. [Deutsches Benutzerhandbuch](../public/benutzerhandbuch.html) · [English user guide](../public/user-guide.html)

@@ -68,8 +68,10 @@ export const defaultMapping: Mapping = {
   orderNumber: "orderNumber", listPrice: "pricing.price", currency: "pricing.currency",
 };
 
+export const articleMappingStoragePrefix = "erp-electrix-import-mapping:";
+
 export function mappingStorageKey(mode: ImportMode, address: string, database: SourceDatabase) {
-  return "erp-electrix-import-mapping:" + JSON.stringify([
+  return articleMappingStoragePrefix + JSON.stringify([
     mode, mode === "live" ? address : "", database.databaseType, database.name,
   ]);
 }
@@ -447,14 +449,48 @@ export async function wereDemoArticlesCleared(): Promise<boolean> {
 }
 
 export async function clearDemoArticleData(): Promise<void> {
+  await clearArticleData(false);
+}
+
+export async function clearAllArticleData(): Promise<void> {
+  await clearArticleData(true);
+}
+
+async function clearArticleData(includeLive: boolean): Promise<void> {
   const db = await openStore();
   try {
     await new Promise<void>((resolve, reject) => {
-      const transaction = db.transaction(["mock", "preferences"], "readwrite");
+      const transaction = db.transaction(includeLive ? ["mock", "live", "preferences"] : ["mock", "preferences"], "readwrite");
       transaction.oncomplete = () => resolve();
-      transaction.onabort = () => reject(new Error("Die Demo-Artikeldaten konnten nicht gelöscht werden."));
+      transaction.onabort = () => reject(new Error(includeLive
+        ? "Der ERP-Artikelbestand konnte nicht geleert werden." : "Die Demo-Artikeldaten konnten nicht gelöscht werden."));
       transaction.objectStore("mock").clear();
+      if (includeLive) transaction.objectStore("live").clear();
       transaction.objectStore("preferences").put(true, "demoArticlesCleared");
+    });
+  } finally { db.close(); }
+}
+
+export async function clearStoredArticleMappings(): Promise<void> {
+  const db = await openStore();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(["mock", "live"], "readwrite");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(new Error("Die Zuordnungen gespeicherter Artikel konnten nicht entfernt werden."));
+      for (const mode of ["mock", "live"]) {
+        const scan = transaction.objectStore(mode).openCursor();
+        scan.onsuccess = () => {
+          const cursor = scan.result;
+          if (!cursor) return;
+          if (Object.hasOwn(cursor.value, "sourceMapping")) {
+            const article: StoredArticle = cursor.value;
+            delete article.sourceMapping;
+            cursor.update(article);
+          }
+          cursor.continue();
+        };
+      }
     });
   } finally { db.close(); }
 }

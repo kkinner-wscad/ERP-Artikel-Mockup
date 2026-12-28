@@ -17,6 +17,7 @@ import { erpNumberTarget, erpNumberTargetFields, saveErpNumberTarget, transferEr
 import { categoryNameForSource, electrixCategoryName } from "./electrix-categories";
 import ArticleColumnSettings from "./ArticleColumnSettings";
 import ArticlePanels from "./ArticlePanels";
+import ErpReset, { type ErpResetAction } from "./ErpReset";
 import ResponseNotice from "./ResponseNotice";
 
 const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
@@ -270,7 +271,7 @@ function SourceFieldPicker({ targetName, fields, value, disabled, onSelect }: {
   </div>;
 }
 
-export default function ArticleImport({ mode, address, callApi, profile, fieldNames, customFields, onRenameField, onSaveCustomField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled }: {
+export default function ArticleImport({ mode, address, callApi, profile, fieldNames, customFields, onRenameField, onSaveCustomField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled, onReset }: {
   mode: ImportMode;
   address: string;
   callApi: ApiCall;
@@ -283,6 +284,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   onUseLive: () => void;
   onClearDemo: () => Promise<void>;
   demoCleanupDisabled: boolean;
+  onReset: (action: ErpResetAction, includeProjects: boolean) => Promise<void>;
 }) {
   const { language, t } = useLanguage();
   const suggestion = (key: string) => defaultFieldLabel(profile, key, language, t);
@@ -713,6 +715,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
         {cleanupMessage && <ResponseNotice tone={cleanupMessage.error ? "error" : "success"} text={t(cleanupMessage.text)}
           onDismiss={() => setCleanupMessage(null)} />}
       </article>
+      <ErpReset disabled={Boolean(busy) || demoCleanupDisabled} onReset={onReset} />
     </section>
   );
 }

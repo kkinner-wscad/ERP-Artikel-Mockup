@@ -95,6 +95,12 @@
         <p>A SQLite import includes additional source fields and linked information under <strong>ELECTRIX</strong> in the article details. Examples include additional attributes, multilingual text, and references to symbols and 3D models. The referenced library and model files stay at the source.</p>
         <p><strong>Try an import conflict.</strong> In Simulation, import Project A and then preview Project B. Article <code>002397</code> has a different price in the two sources.</p>
         <p><strong>Remove sample articles.</strong> Under <strong>Initial import from ELECTRIX → Delete demo article data</strong>, select <strong>Confirm deletion</strong>. This clears the browser’s demo articles, including imported demo articles. Real file and API imports are stored in the live inventory.</p>
+        <p>Under <strong>Initial import from ELECTRIX → Reset ERP test data</strong>, you can confirm two actions independently.</p>
+        <ul>
+          <li><strong>Clear ERP data</strong> deletes all local demo and live articles. Select the checkbox to include ERP projects, project bills of materials, and their history. Article mappings are retained.</li>
+          <li><strong>Delete all article mappings</strong> removes mappings for every source, custom ERP target fields, customized field names, and ERP number targets. Article values are retained. Reload the source to see the defaults and configure the mapping again.</li>
+        </ul>
+        <p>Both actions apply to the current browser. ERP numbers already sent to ELECTRIX stay there. After a fresh import, an ERP number that was assigned differently may be reported as a conflict during transfer.</p>
       </section>
 
       <section id="artikel">

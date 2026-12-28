@@ -317,6 +317,19 @@ export async function readSavedLists(mode: ImportMode, server: string): Promise<
   } finally { db.close(); }
 }
 
+export async function clearSavedProjectData(): Promise<void> {
+  const db = await openLists();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const stores = ["erpLists", "projects", "bomHistory"];
+      const transaction = db.transaction(stores, "readwrite");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(new Error("Die lokalen Projekte und Stücklisten konnten nicht gelöscht werden."));
+      for (const store of stores) transaction.objectStore(store).clear();
+    });
+  } finally { db.close(); }
+}
+
 export async function readBomHistory(id: number): Promise<SavedMaterialList[]> {
   const db = await openLists();
   try {
