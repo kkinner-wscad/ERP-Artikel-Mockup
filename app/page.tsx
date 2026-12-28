@@ -347,7 +347,7 @@ export default function Home() {
   const fieldNames = fieldNamesByProfile[profileId] ?? {};
   const customFields = customFieldsByProfile[profileId] ?? [];
   const Shell = profile.Shell;
-  const experienceDashboard = profileId === "experience" && (view === "dashboard" || view === "parts");
+  const experienceArticleView = profileId === "experience" && view === "parts";
   const bomServer = materialListServer(environment, baseUrl);
   const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} fieldNames={fieldNames} customFields={customFields} onImport={() => go("import")}
     connection={{ mode: environment, address: baseUrl, callApi: callWscad, reservedNumbers: parts.map(part => part.partNumber) }}
@@ -363,14 +363,14 @@ export default function Home() {
         else go("settings");
       }}>
       {notice && <ResponseNotice tone={notice.tone} text={t(notice.text)} onDismiss={() => setNotice(null)} />}
-      {view === "dashboard" && !experienceDashboard && <ProfileHome profile={profile} go={go} />}
+      {view === "dashboard" && <ProfileHome profile={profile} go={go} />}
       {view === "integration" && <Dashboard go={go} parts={parts}
         endpointCount={apiEndpoints.filter(endpoint => endpoint.contract === "Vorhanden").length} />}
       {view === "import" && <ArticleImport key={`${environment}:${baseUrl}`} mode={environment} address={baseUrl}
         callApi={callWscad} profile={profile} fieldNames={fieldNames} customFields={customFields} onRenameField={renameField} onSaveCustomField={saveCustomField}
         onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
         demoCleanupDisabled={!demoReady || directBusy} />}
-      {experienceDashboard ? <div className="experience-dashboard-stack">
+      {experienceArticleView ? <div className="experience-article-stack">
         {articleMaster}
         <ProductStructureWidget key={`${environment}:${bomServer}`} mode={environment} server={bomServer} onManage={() => go("erp-bom")} />
       </div> : view === "parts" && <>
@@ -458,7 +458,7 @@ function Settings({ environment, setEnvironment, baseUrl, setBaseUrl, tokenName,
 
 function ProfileHome({ profile, go }: { profile: typeof erpProfiles[ProfileId]; go: (view: View) => void }) {
   const { t } = useLanguage();
-  return <section className="panel">
+  return <section className="panel profile-home">
     <div className="quick-grid">
       {profile.navigation.filter(item => item.view !== "dashboard").map(item => (
         <button type="button" className="secondary" key={item.view} onClick={() => go(item.view)}>

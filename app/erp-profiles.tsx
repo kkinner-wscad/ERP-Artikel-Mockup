@@ -286,7 +286,7 @@ function ExperienceShell(props: ShellProps) {
       <ProfileNavigator id="experience-navigator" visible={navigator.visible} {...navigationProps(props)} />
       <main className="workspace profile-content experience-content">
         <div className="experience-workspace-heading">
-          <span className="experience-location">{area === profile.label ? "3DDashboard" : area}</span>
+          <span className="experience-location">{t(area)}</span>
           <h1 className="profile-page-title">{t(page)}</h1>
         </div>
         <ExperienceSearchContext.Provider value={query}>

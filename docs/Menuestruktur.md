@@ -19,6 +19,8 @@ Die Reihenfolge gilt für alle Profile. Die Tabelle nennt die sichtbaren Bezeich
 | 4 | Stücklisten | Projektstücklisten / Project bills of materials | Projektstücklisten / Project bills of materials | Projektstücklisten / Project bills of materials | Projektstücklisten / Project bills of materials |
 | 5 | Hilfe | Begriffshilfe / Terminology help | Begriffshilfe / Terminology help | Begriffshilfe / Terminology help | Begriffshilfe / Terminology help |
 
+Der erste Menüpunkt und das Logo öffnen die Kachelübersicht mit denselben vier Zielen in derselben Reihenfolge wie im Menü. Die Kacheln verwenden die Bezeichnungen und Farben des jeweiligen Profils. Der zweite Menüpunkt öffnet die Artikelliste. In 3DEXPERIENCE steht dort unter **Engineering Items** der **Product Structure Editor** unterhalb der Artikelliste.
+
 Die Herstellerverwaltung gehört in den ERP-Bereich und arbeitet im Live-Modus mit der aktiven ELECTRIX-Artikeldatenbank. Über die Begriffshilfe lässt sich das Benutzerhandbuch in der gewählten Sprache öffnen.
 
 ## WSCAD / ELECTRIX

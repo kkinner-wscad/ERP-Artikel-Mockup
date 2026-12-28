@@ -289,7 +289,20 @@
 .experience-workspace-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .7rem; margin-bottom: .85rem; }
 .experience-location { padding: .2rem .4rem; color: #095781; background: #d7ecf9; border-radius: 2px; font-size: .77rem; font-weight: 650; }
 .experience-workspace-heading .profile-page-title { margin: 0; font-size: 1.28rem; }
-.experience-dashboard-stack { display: grid; gap: .7rem; }
+.experience-article-stack { display: grid; gap: .7rem; }
+.profile-experience .profile-home {
+  border-color: var(--line);
+  background: #fff;
+}
+.profile-experience .profile-home button {
+  border-color: var(--line);
+  background: #f5f9fc;
+  color: var(--profile-ink);
+}
+.profile-experience .profile-home button:hover {
+  border-color: #83b7d4;
+  background: var(--experience-pale);
+}
 .experience-catalog { display: grid; grid-template-columns: minmax(0, 2.4fr) minmax(14rem, 1fr); align-items: stretch; gap: .7rem; }
 .experience-widget { min-width: 0; min-height: 13rem; overflow: hidden; border: 1px solid #b7cde0; border-radius: 4px; background: #fff; }
 .experience-catalog > .experience-widget { min-height: 24rem; }
