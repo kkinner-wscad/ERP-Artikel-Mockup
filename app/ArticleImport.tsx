@@ -18,6 +18,8 @@ import { categoryNameForSource, electrixCategoryName } from "./electrix-categori
 import ArticleColumnSettings from "./ArticleColumnSettings";
 import ArticlePanels from "./ArticlePanels";
 import ErpReset, { type ErpResetAction } from "./ErpReset";
+import ArticleMappingTransfer from "./ArticleMappingTransfer";
+import type { ArticleMappingBackup } from "./article-mapping-backup";
 import ResponseNotice from "./ResponseNotice";
 
 const demoSources = { a: "Demo · Projekt A", b: "Demo · Projekt B" };
@@ -271,7 +273,7 @@ function SourceFieldPicker({ targetName, fields, value, disabled, onSelect }: {
   </div>;
 }
 
-export default function ArticleImport({ mode, address, callApi, profile, fieldNames, customFields, onRenameField, onSaveCustomField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled, onReset }: {
+export default function ArticleImport({ mode, address, callApi, profile, fieldNames, customFields, onRenameField, onSaveCustomField, onSettings, onUseLive, onClearDemo, demoCleanupDisabled, onReset, onExportMapping, onImportMapping }: {
   mode: ImportMode;
   address: string;
   callApi: ApiCall;
@@ -285,6 +287,8 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
   onClearDemo: () => Promise<void>;
   demoCleanupDisabled: boolean;
   onReset: (action: ErpResetAction, includeProjects: boolean) => Promise<void>;
+  onExportMapping: () => ArticleMappingBackup;
+  onImportMapping: (backup: ArticleMappingBackup) => void;
 }) {
   const { language, t } = useLanguage();
   const suggestion = (key: string) => defaultFieldLabel(profile, key, language, t);
@@ -564,6 +568,7 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
         {message && <ResponseNotice tone={message.error ? "error" : "success"} text={t(message.text, message.params)}
           onDismiss={() => setMessage(null)} />}
       </article>
+      <ArticleMappingTransfer disabled={Boolean(busy)} onExport={onExportMapping} onImport={onImportMapping} />
 
       {source && <article className="panel import-section">
         <h3>{t("ERP-Nummer an ELECTRIX übergeben")}</h3>

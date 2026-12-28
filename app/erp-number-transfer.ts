@@ -15,16 +15,16 @@ export function erpNumberTargetFields(definitions: unknown): UserField[] {
 
 export const erpNumberTargetStoragePrefix = "erp-electrix-number-target:";
 
-function storageKey(address: string, database: SourceDatabase) {
+export function erpNumberTargetStorageKey(address: string, database: SourceDatabase) {
   return erpNumberTargetStoragePrefix + JSON.stringify([address.trim().replace(/\/+$/, ""), database.databaseType, database.name]);
 }
 
 export function erpNumberTarget(address: string, database: SourceDatabase) {
-  return localStorage.getItem(storageKey(address, database)) ?? "";
+  return localStorage.getItem(erpNumberTargetStorageKey(address, database)) ?? "";
 }
 
 export function saveErpNumberTarget(address: string, database: SourceDatabase, field: string) {
-  const key = storageKey(address, database);
+  const key = erpNumberTargetStorageKey(address, database);
   if (field) localStorage.setItem(key, field);
   else localStorage.removeItem(key);
 }

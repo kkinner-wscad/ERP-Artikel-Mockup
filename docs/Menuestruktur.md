@@ -46,6 +46,8 @@ Alle sechs Seiten verwenden in den drei Profilen dieselben Inhalte und Bedienele
 
 Unter **Erstimport aus ELECTRIX → ERP-Testbestand zurücksetzen** gibt es zwei unabhängig bestätigte Aktionen. **ERP-Bestand leeren** löscht die lokalen Artikel in Demo und Live, optional auch ERP-Projekte, Projektstücklisten und ihre Historie. **Alle Artikel-Mappings löschen** löscht die gespeicherten Artikelzuordnungen, eigenen ERP-Zielfelder, Feldnamen und ERP-Nummernziele. Der nächste Erstimport startet mit den Standardvorschlägen. Beide Aktionen wirken nur im Mockup des aktuellen Browsers.
 
+Unter **Erstimport aus ELECTRIX → Artikel-Mapping sichern** liegen **Mapping als JSON exportieren** und **Mapping aus JSON importieren**. Die Sicherung enthält gespeicherte Zuordnungen aus allen Quellen, angepasste Feldnamen und eigene ERP-Zielfelder je Profil sowie ERP-Nummernziele. Der Import ersetzt Zuordnungen für dieselbe Quelle und ergänzt Einstellungen aus der Datei. Einträge anderer Quellen bleiben erhalten. Zuordnungen werden anhand der ursprünglichen Quelle erkannt. Im API-Modus gehört die Serveradresse dazu.
+
 ## Pflege
 
 Die gemeinsame Reihenfolge steht in [app/erp-profiles.tsx](../app/erp-profiles.tsx), die englischen Bezeichnungen in [app/i18n.ts](../app/i18n.ts). Bei Änderungen an Position, Namen oder Verhalten die Menüstruktur und die betroffenen Stellen in beiden Handbüchern im selben Commit aktualisieren. [Deutsches Benutzerhandbuch](../public/benutzerhandbuch.html) · [English user guide](../public/user-guide.html)

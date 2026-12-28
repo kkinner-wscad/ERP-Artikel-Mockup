@@ -19,6 +19,8 @@ import TerminologyHelp from "./TerminologyHelp";
 import { demoNumberStart, formatErpNumber, importNumberStart } from "./erp-number";
 import { articleMappingStoragePrefix, clearAllArticleData, clearDemoArticleData, clearStoredArticleMappings, wereDemoArticlesCleared } from "./article-import";
 import { erpNumberTargetStoragePrefix } from "./erp-number-transfer";
+import { captureMappingBackup, customFieldsStorageKey, fieldNamesStorageKey, restoreMappingBackup,
+  type ArticleMappingBackup } from "./article-mapping-backup";
 import type { ErpResetAction } from "./ErpReset";
 import { articleRequest, blankDirectForm, demoManufacturers, type DirectForm, type DirectMode } from "./part-database-actions";
 import { LanguageContext, translate, useLanguage, type Language } from "./i18n";
@@ -30,8 +32,6 @@ type Notice = { tone: "success" | "warning" | "error" | "info"; text: string } |
 type Project = { id: string; number: string; name: string; customer: string; state: string; path?: string };
 
 const initialDirectForm = { ...blankDirectForm, partNumber: "2904602" };
-const fieldNamesStorageKey = "erp-article-field-names";
-const customFieldsStorageKey = "erp-article-custom-fields";
 const plannedEndpoints = ([
   ["POST", "/api/v1/parts/validate", "Artikel prüfen, ohne zu speichern"],
   ["POST", "/api/v1/parts/batch/validate", "Mehrere Artikel prüfen"],
@@ -384,6 +384,14 @@ export default function Home() {
     }
   }
 
+  function importArticleMappings(backup: ArticleMappingBackup) {
+    const restored = restoreMappingBackup(localStorage, backup, fieldNamesByProfile, customFieldsByProfile);
+    setFieldNamesByProfile(restored.fieldNames);
+    setCustomFieldsByProfile(restored.customFields);
+    setResetRevision(revision => revision + 1);
+    setNotice({ tone: "success", text: "Das Artikel-Mapping wurde importiert. Lade die Quelldatenbank erneut, um die Zuordnungen zu verwenden." });
+  }
+
   const profile = erpProfiles[profileId];
   const fieldNames = fieldNamesByProfile[profileId] ?? {};
   const customFields = customFieldsByProfile[profileId] ?? [];
@@ -409,7 +417,9 @@ export default function Home() {
       {view === "import" && <ArticleImport key={`${environment}:${baseUrl}:${resetRevision}`} mode={environment} address={baseUrl}
         callApi={callWscad} profile={profile} fieldNames={fieldNames} customFields={customFields} onRenameField={renameField} onSaveCustomField={saveCustomField}
         onSettings={() => go("settings")} onUseLive={() => setEnvironment("live")} onClearDemo={clearDemoArticles}
-        demoCleanupDisabled={!demoReady || directBusy} onReset={resetErp} />}
+        demoCleanupDisabled={!demoReady || directBusy} onReset={resetErp}
+        onExportMapping={() => captureMappingBackup(localStorage, fieldNamesByProfile, customFieldsByProfile)}
+        onImportMapping={importArticleMappings} />}
       {view === "parts" && <div className="page-stack">
         {articleMaster}
         {profile.catalog && <ProductStructureWidget key={`${environment}:${bomServer}`} mode={environment} server={bomServer}
