@@ -102,6 +102,20 @@ function targetFieldLabel(profile: ErpProfile, names: TargetFieldNames, key: str
   return names[key as TargetFieldKey] || defaultFieldLabel(profile, key, language, t);
 }
 
+function articleFieldLabel(key: string, customNames: ReadonlyMap<string, string>, standardLabel: (key: string) => string,
+  t: Translate, mapping?: Mapping) {
+  const name = customNames.get(key);
+  if (name) return name;
+  if (!isCustomTargetKey(key)) return standardLabel(key);
+  const source = mapping?.[key];
+  if (source) {
+    const category = categoryNameForSource(source);
+    return t(category === "categoryName" ? "Kategorie" : category === "subCategoryName" ? "Unterkategorie"
+      : source.startsWith("user:") ? source.slice(5) : source);
+  }
+  return t("Benutzerdefiniertes ERP-Feld");
+}
+
 function TargetFieldName({ name, suggestion, disabled, onSave, accessibleLabel }: {
   name?: string;
   suggestion: string;
@@ -294,11 +308,13 @@ export default function ArticleImport({ mode, address, callApi, profile, fieldNa
 }) {
   const { language, t } = useLanguage();
   const suggestion = (key: string) => defaultFieldLabel(profile, key, language, t);
-  const label = (key: string) => customFields.find(field => field.key === key)?.name ?? targetFieldLabel(profile, fieldNames, key, language, t);
+  const customNames = new Map(customFields.map(field => [field.key, field.name]));
   const [demoSource, setDemoSource] = useState<DemoSource>("a");
   const [source, setSource] = useState<Awaited<ReturnType<typeof loadSource>> | null>(null);
   const [fileSource, setFileSource] = useState<SqliteSource | null>(null);
   const [mapping, setMapping] = useState<Mapping>({});
+  const label = (key: string) => articleFieldLabel(key, customNames,
+    field => targetFieldLabel(profile, fieldNames, field, language, t), t, mapping);
   const [newFieldName, setNewFieldName] = useState("");
   const [fieldNameError, setFieldNameError] = useState("");
   const [rows, setRows] = useState<ImportRow[] | null>(null);
@@ -816,23 +832,27 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
   const sourceName = (article: typeof records[number]) => article.source
     ? (mode === "mock" ? displaySource(article.source.name, t) : article.source.name)
     : t("Beispieldaten");
+  const mappingsByArticle = useMemo(() => new Map(articles.map(article =>
+    [article.erpNumber, articleMapping(mode, address, article)])), [articles, mode, address]);
   const categoriesByArticle = useMemo(() => new Map(articles.map(article => {
-    const mapping = articleMapping(mode, address, article);
+    const mapping = mappingsByArticle.get(article.erpNumber) ?? {};
     const categoryFields = Object.entries(mapping).flatMap(([key, source]) => {
       const kind = categoryNameForSource(source);
-      return kind && Object.hasOwn(article.values, key) ? [{ key, kind }] : [];
+      return kind && Object.hasOwn(article.values, key) ? [{ key, kind, value: article.values[key] }] : [];
     });
     const raw = article.sourceDetails?.article?.[0];
     const categoryIdField = categoryFields.find(field => field.kind === "categoryName");
-    const categoryId = categoryIdField ? article.values[categoryIdField.key] : raw?.artCategory;
-    return [article.erpNumber, Object.fromEntries(categoryFields.map(({ key, kind }) => [
-      key, electrixCategoryName(kind, categoryId, article.values[key], language),
+    const categoryId = categoryIdField ? categoryIdField.value : raw?.artCategory;
+    return [article.erpNumber, Object.fromEntries(categoryFields.map(({ key, kind, value }) => [
+      key, electrixCategoryName(kind, categoryId, value, language),
     ]))] as const;
-  })), [articles, mode, address, language]);
+  })), [articles, mappingsByArticle, language]);
   function displayValue(article: typeof records[number], key: string) {
     return categoriesByArticle.get(article.erpNumber)?.[key] ?? (article.values as Record<string, ImportValue>)[key];
   }
-  const label = (key: string) => customFields.find(field => field.key === key)?.name ?? targetFieldLabel(profile, fieldNames, key, language, t);
+  const customNames = new Map(customFields.map(field => [field.key, field.name]));
+  const label = (key: string, mapping?: Mapping) => articleFieldLabel(key, customNames,
+    field => targetFieldLabel(profile, fieldNames, field, language, t), t, mapping);
   const itemNumber = label("erpNumber");
   const columns: Record<CatalogColumn, { label: string; value: (article: typeof records[number]) => ImportValue | undefined }> = {
     erpNumber: { label: itemNumber, value: (article: typeof records[number]) => article.erpNumber },
@@ -882,6 +902,8 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
       collator.compare(a.erpNumber, b.erpNumber);
   });
   const record = filtered.find(article => article.erpNumber === selected);
+  const recordMapping = record && mappingsByArticle.get(record.erpNumber);
+  const recordLabel = (key: string, mapping?: Mapping) => label(key, mapping ?? recordMapping);
   const demoPart = demoParts.find(part => part.erpNumber === record?.erpNumber);
   const editableArticle = record && (articles.find(article => article.erpNumber === record.erpNumber) ?? (demoPart ? {
     ...record, source: { name: "Demo · ERP", databaseType: "Sqlite", isAvailable: true as const },
@@ -889,7 +911,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
     sourceMapping: { ...defaultMapping, longDescription: "description2", note: "user:artComment" },
   } : undefined));
   const editor = editing && editableArticle && connection && onMasterSaved &&
-    <EditErpArticle key={editableArticle.erpNumber} article={editableArticle} connection={connection} label={label}
+    <EditErpArticle key={editableArticle.erpNumber} article={editableArticle} connection={connection} label={recordLabel}
       onClose={() => setEditing(false)} onSaved={(article, response) => {
         setEditing(false);
         setSaveResult({ erpNumber: article.erpNumber, response });
@@ -993,7 +1015,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
               <div><dt>{t("Quelldatenbank")}</dt><dd>{sourceName(record)}</dd></div>
             </>}
           </dl>
-          <MappedValues article={record} label={label} t={t} display={key => displayValue(record, key)} />
+          <MappedValues article={record} label={recordLabel} t={t} display={key => displayValue(record, key)} />
           {!catalog && record.sourceDetails && <SourceData details={record.sourceDetails} t={t} />}
           {!catalog && demoPart && onEditDemo && <button type="button" className="secondary"
             onClick={() => onEditDemo(demoPart)}>{t("ELECTRIX-Demoartikel ändern")}</button>}
@@ -1126,7 +1148,7 @@ function InventoryTable({ articles, profile, fieldNames, customFields, mode, dem
               <div><dt>{t("Klassifikation")}</dt><dd>{demoPart.category}</dd></div>
               <div><dt>{t("Geändert")}</dt><dd>{t(demoPart.changedAt)}</dd></div>
             </>}
-            <MappedFields article={record} label={label} t={t} display={key => displayValue(record, key)} />
+            <MappedFields article={record} label={recordLabel} t={t} display={key => displayValue(record, key)} />
           </dl>
           <h4>ELECTRIX</h4>
           <dl className="article-property-values">

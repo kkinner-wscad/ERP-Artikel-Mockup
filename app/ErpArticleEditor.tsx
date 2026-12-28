@@ -8,7 +8,7 @@ import { assertSource, databasePath, defaultMapping, readDatabase, readErpArticl
   type ApiCall, type ErpArticle, type ImportMode, type Mapping, type SourceDatabase } from "./article-import";
 import { articleRequest, articleRoute, blankDirectForm, demoManufacturers, type DirectForm } from "./part-database-actions";
 import { erpNumberTarget, transferErpNumbers } from "./erp-number-transfer";
-import { electrixCategoryName, isCategoryNameField } from "./electrix-categories";
+import { categoryNameForSource, electrixCategoryName, isCategoryNameField } from "./electrix-categories";
 import ResponseNotice from "./ResponseNotice";
 import { useLanguage } from "./i18n";
 
@@ -149,7 +149,7 @@ export function CreateErpArticle({ connection, onClose, onSaved }: {
 export function EditErpArticle({ article, connection, label, onClose, onSaved }: {
   article: ErpArticle;
   connection: ErpArticleConnection;
-  label: (key: string) => string;
+  label: (key: string, mapping?: Mapping) => string;
   onClose: () => void;
   onSaved: (article: ErpArticle, response?: ArticleApiResponse) => void;
 }) {
@@ -270,6 +270,10 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
   const changed = loaded && ((mode === "mock" && electrixNumber.trim() !== article.sourceNumber) ||
     loaded.fields.some(field => !field.readOnlyReason && draft[field.key] !== undefined && draft[field.key] !== field.value));
   const disabled = busy || Boolean(pending);
+  const categoryField = loaded?.fields.find(field => field.path === "categoryId" && draft[field.key] !== undefined);
+  const subCategoryField = loaded?.fields.find(field => field.path === "subCategoryId" && draft[field.key] !== undefined);
+  const categoryId = categoryField ? draft[categoryField.key] : loaded?.part.categoryId;
+  const subCategoryId = subCategoryField ? draft[subCategoryField.key] : loaded?.part.subCategoryId;
   return <form className="erp-article-form erp-properties-editor" onSubmit={submit}>
     <label>{label("erpNumber")}<input value={article.erpNumber} readOnly /></label>
     <label>{label("sourceNumber")}<input value={electrixNumber} readOnly={mode === "live"} required
@@ -312,21 +316,26 @@ export function EditErpArticle({ article, connection, label, onClose, onSaved }:
     {loaded?.fields.map(field => {
       const value = draft[field.key] ?? field.value;
       const change = (next: string) => setDraft(current => ({ ...current, [field.key]: next }));
-      if (field.readOnlyReason) return <label key={field.key}>{label(field.key)}
-        <input aria-label={label(field.key)} value={value} readOnly /><small>{t(field.readOnlyReason)}</small>
+      const fieldLabel = label(field.key, loaded.mapping);
+      const categoryKind = categoryNameForSource(field.path);
+      const categoryHint = categoryKind && <small>{electrixCategoryName(categoryKind, categoryId, subCategoryId, language)}</small>;
+      if (field.readOnlyReason) return <label key={field.key}>{fieldLabel}
+        <input aria-label={fieldLabel} value={value} readOnly />{categoryHint}<small>{t(field.readOnlyReason)}</small>
       </label>;
       if (field.manufacturer) return <fieldset key={field.key}>
-        <legend>{label(field.key)}</legend>
+        <legend>{fieldLabel}</legend>
         <ManufacturerPicker environment={mode} callApi={callApi} value={value} onChange={change} busy={disabled} />
       </fieldset>;
-      return <label key={field.key}>{label(field.key)}
-        {field.type === "array" || field.type === "object" ? <textarea aria-label={label(field.key)} value={value} rows={4} spellCheck={false}
+      return <label key={field.key}>{fieldLabel}
+        {field.type === "array" || field.type === "object" ? <textarea aria-label={fieldLabel} value={value} rows={4} spellCheck={false}
           disabled={disabled} onChange={event => change(event.target.value)} />
         : field.type === "boolean" ? <select value={value} disabled={disabled} onChange={event => change(event.target.value)}>
           <option value="">—</option><option value="true">{t("Ja")}</option><option value="false">{t("Nein")}</option>
         </select> : <input type={field.type === "integer" || field.type === "number" ? "number" : "text"}
           step={field.type === "integer" ? "1" : field.type === "number" ? "any" : undefined}
+          aria-label={fieldLabel}
           value={value} disabled={disabled} onChange={event => change(event.target.value)} />}
+        {categoryHint}
         {field.originalRows && <small>{t("Gib für jede vorhandene Zeile genau einen Wert ein.")}</small>}
       </label>;
     })}

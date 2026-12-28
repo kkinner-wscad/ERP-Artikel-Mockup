@@ -398,7 +398,16 @@ export default function Home() {
 
   const profile = erpProfiles[profileId];
   const fieldNames = fieldNamesByProfile[profileId] ?? {};
-  const customFields = customFieldsByProfile[profileId] ?? [];
+  const customFields = [...(customFieldsByProfile[profileId] ?? [])];
+  const knownFields = new Set(customFields.map(field => field.key));
+  // The article master shares field keys across profiles. An explicit name in this profile wins.
+  for (const fields of Object.values(customFieldsByProfile)) {
+    for (const field of fields) {
+      if (knownFields.has(field.key)) continue;
+      knownFields.add(field.key);
+      customFields.push(field);
+    }
+  }
   const Shell = profile.Shell;
   const bomServer = materialListServer(environment, baseUrl);
   const articleMaster = <ImportedArticleMaster key={environment} mode={environment} profile={profile} fieldNames={fieldNames} customFields={customFields} onImport={() => go("import")}

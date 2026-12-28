@@ -31,6 +31,8 @@ Der erste Menüpunkt und das Logo öffnen die Kachelübersicht mit denselben vie
 
 Die drei Profile verwenden dieselbe Kopfzeile im Arbeitsbereich mit Bereichsbezeichnung und Seitentitel. Die Farben und Begriffe folgen dem jeweiligen Profil. Die generische ERP-Listenansicht behält ihre eigene Artikelansicht.
 
+Der Artikelstamm verwendet eigene ERP-Felder in allen Profilen. Der Name im aktuellen Profil hat Vorrang. Beim Bearbeiten von Kategorie und Unterkategorie zeigen die Eigenschaften zusätzlich die ELECTRIX-Klartexte zu den eingegebenen IDs.
+
 ## WSCAD / ELECTRIX
 
 | Reihenfolge | Deutsch | Englisch |
